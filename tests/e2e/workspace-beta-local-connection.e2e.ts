@@ -29,6 +29,7 @@ test("Local AI Studio connects and disconnects without leaving the workspace", a
         connectionState: connected ? "connected" : "disconnected",
         planUsageAuthorized: connected,
         scope: "current-windows-user",
+        preparationRequired: false,
       }),
     });
   });
@@ -171,4 +172,106 @@ test("Unavailable model keeps the draft and reloads the account catalog", async 
   await expect(studio.getByText("Selected model is no longer available. Choose a model and try again.")).toBeVisible();
   await expect(question).toHaveValue("Keep this question");
   await expect(studio.getByRole("combobox", { name: "Model" })).toHaveValue("model-b");
+});
+
+const disconnectedStatus = {
+  connected: false,
+  connectionState: "disconnected",
+  planUsageAuthorized: false,
+  scope: "current-windows-user",
+  approvalState: "idle",
+};
+
+test("first setup requires restart and a prepared session before Connect", async ({ page }) => {
+  let prepared = false;
+  let installed = false;
+  await page.route("**/api/chatgpt-plan/connection", (route) =>
+    route.fulfill({ json: { ...disconnectedStatus, preparationRequired: !prepared } }));
+  await page.route("**/api/chatgpt-plan/setup", async (route) => {
+    if (!installed) {
+      installed = true;
+      await route.fulfill({ json: { state: "SETUP_STARTED" } });
+    } else {
+      prepared = true;
+      await route.fulfill({ json: { state: "READY" } });
+    }
+  });
+
+  await page.goto("/#/workspace-beta");
+  let studio = await openLocalMode(page);
+  const connect = studio.getByRole("button", { name: "Connect", exact: true });
+  const prepare = studio.getByRole("button", { name: "Prepare connection", exact: true });
+  await expect(prepare).toBeEnabled();
+  await expect(connect).toHaveCount(0);
+  await prepare.click();
+  await expect(studio.getByText(/restart StudyApp Local and select Prepare connection again/)).toBeVisible();
+  await expect(connect).toHaveCount(0);
+
+  // A reload represents the browser opening after a server restart.
+  await page.reload();
+  studio = await openLocalMode(page);
+  await expect(studio.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  await studio.getByRole("button", { name: "Prepare connection", exact: true }).click();
+  await expect(studio.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
+  await expect(studio.getByRole("button", { name: "Prepare connection", exact: true })).toHaveCount(0);
+});
+
+for (const [outcome, message] of [
+  ["cancelled", "ChatGPT approval was cancelled."],
+  ["expired", "ChatGPT approval expired."],
+  ["failed", "ChatGPT approval failed."],
+] as const) {
+  test(`approval pending changes to ${outcome} and allows retry`, async ({ page }) => {
+    let approvalState: string = "idle";
+    await page.route("**/api/chatgpt-plan/connection", async (route) => {
+      if (route.request().method() === "POST") approvalState = "pending";
+      await route.fulfill({ json: { ...disconnectedStatus, preparationRequired: false, approvalState } });
+    });
+    await page.goto("/#/workspace-beta");
+    const studio = await openLocalMode(page);
+    const connect = studio.getByRole("button", { name: "Connect", exact: true });
+    await connect.click();
+    await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("Finish approval in your browser");
+    await expect(connect).toHaveCount(0);
+    approvalState = outcome;
+    await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText(message);
+    await expect(connect).toBeEnabled();
+  });
+}
+
+test("unavailable companion and unreadable connection offer different recovery", async ({ page }) => {
+  let available = false;
+  let unreadable = true;
+  await page.route("**/api/chatgpt-plan/connection", async (route) => {
+    if (!available) return route.abort("connectionrefused");
+    if (route.request().method() === "DELETE") unreadable = false;
+    await route.fulfill({ json: {
+      ...disconnectedStatus,
+      connectionState: unreadable ? "unreadable" : "disconnected",
+      preparationRequired: true,
+    } });
+  });
+
+  await page.goto("/#/workspace-beta");
+  let studio = await openLocalMode(page);
+  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("StudyApp Local isn’t responding.");
+  await expect(studio.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  available = true;
+  await studio.getByRole("button", { name: "Check again", exact: true }).click();
+  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("The saved ChatGPT connection can’t be read.");
+  await studio.getByRole("button", { name: "Remove saved connection", exact: true }).click();
+  studio = await openLocalMode(page);
+  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("ChatGPT disconnected");
+  await expect(studio.getByRole("button", { name: "Prepare connection", exact: true })).toBeEnabled();
+});
+
+test("the Local connection page provides Greek guidance after expiry", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("studyapp.language.v1", "el"));
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({
+    json: { ...disconnectedStatus, preparationRequired: false, approvalState: "expired" },
+  }));
+  await page.goto("/#/local-chatgpt-plan");
+  const card = page.locator(".local-chatgpt-plan-card");
+  await expect(card.getByRole("status")).toContainText("Η έγκριση ChatGPT έληξε.");
+  await expect(card.getByRole("button", { name: "Σύνδεση", exact: true })).toBeEnabled();
 });

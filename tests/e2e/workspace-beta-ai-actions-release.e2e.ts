@@ -6,6 +6,7 @@ test("AI connection cards expose only the approved available modes", async ({ pa
     connectionState: "disconnected",
     planUsageAuthorized: false,
     scope: "current-windows-user",
+    preparationRequired: false,
   } }));
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");

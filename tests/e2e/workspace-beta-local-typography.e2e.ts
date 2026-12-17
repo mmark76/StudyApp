@@ -92,15 +92,16 @@ test("Windows Local disconnected controls inherit the active Workspace font", as
       connectionState: "disconnected",
       planUsageAuthorized: false,
       scope: "current-windows-user",
+      preparationRequired: true,
     } });
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
 
-  const connect = page.getByRole("button", { name: "Connect", exact: true });
-  await expect(connect).toBeVisible();
-  const fonts = await connect.evaluate((element) => ({
+  const prepare = page.getByRole("button", { name: "Prepare connection", exact: true });
+  await expect(prepare).toBeVisible();
+  const fonts = await prepare.evaluate((element) => ({
     control: getComputedStyle(element).fontFamily,
     root: getComputedStyle(document.documentElement).fontFamily,
   }));

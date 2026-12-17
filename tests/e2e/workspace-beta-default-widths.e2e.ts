@@ -79,6 +79,7 @@ test("Local ChatGPT connection changes the default central split to 50-50 and di
       connectionState: connected ? "connected" : "disconnected",
       planUsageAuthorized: connected,
       scope: "current-windows-user",
+      preparationRequired: false,
     } });
   });
   await page.route("**/api/chatgpt-plan/models", async (route) => {

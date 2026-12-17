@@ -63,4 +63,12 @@ Local UI, and verifies the selected slug against a fresh catalog before each
 inference request. Public distribution of this personal Local integration still
 requires review of the applicable OpenAI terms.
 
-**Prepare secure connection** is required once per server session. If the optional identity-validation dependency is already installed, preparation verifies it without reinstalling. Otherwise a visible Windows setup window installs it in `local-companion/.chatgpt-plan-venv/`; restart the server afterward and prepare again.
+Select **Prepare connection** once per server session. **Connect** becomes
+available when preparation succeeds. If the optional identity-validation
+dependency is missing, finish the Windows setup window, restart StudyApp Local,
+and select **Prepare connection** again.
+
+While approval is pending, finish it in the browser. The Local app distinguishes
+denied, expired, and failed approval so you can retry. If the companion does not
+respond, check that the Local server is running. If the saved connection cannot
+be read, remove it using the Local app before connecting again.

@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -19,18 +18,14 @@ import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
 import type { MaterialPanel } from "./workspaceMaterialService";
 import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
 import { WorkspaceReleaseArchive } from "./WorkspaceReleaseArchive";
+import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
+import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { LocalPortNote } from "../local-installation/LocalPortNote";
 import {
-  getChatGptPlanConnection,
   isStudyAppLocalEdition,
   openWriterFromFolder,
   WRITER_FOLDER_KEY,
-  LocalCompanionError,
-  prepareChatGptPlanConnection,
-  removeChatGptPlanConnection,
-  startChatGptPlanConnection,
   STUDYAPP_LOCAL_PROTOCOL_URL,
-  type ChatGptPlanConnectionStatus,
 } from "../../infrastructure/local-companion/localCompanionClient";
 
 type WorkspacePanelId = "sources" | "knowledge" | "practice" | "ai";
@@ -111,12 +106,6 @@ const agentMinimumPanelHeights: [number, number] = [160, 44];
 const disconnectedAgentPanelWeights: [number, number] = [90, 10];
 const connectedAgentPanelWeights: [number, number] = [50, 50];
 const keyboardResizeStep = 32;
-const disconnectedChatGptPlan: ChatGptPlanConnectionStatus = {
-  connected: false,
-  connectionState: "disconnected",
-  planUsageAuthorized: false,
-  scope: "current-windows-user",
-};
 const focusableSelector = [
   "a[href]",
   "button:not([disabled])",
@@ -212,9 +201,8 @@ export function WorkspaceBetaPage() {
   useAppearanceSettings();
   const { text } = useLanguage();
   const localEdition = isStudyAppLocalEdition();
-  const [chatGptPlanConnection, setChatGptPlanConnection] = useState<ChatGptPlanConnectionStatus>(
-    disconnectedChatGptPlan,
-  );
+  const localConnection = useLocalChatGptConnection(localEdition);
+  const chatGptPlanConnection = localConnection.status;
   const [writerLaunchMessage, setWriterLaunchMessage] = useState("");
   const [writerLaunching, setWriterLaunching] = useState(false);
   async function launchWriter() {
@@ -230,11 +218,6 @@ export function WorkspaceBetaPage() {
       setWriterLaunchMessage(text("Could not start Writer. Check its folder and Python installation.", "Δεν ήταν δυνατή η εκκίνηση. Έλεγξε τον φάκελο Writer και το Python."));
     } finally { setWriterLaunching(false); }
   }
-  const [localConnectionBusy, setLocalConnectionBusy] = useState(false);
-  const [localPreparing, setLocalPreparing] = useState(false);
-  const [localConnectionError, setLocalConnectionError] = useState("");
-  const [localAwaitingApproval, setLocalAwaitingApproval] = useState(false);
-  const [localSetupRequired, setLocalSetupRequired] = useState(false);
   const [localAiOptionsVisible, setLocalAiOptionsVisible] = useState(false);
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("ai-options");
   const [frameVersions, setFrameVersions] = useState<Record<WorkspacePanelId, number>>({
@@ -271,32 +254,8 @@ export function WorkspaceBetaPage() {
   const headerRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
 
-  const refreshChatGptPlanConnection = useCallback(async () => {
-    try {
-      const status = await getChatGptPlanConnection();
-      setChatGptPlanConnection(status);
-      if (typeof status.preparationRequired === "boolean") setLocalSetupRequired(status.preparationRequired);
-      if (status.connected || status.connectionState === "unreadable") setLocalAwaitingApproval(false);
-    } catch {
-      setChatGptPlanConnection(disconnectedChatGptPlan);
-      setLocalAwaitingApproval(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!localEdition) return;
-
-    void refreshChatGptPlanConnection();
-    window.addEventListener("focus", refreshChatGptPlanConnection);
-    const timer = window.setInterval(() => void refreshChatGptPlanConnection(), 2_000);
-    return () => {
-      window.removeEventListener("focus", refreshChatGptPlanConnection);
-      window.clearInterval(timer);
-    };
-  }, [localEdition, refreshChatGptPlanConnection]);
-
   const localChatReady = localEdition
-    && chatGptPlanConnection.connected
+    && chatGptPlanConnection?.connected
     && chatGptPlanConnection.planUsageAuthorized;
   const defaultAgentPanelWeights = localChatReady
     ? connectedAgentPanelWeights
@@ -308,50 +267,8 @@ export function WorkspaceBetaPage() {
     setAgentPanelWeights(null);
   }, [localChatReady]);
 
-  async function changeLocalConnection() {
-    if (localConnectionBusy) return;
-    setLocalConnectionBusy(true);
-    setLocalConnectionError("");
-    try {
-      if (chatGptPlanConnection.connected) {
-        const status = await removeChatGptPlanConnection();
-        setChatGptPlanConnection(status);
-        if (!status.revocationUnconfirmed) setWorkspaceView("ai-options");
-        setLocalAwaitingApproval(false);
-      } else {
-        setChatGptPlanConnection(await startChatGptPlanConnection());
-        setLocalAwaitingApproval(true);
-      }
-      setLocalSetupRequired(false);
-    } catch (error) {
-      setLocalAwaitingApproval(false);
-      setLocalSetupRequired(error instanceof LocalCompanionError && error.setupRequired);
-      setLocalConnectionError(error instanceof Error ? error.message : text(
-        "The ChatGPT connection could not be changed.",
-        "Δεν ήταν δυνατή η αλλαγή της σύνδεσης ChatGPT.",
-      ));
-    } finally {
-      setLocalConnectionBusy(false);
-    }
-  }
-
-  async function prepareLocalConnection() {
-    setLocalPreparing(true);
-    setLocalConnectionBusy(true);
-    setLocalConnectionError("");
-    try {
-      const result = await prepareChatGptPlanConnection();
-      setLocalSetupRequired(false);
-      setLocalConnectionError(result.state === "READY" ? text("Connection prepared. Select Connect.", "Η σύνδεση προετοιμάστηκε. Πάτησε Σύνδεση.") : text("Complete the setup window, then restart StudyApp Local.", "Ολοκλήρωσε τη ρύθμιση και επανεκκίνησε το StudyApp Local."));
-    } catch (error) {
-      setLocalConnectionError(error instanceof Error ? error.message : text(
-        "The local connection setup could not start.",
-        "Δεν ήταν δυνατή η έναρξη της ρύθμισης της τοπικής σύνδεσης.",
-      ));
-    } finally {
-      setLocalPreparing(false);
-      setLocalConnectionBusy(false);
-    }
+  function afterLocalDisconnect(revocationUnconfirmed: boolean) {
+    if (!revocationUnconfirmed) setWorkspaceView("ai-options");
   }
 
   useEffect(() => {
@@ -1098,11 +1015,7 @@ export function WorkspaceBetaPage() {
               ) : workspaceView === "local" ? (
                 <div className="workspace-beta-local-mode">
                   <div className="workspace-local-connection-controls">
-                    <span role="status">{localChatReady ? text("ChatGPT connected", "Το ChatGPT συνδέθηκε") : chatGptPlanConnection.connected ? text("Plan approval needed", "Χρειάζεται έγκριση πλάνου") : localAwaitingApproval ? text("Finish approval in your browser", "Ολοκλήρωσε την έγκριση στον browser") : text("ChatGPT disconnected", "Το ChatGPT αποσυνδέθηκε")}</span>
-                    {localSetupRequired ? <button disabled={localConnectionBusy} onClick={() => void prepareLocalConnection()} type="button">{localPreparing ? text("Preparing…", "Προετοιμασία…") : text("Prepare connection", "Προετοιμασία σύνδεσης")}</button> : null}
-                    <button disabled={localConnectionBusy} onClick={() => void changeLocalConnection()} type="button">{chatGptPlanConnection.connected ? text("Disconnect", "Αποσύνδεση") : text("Connect", "Σύνδεση")}</button>
-                    {chatGptPlanConnection.revocationUnconfirmed ? <p role="alert">{text("A previous ChatGPT session could not be revoked. Check Sign in with ChatGPT in ChatGPT security settings.", "Δεν επιβεβαιώθηκε η ανάκληση προηγούμενης συνεδρίας ChatGPT. Έλεγξε το Sign in with ChatGPT στις ρυθμίσεις ασφαλείας του ChatGPT.")}</p> : null}
-                    {localConnectionError ? <p role="alert">{localConnectionError}</p> : null}
+                    <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />
                   </div>
                   {!localChatReady ? <p className="workspace-beta-agent-unavailable">{text("Connect in StudyApp Local to use this conversation area.", "Συνδέσου στο StudyApp Local για να χρησιμοποιήσεις αυτή την περιοχή συνομιλίας.")}</p> : null}
                 </div>
@@ -1149,7 +1062,7 @@ export function WorkspaceBetaPage() {
                       <span aria-hidden="true" className="workspace-beta-agent-toggle-symbol" />
                     </button>
                   </div>
-                  {localChatReady ? <WorkspaceLocalChat key={chatGptPlanConnection.connectionId ?? "existing-connection"} /> : null}
+                  {localChatReady ? <WorkspaceLocalChat key={chatGptPlanConnection?.connectionId ?? "existing-connection"} /> : null}
                 </div>
               </div>
             </section>
@@ -1474,30 +1387,12 @@ export function WorkspaceBetaPage() {
             </div>
             {localEdition ? (
               <div className="workspace-local-connection-controls">
-                <span role="status">{localChatReady
-                  ? text("ChatGPT connected", "Το ChatGPT συνδέθηκε")
-                  : chatGptPlanConnection.connected
-                    ? text("Plan approval needed", "Χρειάζεται έγκριση πλάνου")
-                    : localAwaitingApproval
-                      ? text("Finish approval in your browser", "Ολοκλήρωσε την έγκριση στον browser")
-                    : text("ChatGPT disconnected", "Το ChatGPT αποσυνδέθηκε")}</span>
-                {localSetupRequired ? (
-                  <button disabled={localConnectionBusy} onClick={() => void prepareLocalConnection()} type="button">
-                    {localPreparing ? text("Preparing…", "Προετοιμασία…") : text("Prepare connection", "Προετοιμασία σύνδεσης")}
-                  </button>
-                ) : null}
-                <button disabled={localConnectionBusy} onClick={() => void changeLocalConnection()} type="button">
-                  {chatGptPlanConnection.connected
-                    ? text("Disconnect", "Αποσύνδεση")
-                    : text("Connect", "Σύνδεση")}
-                </button>
-                {chatGptPlanConnection.revocationUnconfirmed ? <p role="alert">{text("A previous ChatGPT session could not be revoked. Check Sign in with ChatGPT in ChatGPT security settings.", "Δεν επιβεβαιώθηκε η ανάκληση προηγούμενης συνεδρίας ChatGPT. Έλεγξε το Sign in with ChatGPT στις ρυθμίσεις ασφαλείας του ChatGPT.")}</p> : null}
-                {localConnectionError ? <p role="alert">{localConnectionError}</p> : null}
+                <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />
               </div>
             ) : null}
             {localChatReady ? (
               <div className="workspace-beta-local-chat-container" hidden={localAiOptionsVisible}>
-                <WorkspaceLocalChat key={chatGptPlanConnection.connectionId ?? "existing-connection"} />
+                <WorkspaceLocalChat key={chatGptPlanConnection?.connectionId ?? "existing-connection"} />
               </div>
             ) : null}
             {!localChatReady || localAiOptionsVisible ? (
