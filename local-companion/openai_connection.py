@@ -38,6 +38,12 @@ class ChatGptConnectionSetupRequired(ChatGptConnectionError):
     """The explicitly installed, optional OIDC verifier is unavailable."""
 
 
+class ChatGptApprovalEnded(ChatGptConnectionError):
+    def __init__(self, outcome: str, message: str) -> None:
+        super().__init__(message)
+        self.outcome = outcome
+
+
 class ChatGptModelUnavailable(ChatGptConnectionError):
     """The selected model is no longer in this account's current catalog."""
 
@@ -64,6 +70,7 @@ class ChatGptPlanConnection:
         self._browser_open = browser_open
         self._lock = RLock()
         self._attempt: dict[str, Any] | None = None
+        self._approval_state = "idle"
         self._closed = False
         self._revocation_unconfirmed = False
         self._session_prepared = False
@@ -84,6 +91,17 @@ class ChatGptPlanConnection:
         return {"connected": False, "connectionState": "disconnected", "scope": "current-windows-user", "planUsageAuthorized": False, "revocationUnconfirmed": self._revocation_unconfirmed or self._revocation_warning_path.is_file()}
 
     def status(self) -> dict[str, Any]:
+        attempt = self._attempt
+        approval_state = self._approval_state
+        if approval_state == "pending" and attempt and attempt["expiresAt"] <= time.time():
+            approval_state = "expired"
+        return {
+            **self._saved_connection_status(),
+            "preparationRequired": not self.session_prepared,
+            "approvalState": approval_state,
+        }
+
+    def _saved_connection_status(self) -> dict[str, Any]:
         try:
             raw = self._vault.load()
         except CredentialVaultError:
@@ -117,6 +135,7 @@ class ChatGptPlanConnection:
                 "expiresAt": time.time() + ATTEMPT_TTL_SECONDS,
             }
             attempt = self._attempt
+            self._approval_state = "pending"
         query = {
             "response_type": "code", "client_id": client_id, "redirect_uri": callback_url,
             "scope": " ".join(SCOPES), "resource": RESOURCE, "state": attempt["state"],
@@ -131,9 +150,15 @@ class ChatGptPlanConnection:
                 query["id_token_hint"] = hints["idToken"]
             if hints.get("email"):
                 query["login_hint"] = hints["email"]
-        if not self._browser_open(AUTHORIZATION_ENDPOINT + "?" + urlencode(query)):
+        try:
+            browser_opened = self._browser_open(AUTHORIZATION_ENDPOINT + "?" + urlencode(query))
+        except (OSError, webbrowser.Error):
+            browser_opened = False
+        if not browser_opened:
             with self._lock:
-                self._attempt = None
+                if self._attempt is attempt:
+                    self._attempt = None
+                    self._approval_state = "failed"
             raise ChatGptConnectionError("The browser could not be opened for ChatGPT approval.")
         return {**self.status(), "message": "Finish approval in your browser, then return to StudyApp Local."}
 
@@ -141,17 +166,31 @@ class ChatGptPlanConnection:
         # Serialize approval completion with shutdown, so a late token exchange
         # is revoked rather than being issued after the local session ends.
         with self._lock:
-            return self._complete(query)
+            had_attempt = self._attempt is not None
+            try:
+                self._complete(query)
+            except ChatGptApprovalEnded as error:
+                if had_attempt:
+                    self._approval_state = error.outcome
+                raise
+            except (ChatGptConnectionError, OSError):
+                if had_attempt:
+                    self._approval_state = "failed"
+                raise
+            self._approval_state = "idle"
+            return self.status()
 
-    def _complete(self, query: dict[str, str]) -> dict[str, Any]:
+    def _complete(self, query: dict[str, str]) -> None:
         with self._lock:
             attempt, self._attempt = self._attempt, None
         if not attempt or attempt["expiresAt"] <= time.time():
-            raise ChatGptConnectionError("This ChatGPT approval has expired. Start the connection again.")
-        if query.get("error"):
-            raise ChatGptConnectionError("ChatGPT approval was not completed.")
+            raise ChatGptApprovalEnded("expired", "This ChatGPT approval has expired. Start the connection again.")
         if not secrets.compare_digest(query.get("state", ""), attempt["state"]):
             raise ChatGptConnectionError("The ChatGPT approval state did not match this local request.")
+        if query.get("error") == "access_denied":
+            raise ChatGptApprovalEnded("cancelled", "ChatGPT approval was cancelled.")
+        if query.get("error"):
+            raise ChatGptConnectionError("ChatGPT approval was not completed.")
         code, callback_client_id = query.get("code"), query.get("client_id")
         if not isinstance(code, str) or not code:
             raise ChatGptConnectionError("The ChatGPT approval response was incomplete.")
@@ -196,11 +235,12 @@ class ChatGptPlanConnection:
                 except CredentialVaultError:
                     pass
                 raise ChatGptConnectionError("The ChatGPT connection could not be protected for this Windows user.") from error
-        return self.status()
 
     def reset_on_server_start(self) -> None:
         """Discard only the saved ChatGPT authorization for a fresh server session."""
         self._session_prepared = False
+        self._approval_state = "idle"
+        self._attempt = None
         try:
             self._revoke_saved_session()
             self._vault.remove()
@@ -218,14 +258,16 @@ class ChatGptPlanConnection:
     def remove(self) -> dict[str, Any]:
         with self._lock:
             self._attempt = None
+            self._approval_state = "idle"
             self._remove_records()
-        return self._disconnected()
+        return self.status()
 
     def close_session(self) -> None:
         with self._lock:
             self._closed = True
             self._session_prepared = False
             self._attempt = None
+            self._approval_state = "idle"
             self._remove_records()
 
     def _remove_records(self) -> None:

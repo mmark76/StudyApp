@@ -106,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         if parsed.path == "/api/chatgpt-plan/connection":
-            self._json({**CONNECTION.status(), "preparationRequired": not CONNECTION.session_prepared})
+            self._json(CONNECTION.status())
             return
         if parsed.path == "/api/chatgpt-plan/models":
             try:
@@ -119,9 +119,9 @@ class Handler(BaseHTTPRequestHandler):
             query = {key: value[-1] for key, value in parse_qs(parsed.query, keep_blank_values=True).items() if value}
             try:
                 CONNECTION.complete(query)
-            except ChatGptConnectionError as error:
+            except (ChatGptConnectionError, OSError):
                 print("ChatGPT approval callback was not completed.")
-                self._html(f"<!doctype html><title>Connection not completed</title><main><h1>ChatGPT connection not completed</h1><p>{error}</p><p>You may close this tab and return to StudyApp Local.</p></main>", HTTPStatus.BAD_REQUEST)
+                self._html("<!doctype html><title>Connection not completed</title><main><h1>ChatGPT connection not completed</h1><p>Return to StudyApp Local to see the connection status / Επίστρεψε στο StudyApp Local για να δεις την κατάσταση της σύνδεσης.</p></main>", HTTPStatus.BAD_REQUEST)
                 return
             print("ChatGPT connection completed.")
             self._html("<!doctype html><title>Connected</title><main><h1>ChatGPT is connected</h1><p>You may close this tab and return to StudyApp Local.</p></main>", HTTPStatus.OK)
@@ -189,7 +189,10 @@ class Handler(BaseHTTPRequestHandler):
                 script = ROOT / "local-companion" / "setup-chatgpt-connection.ps1"
                 if not script.is_file():
                     raise ChatGptConnectionError("The optional connection setup script is unavailable.")
-                subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+                try:
+                    subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+                except OSError as error:
+                    raise ChatGptConnectionError("The Windows setup window could not be opened.") from error
                 self._json({"state": "SETUP_STARTED"})
                 return
             if path == "/api/chatgpt-plan/ask":

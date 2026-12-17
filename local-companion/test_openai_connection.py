@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).parent))
 
 from credential_vault import CredentialVaultError  # noqa: E402
-from openai_connection import ChatGptConnectionError, ChatGptModelUnavailable, ChatGptPlanConnection  # noqa: E402
+from openai_connection import ChatGptApprovalEnded, ChatGptConnectionError, ChatGptModelUnavailable, ChatGptPlanConnection  # noqa: E402
 
 
 class MissingVault:
@@ -83,6 +83,33 @@ class FakeCatalogResponse:
 
 
 class LocalConnectionTests(unittest.TestCase):
+    def test_approval_status_expires_without_a_callback(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            connection = ChatGptPlanConnection(MemoryVault(), Path(temporary), browser_open=lambda _url: True)
+            self.assertTrue(connection.status()["preparationRequired"])
+            with patch.object(connection, "_require_crypto"), patch("openai_connection.time.time", return_value=0):
+                connection.prepare_session()
+                self.assertFalse(connection.status()["preparationRequired"])
+                self.assertEqual(connection.start("http://127.0.0.1:8767/auth/callback")["approvalState"], "pending")
+            with patch("openai_connection.time.time", return_value=601):
+                self.assertEqual(connection.status()["approvalState"], "expired")
+
+    def test_callback_failures_set_only_the_approval_outcome(self) -> None:
+        for error, outcome in [
+            (ChatGptApprovalEnded("cancelled", "cancelled"), "cancelled"),
+            (ChatGptConnectionError("failed"), "failed"),
+        ]:
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as temporary:
+                connection = ChatGptPlanConnection(MemoryVault(), Path(temporary), browser_open=lambda _url: True)
+                with patch.object(connection, "_require_crypto"):
+                    connection.prepare_session()
+                    connection.start("http://127.0.0.1:8767/auth/callback")
+                with patch.object(connection, "_complete", side_effect=error):
+                    with self.assertRaises(ChatGptConnectionError):
+                        connection.complete({})
+                self.assertEqual(connection.status()["approvalState"], outcome)
+                self.assertEqual(connection.remove()["approvalState"], "idle")
+
     def test_failed_identity_validation_revokes_unstored_refresh_token(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             connection = ChatGptPlanConnection(MemoryVault(), Path(temporary), browser_open=lambda _url: True)

@@ -3,6 +3,7 @@ export interface ChatGptPlanConnectionStatus {
   connectionState: "connected" | "disconnected" | "unreadable";
   planUsageAuthorized: boolean;
   preparationRequired?: boolean;
+  approvalState?: "idle" | "pending" | "cancelled" | "expired" | "failed";
   scope: "current-windows-user";
   connectionId?: string | null;
   revocationUnconfirmed?: boolean;
@@ -89,8 +90,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-export function getChatGptPlanConnection(): Promise<ChatGptPlanConnectionStatus> {
-  return request("/api/chatgpt-plan/connection");
+export async function getChatGptPlanConnection(): Promise<ChatGptPlanConnectionStatus> {
+  const status = await request<ChatGptPlanConnectionStatus>("/api/chatgpt-plan/connection", {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (typeof status.connected !== "boolean" || typeof status.planUsageAuthorized !== "boolean"
+    || !["connected", "disconnected", "unreadable"].includes(status.connectionState)) {
+    throw new Error("Invalid local connection status.");
+  }
+  return status;
 }
 
 export async function getChatGptPlanModels(): Promise<ChatGptPlanModel[]> {

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "react-router-dom";
 import { AiCapabilitiesLimits } from "./AiCapabilitiesLimits";
+import { LocalChatGptConnectionControls } from "./LocalChatGptConnectionControls";
+import { useLocalChatGptConnection } from "./useLocalChatGptConnection";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
@@ -11,37 +13,22 @@ import { validateLocalStudyFile } from "../study-materials/localFilePolicy";
 import {
   askChatGptPlan,
   askChatGptPlanWithPdfPassages,
-  getChatGptPlanConnection,
   isStudyAppLocalEdition,
-  LocalCompanionError,
-  prepareChatGptPlanConnection,
-  removeChatGptPlanConnection,
-  startChatGptPlanConnection,
   STUDYAPP_LOCAL_PROTOCOL_URL,
-  type ChatGptPlanConnectionStatus,
 } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractPdfChunks, MAX_RAG_SELECTED_PDFS, rankPdfPassages, type PdfPassage } from "./localPdfRag";
 
-type ViewState = "checking" | "ready" | "working" | "error";
-
-const disconnected: ChatGptPlanConnectionStatus = {
-  connected: false,
-  connectionState: "disconnected",
-  planUsageAuthorized: false,
-  scope: "current-windows-user",
-};
+type ViewState = "ready" | "working" | "error";
 
 const RAG_AVAILABLE = false;
 
 export function LocalChatGptPlanPage() {
   const { text } = useLanguage();
   const localEdition = isStudyAppLocalEdition();
-  const [connection, setConnection] = useState<ChatGptPlanConnectionStatus>(disconnected);
+  const localConnection = useLocalChatGptConnection(localEdition);
   const [answer, setAnswer] = useState("");
   const [message, setMessage] = useState("");
   const [question, setQuestion] = useState("");
-  const [setupRequired, setSetupRequired] = useState(false);
-  const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [selectedPdfIds, setSelectedPdfIds] = useState<string[]>([]);
   const [attachedPdfs, setAttachedPdfs] = useState<LocalStudyFile[]>([]);
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -58,85 +45,18 @@ export function LocalChatGptPlanPage() {
     () => pdfFiles.filter((file) => isPdfStudyFile(file)),
     [pdfFiles],
   );
-  const [state, setState] = useState<ViewState>(localEdition ? "checking" : "ready");
+  const [state, setState] = useState<ViewState>("ready");
 
-  const refresh = useCallback(async () => {
-    try {
-      const status = await getChatGptPlanConnection();
-      setConnection(status);
-      setSetupRequired(false);
-      if (typeof status.preparationRequired === "boolean") setSetupRequired(status.preparationRequired);
-      if (status.connected || status.connectionState === "unreadable") setAwaitingApproval(false);
-      setState("ready");
-    } catch (error: unknown) {
-      setAwaitingApproval(false);
-      setState("error");
-      setMessage(error instanceof Error ? error.message : "The local connection is unavailable.");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!localEdition) return;
-    void refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [localEdition, refresh]);
-
-  useEffect(() => {
-    if (!localEdition || !awaitingApproval) return;
-    const timer = window.setInterval(() => void refresh(), 1_500);
-    return () => window.clearInterval(timer);
-  }, [awaitingApproval, localEdition, refresh]);
-
-  async function connect() {
-    setState("working");
-    setMessage(text("Finish approval in your browser, then return here.", "Ολοκλήρωσε την έγκριση στον browser και έπειτα επέστρεψε εδώ."));
-    try {
-      const status = await startChatGptPlanConnection();
-      setConnection(status);
-      setAwaitingApproval(true);
-      setState("ready");
-    } catch (error) {
-      setState("error");
-      setSetupRequired(error instanceof LocalCompanionError && error.setupRequired);
-      setMessage(error instanceof Error ? error.message : "The connection could not start.");
-    }
-  }
-
-  async function prepare() {
-    setState("working");
-    setMessage(text("Preparing…", "Προετοιμασία…"));
-    try {
-      const result = await prepareChatGptPlanConnection();
-      setSetupRequired(false);
-      setMessage(result.state === "READY" ? text("Connection prepared. Select Connect.", "Η σύνδεση προετοιμάστηκε. Πάτησε Σύνδεση.") : text("A Windows setup window was opened. Complete it, then restart StudyApp Local before connecting.", "Άνοιξε παράθυρο ρύθμισης Windows. Ολοκλήρωσέ το και επανεκκίνησε το StudyApp Local πριν συνδεθείς."));
-      setState("ready");
-    } catch (error) {
-      setState("error");
-      setMessage(error instanceof Error ? error.message : "The local connection setup could not start.");
-    }
-  }
-
-  async function disconnect() {
-    setState("working");
-    try {
-      const status = await removeChatGptPlanConnection();
-      setConnection(status);
-      setAwaitingApproval(false);
-      setAnswer("");
-      setQuestion("");
-      setPdfQuestion("");
-      setAttachedPdfs([]);
-      setSelectedPdfIds([]);
-      setPdfPassages([]);
-      setPdfConsent(false);
-      setPdfAnswer("");
-      setMessage(text("The local ChatGPT connection was removed.", "Η τοπική σύνδεση ChatGPT αφαιρέθηκε."));
-      setState("ready");
-    } catch (error) {
-      setState("error");
-      setMessage(error instanceof Error ? error.message : "The connection could not be removed.");
-    }
+  function afterDisconnect() {
+    setAnswer("");
+    setQuestion("");
+    setPdfQuestion("");
+    setAttachedPdfs([]);
+    setSelectedPdfIds([]);
+    setPdfPassages([]);
+    setPdfConsent(false);
+    setPdfAnswer("");
+    setMessage("");
   }
 
   async function ask() {
@@ -250,8 +170,8 @@ export function LocalChatGptPlanPage() {
     }
   }
 
-  const connected = connection.connected;
-  const planReady = connected && connection.planUsageAuthorized;
+  const connected = localConnection.status?.connected;
+  const planReady = connected && localConnection.status?.planUsageAuthorized;
 
   return (
     <div className="local-chatgpt-plan-page stack-lg">
@@ -297,11 +217,6 @@ export function LocalChatGptPlanPage() {
         <section className="local-chatgpt-plan-card">
           <div className="local-chatgpt-plan-heading">
             <div>
-              <p className="eyebrow">{planReady
-                ? text("Connected", "Συνδεδεμένο")
-                : connected
-                  ? text("Plan approval needed", "Χρειάζεται έγκριση πλάνου")
-                  : text("Not connected", "Δεν έχει συνδεθεί")}</p>
               <h3>ChatGPT</h3>
             </div>
             <span className={planReady ? "local-chatgpt-plan-dot is-connected" : "local-chatgpt-plan-dot"} aria-hidden="true" />
@@ -321,21 +236,18 @@ export function LocalChatGptPlanPage() {
                 "Η Σύνδεση ανοίγει το ChatGPT στον browser για έγκριση. Οι ερωτήσεις AI απαιτούν επιλέξιμο ChatGPT subscription ή διαθέσιμα ChatGPT credits. Το StudyApp αποθηκεύει την προστατευμένη σύνδεση μόνο για τον τρέχοντα χρήστη Windows και δεν διαβάζει ή στέλνει αυτόματα υλικό βιβλιοθήκης.",
               )}</p>
           <div className="button-row">
-            {connected ? (
-              <button className="button secondary" disabled={state === "working"} onClick={() => void disconnect()} type="button">{text("Disconnect", "Αποσύνδεση")}</button>
-            ) : (
-              <>
-                {setupRequired ? <button className="button secondary" disabled={state === "working"} onClick={() => void prepare()} type="button">{text("Prepare secure connection", "Προετοιμασία ασφαλούς σύνδεσης")}</button> : null}
-                <button className="button primary" disabled={state === "working"} onClick={() => void connect()} type="button">{text("Connect with ChatGPT", "Σύνδεση με ChatGPT")}</button>
-              </>
-            )}
+            <LocalChatGptConnectionControls
+              buttonClassName="button secondary"
+              connection={localConnection}
+              onRemoved={afterDisconnect}
+            />
           </div>
 
           {planReady ? (
             <div className="local-chatgpt-plan-question">
               <label htmlFor="local-chatgpt-plan-question">{text("Your question", "Η ερώτησή σου")}</label>
               <textarea id="local-chatgpt-plan-question" maxLength={12000} onChange={(event) => setQuestion(event.target.value)} placeholder={text("Ask for study help…", "Ζήτησε βοήθεια για τη μελέτη…")} value={question} />
-              <button className="button primary" disabled={state === "working"} onClick={() => void ask()} type="button">{text("Ask ChatGPT", "Ρώτησε το ChatGPT")}</button>
+              <button className="button primary" disabled={state === "working" || localConnection.busy !== null} onClick={() => void ask()} type="button">{text("Ask ChatGPT", "Ρώτησε το ChatGPT")}</button>
               {answer ? <article className="local-chatgpt-plan-answer"><h4>{text("ChatGPT answer", "Απάντηση ChatGPT")}</h4><p>{answer}</p></article> : null}
               {RAG_AVAILABLE ? <section className="local-pdf-rag" aria-labelledby="local-pdf-rag-title" id="pdf-rag">
                 <h4 id="local-pdf-rag-title">{text("PDF RAG — Available · BETA", "PDF RAG — Διαθέσιμο · BETA")}</h4>
