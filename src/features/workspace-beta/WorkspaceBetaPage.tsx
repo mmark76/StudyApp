@@ -101,7 +101,9 @@ const workspaceSourcePopupRoutes = new Set<WorkspaceSourcePopupRoute>([
 const defaultPanelWeights: PanelWidths = [25, 28, 25, 22];
 const minimumPanelWidths: PanelWidths = [260, 240, 340, 280];
 const phaseOneMinimumPanelWidths: PhaseOnePanelWidths = [180, 260, 180];
-const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [3, 4, 3];
+const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [21, 50.25, 28.75];
+const defaultPhaseOnePanelWeightsWithSourcesCollapsed: PhaseOnePanelWidths = [0, 4, 3];
+const phaseOneDividerWidth = 10;
 const agentMinimumPanelHeights: [number, number] = [160, 44];
 const disconnectedAgentPanelWeights: [number, number] = [90, 10];
 const connectedAgentPanelWeights: [number, number] = [50, 50];
@@ -779,8 +781,14 @@ export function WorkspaceBetaPage() {
     ));
   }
 
+  function getPhaseOnePanelWeights(): PhaseOnePanelWidths {
+    return phaseOnePanelWeights ?? (sourcesPanelExpanded
+      ? defaultPhaseOnePanelWeights
+      : defaultPhaseOnePanelWeightsWithSourcesCollapsed);
+  }
+
   function phaseOneDividerValue(divider: PhaseOneDivider): number {
-    const weights = phaseOnePanelWeights ?? defaultPhaseOnePanelWeights;
+    const weights = getPhaseOnePanelWeights();
     const combined = weights[divider] + weights[divider + 1];
     return Math.round((weights[divider] / combined) * 100);
   }
@@ -892,16 +900,28 @@ export function WorkspaceBetaPage() {
     const agentStatus = localChatReady
       ? text("Available", "Διαθέσιμο")
       : text("Not available", "Μη διαθέσιμο");
-    const phaseOneWeights = phaseOnePanelWeights ?? defaultPhaseOnePanelWeights;
-    const phaseOneGridStyle = {
-      gridTemplateColumns: [
-        sourcesPanelExpanded ? `minmax(0, ${phaseOneWeights[0]}fr)` : "3rem",
-        "10px",
-        `minmax(0, ${phaseOneWeights[1]}fr)`,
-        "10px",
-        toolsPanelExpanded ? `minmax(0, ${phaseOneWeights[2]}fr)` : "3rem",
-      ].join(" "),
-    } satisfies CSSProperties;
+    const phaseOneWeights = getPhaseOnePanelWeights();
+    const dividerWidth = `${phaseOneDividerWidth}px`;
+    const availableWidth = `(100% - ${phaseOneDividerWidth * 2}px)`;
+    const panelTrack = (index: 0 | 1 | 2) =>
+      `minmax(${phaseOneMinimumPanelWidths[index]}px, ${phaseOneWeights[index]}fr)`;
+    const useExpandedDefaults = phaseOnePanelWeights === null && sourcesPanelExpanded && toolsPanelExpanded;
+    const phaseOneTracks = useExpandedDefaults
+      ? [
+          `max(${phaseOneMinimumPanelWidths[0]}px, calc(${availableWidth} * ${phaseOneWeights[0] / 100}))`,
+          dividerWidth,
+          `minmax(${phaseOneMinimumPanelWidths[1]}px, 1fr)`,
+          dividerWidth,
+          `calc(${availableWidth} * ${phaseOneWeights[2] / 100})`,
+        ]
+      : [
+          sourcesPanelExpanded ? panelTrack(0) : "3rem",
+          dividerWidth,
+          panelTrack(1),
+          dividerWidth,
+          toolsPanelExpanded ? panelTrack(2) : "3rem",
+        ];
+    const phaseOneGridStyle = { gridTemplateColumns: phaseOneTracks.join(" ") } satisfies CSSProperties;
     const agentWeights = agentPanelWeights ?? defaultAgentPanelWeights;
     const agentSplitStyle = {
       gridTemplateRows: agentPanelExpanded
