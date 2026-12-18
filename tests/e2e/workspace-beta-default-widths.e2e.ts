@@ -1,13 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("Workspace BETA desktop defaults to 30-40-30 resizable columns", async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+test("Workspace BETA desktop matches the default Sources and Tools widths", async ({ page }) => {
+  await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
   await expect(panels).toHaveCount(3);
   const widths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
-  expect(Math.abs(widths[0] - widths[2])).toBeLessThanOrEqual(2);
-  expect(Math.abs(widths[1] - (widths[0] * 4 / 3))).toBeLessThanOrEqual(4);
+  const available = widths.reduce((sum, width) => sum + width, 0);
+  expect(widths[0]).toBeCloseTo(398, 0);
+  expect(widths[1]).toBeCloseTo(available * 0.5025, 0);
+  expect(widths[2]).toBeCloseTo(545, 0);
 
   const dividers = page.locator('[role="separator"][aria-orientation="vertical"]');
   await expect(dividers).toHaveCount(2);
@@ -21,11 +23,14 @@ test("Workspace BETA desktop defaults to 30-40-30 resizable columns", async ({ p
   expect(resizedWidths[0]).toBeGreaterThan(widths[0]);
   expect(resizedWidths[1]).toBeLessThan(widths[1]);
   expect(Math.abs(resizedWidths[2] - widths[2])).toBeLessThanOrEqual(2);
+  await page.getByRole("button", { name: "Hide sources panel" }).click();
+  await page.getByRole("button", { name: "Show sources panel" }).click();
+  expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(resizedWidths);
+
 
   await dividers.first().dblclick();
   const resetWidths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
-  expect(Math.abs(resetWidths[0] - resetWidths[2])).toBeLessThanOrEqual(2);
-  expect(Math.abs(resetWidths[1] - (resetWidths[0] * 4 / 3))).toBeLessThanOrEqual(4);
+  expect(resetWidths).toEqual(widths);
 
   await dividers.nth(1).focus();
   await dividers.nth(1).press("ArrowLeft");
@@ -34,8 +39,15 @@ test("Workspace BETA desktop defaults to 30-40-30 resizable columns", async ({ p
   expect(keyboardWidths[2]).toBeGreaterThan(resetWidths[2]);
   await dividers.nth(1).press("Home");
   const keyboardResetWidths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
-  expect(Math.abs(keyboardResetWidths[0] - keyboardResetWidths[2])).toBeLessThanOrEqual(2);
-  expect(Math.abs(keyboardResetWidths[1] - (keyboardResetWidths[0] * 4 / 3))).toBeLessThanOrEqual(4);
+  expect(keyboardResetWidths).toEqual(widths);
+
+  for (let i = 0; i < 8; i += 1) await dividers.first().press("ArrowLeft");
+  const minimumWidths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+  expect(minimumWidths[0]).toBeCloseTo(180, 0);
+  expect(minimumWidths[2]).toBeCloseTo(widths[2], 0);
+
+  await page.reload();
+  expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(widths);
 
   await page.setViewportSize({ width: 1920, height: 900 });
   const structuredStudy = page.frameLocator('iframe[name="studyapp-workspace-sources"]')
@@ -46,6 +58,19 @@ test("Workspace BETA desktop defaults to 30-40-30 resizable columns", async ({ p
     description: card.querySelector("p:not(.eyebrow)")!.getBoundingClientRect().width,
   }));
   expect(textWidth.description).toBeGreaterThan(textWidth.card * 0.8);
+});
+
+test("Sources keeps its desktop minimum without taking space from Tools", async ({ page }) => {
+  await page.setViewportSize({ width: 761, height: 850 });
+  await page.goto("/#/workspace-beta");
+  const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
+  const readWidths = () => panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+  const widths = await readWidths();
+  const available = widths.reduce((sum, width) => sum + width, 0);
+  expect(widths[0]).toBeCloseTo(180, 0);
+  expect(widths[1]).toBeGreaterThanOrEqual(260);
+  expect(widths[2]).toBeCloseTo(available * 0.2875, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(762);
 });
 
 test("AI Agent panel starts at 10 percent, remains unavailable in Web/PWA, and has a movable horizontal divider", async ({ page }) => {
