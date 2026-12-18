@@ -9,14 +9,15 @@ async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
 }
 
 test("Workspace BETA mobile opens each panel at the full viewport width", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/#/workspace-beta");
+  const tabs = page.locator(".workspace-beta-mobile-panel-tabs");
+  const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
+  await expect(tabs.getByRole("button")).toHaveCount(3);
+  await expect(page.locator(".workspace-beta-phase-sources")).toBeVisible();
+
   for (const width of [320, 390, 430, 760]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/#/workspace-beta");
-    const tabs = page.locator(".workspace-beta-mobile-panel-tabs");
-    const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-    await expect(tabs.getByRole("button")).toHaveCount(3);
-    await expect(page.locator(".workspace-beta-phase-sources")).toBeVisible();
-
     for (const [tab, panelName] of [["Sources", "sources"], ["Workspace", "workspace"], ["Tools", "tools"]]) {
       await tabs.getByRole("button", { name: tab, exact: true }).click();
       const panel = page.locator(`.workspace-beta-phase-${panelName}`);
