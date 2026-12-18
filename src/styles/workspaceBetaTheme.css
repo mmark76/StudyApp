@@ -87,24 +87,24 @@
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-ai-option {
-  border-color: #43604d;
-  background: #223229;
+  border-color: #3e5144;
+  background: #242d27;
   color: #f2f2ef;
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-ai-option:nth-child(2) {
-  border-color: #3f5870;
-  background: #202e3b;
+  border-color: #3d4d5c;
+  background: #242c34;
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-ai-option:nth-child(3) {
-  border-color: #67563e;
-  background: #352d22;
+  border-color: #564936;
+  background: #302b24;
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-ai-option:nth-child(4) {
-  border-color: #5c4b70;
-  background: #30283a;
+  border-color: #51435a;
+  background: #2d2732;
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-ai-option span,

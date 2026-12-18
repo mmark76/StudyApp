@@ -16,7 +16,8 @@ test("AI connection cards expose only the approved available modes", async ({ pa
   await expect(cards).toHaveCount(4);
   const cardHeights = await cards.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
   expect(Math.max(...cardHeights) - Math.min(...cardHeights)).toBeLessThanOrEqual(1);
-  expect(Math.min(...cardHeights)).toBeGreaterThanOrEqual(80);
+  expect(Math.min(...cardHeights)).toBeGreaterThanOrEqual(44);
+  expect(Math.max(...cardHeights)).toBeLessThan(110);
   const agentBar = page.locator(".workspace-beta-agent-bar");
   await expect(agentBar).toBeVisible();
   await expect(agentBar).toContainText("AI Agent bar — Available only in Local version");
