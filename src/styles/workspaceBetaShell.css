@@ -2207,7 +2207,12 @@ body:has(.workspace-panel-embed-shell),
   :root[data-workspace-theme="dark"] .workspace-beta-phase-one .workspace-beta-phase-tools.is-collapsed > .workspace-beta-panel-header { background: #272727; }
 }
 @media (max-width: 760px) {
-  .workspace-beta-phase-one-grid { display: block; height: auto; }
+  .workspace-beta-phase-one-grid {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+  }
   /* A definite panel height lets the embedded iframe resolve height: 100%.
      A min-height alone leaves it at the browser's 150px default on mobile. */
   .workspace-beta-phase-one .workspace-beta-panel {

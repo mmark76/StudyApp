@@ -8,19 +8,30 @@ async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
   expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
 }
 
-test("Workspace BETA mobile shows one of the three approved panels at a time", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#/workspace-beta");
-  const tabs = page.locator(".workspace-beta-mobile-panel-tabs");
-  await expect(tabs.getByRole("button")).toHaveCount(3);
-  await expect(page.locator(".workspace-beta-phase-sources")).toBeVisible();
-  await expect(page.locator(".workspace-beta-phase-workspace")).toBeHidden();
+test("Workspace BETA mobile opens each panel at the full viewport width", async ({ page }) => {
+  for (const width of [320, 390, 430, 760]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/#/workspace-beta");
+    const tabs = page.locator(".workspace-beta-mobile-panel-tabs");
+    const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
+    await expect(tabs.getByRole("button")).toHaveCount(3);
+    await expect(page.locator(".workspace-beta-phase-sources")).toBeVisible();
 
-  await tabs.getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(page.locator(".workspace-beta-phase-workspace")).toBeVisible();
-  await tabs.getByRole("button", { name: "Tools", exact: true }).click();
-  await expect(page.locator(".workspace-beta-phase-tools")).toBeVisible();
-  await expectNoDocumentOverflow(page);
+    for (const [tab, panelName] of [["Sources", "sources"], ["Workspace", "workspace"], ["Tools", "tools"]]) {
+      await tabs.getByRole("button", { name: tab, exact: true }).click();
+      const panel = page.locator(`.workspace-beta-phase-${panelName}`);
+      await expect(panel).toBeVisible();
+      await expect(panels.filter({ visible: true })).toHaveCount(1);
+      const geometry = await panel.evaluate((element) => {
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width, viewport: document.documentElement.clientWidth };
+      });
+      expect(geometry.left).toBeCloseTo(0, 0);
+      expect(geometry.right).toBeCloseTo(geometry.viewport, 0);
+      expect(geometry.width).toBeCloseTo(geometry.viewport, 0);
+      await expectNoDocumentOverflow(page);
+    }
+  }
 });
 
 test("Workspace BETA mobile language and modal actions remain valid", async ({ page }) => {
