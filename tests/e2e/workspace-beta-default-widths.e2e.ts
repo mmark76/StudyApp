@@ -73,6 +73,28 @@ test("Sources keeps its desktop minimum without taking space from Tools", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(762);
 });
 
+test("the narrow desktop Workspace header wraps with wider text", async ({ page }) => {
+  await page.setViewportSize({ width: 761, height: 850 });
+  await page.goto("/#/workspace-beta");
+  const header = page.locator(".workspace-beta-functional-shell .workspace-beta-header");
+  await expect(header).toBeVisible();
+  await page.addStyleTag({ content: ":root { --app-font-family: DejaVu Sans, sans-serif; --app-font-size: 20px; }" });
+
+  await expect(header.getByRole("link", { name: "Installation Guide" })).toBeVisible();
+  await expect(header.getByText("Info", { exact: true })).toBeVisible();
+  const dimensions = await header.evaluate((element) => ({
+    pageWidth: document.documentElement.scrollWidth,
+    headerWidth: element.scrollWidth,
+    viewportWidth: document.documentElement.clientWidth,
+    brandRight: element.querySelector(".workspace-beta-brand")!.getBoundingClientRect().right,
+    actionsRight: element.querySelector(".workspace-beta-header-actions")!.getBoundingClientRect().right,
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
+  expect(dimensions.headerWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
+  expect(dimensions.brandRight).toBeLessThanOrEqual(dimensions.viewportWidth);
+  expect(dimensions.actionsRight).toBeLessThanOrEqual(dimensions.viewportWidth);
+});
+
 test("AI Agent panel starts at 10 percent, remains unavailable in Web/PWA, and has a movable horizontal divider", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
