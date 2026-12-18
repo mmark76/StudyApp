@@ -1976,6 +1976,22 @@ body:has(.workspace-panel-embed-shell),
   flex: 0 0 auto;
 }
 
+@media (min-width: 761px) and (max-width: 1180px) {
+  .workspace-beta-phase-one .workspace-beta-header {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
+
+  .workspace-beta-phase-one :is(.workspace-beta-header-left, .workspace-beta-brand, .workspace-beta-header-actions) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .workspace-beta-phase-one :is(.workspace-beta-brand, .workspace-beta-header-actions) {
+    flex-wrap: wrap;
+  }
+}
+
 .workspace-beta-functional-shell .workspace-beta-main {
   flex: 1 1 auto;
   min-height: 0;
