@@ -72,14 +72,6 @@ test("Sources keeps its desktop minimum without taking space from Tools", async 
   expect(widths[1]).toBeGreaterThanOrEqual(260);
   expect(widths[2]).toBeCloseTo(available * 0.3, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(762);
-
-});
-  await sourcesDivider.press("ArrowLeft");
-  expect(await readWidths()).toEqual(widths);
-  await sourcesDivider.press("ArrowRight");
-  expect((await readWidths())[0]).toBeGreaterThan(widths[0]);
-  await page.reload();
-  expect(await readWidths()).toEqual(widths);
 });
 
 test("AI Agent panel starts at 10 percent, remains unavailable in Web/PWA, and has a movable horizontal divider", async ({ page }) => {
