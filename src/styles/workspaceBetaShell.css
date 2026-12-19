@@ -2221,3 +2221,116 @@ body:has(.workspace-panel-embed-shell),
   .workspace-beta-mobile-shell .workspace-beta-agent-resizer { display: block !important; }
 }
 
+
+/* Workspace dashboard disclosures */
+.workspace-beta-phase-one .workspace-beta-header {
+  display: flex;
+  justify-content: space-between;
+}
+
+.workspace-beta-dashboard-brand {
+  font-size: var(--workspace-type-heading);
+}
+
+.workspace-beta-phase-one .workspace-beta-functional-panel-header {
+  align-items: flex-start;
+  padding-block: 0.2rem;
+}
+
+.workspace-beta-column-menu {
+  flex: 1;
+  min-width: 0;
+}
+
+.workspace-beta-column-menu > summary,
+.workspace-beta-tools-menu > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 0.55rem 0.25rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.workspace-beta-column-menu > summary > h2 {
+  display: inline;
+}
+
+.workspace-beta-column-choices {
+  display: grid;
+  gap: 0.25rem;
+  max-height: min(48dvh, 24rem);
+  overflow: auto;
+  padding: 0.2rem;
+}
+
+.workspace-beta-column-choices > :is(button, p),
+.workspace-beta-tools-menu > summary {
+  font-size: var(--workspace-type-body);
+}
+
+.workspace-beta-column-choices > button {
+  min-block-size: 2.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--workspace-type-body);
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.workspace-beta-column-choices > p {
+  margin: 0.2rem 0.25rem 0.6rem;
+}
+
+.workspace-beta-column-menu :is(summary, button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.workspace-beta-phase-one .workspace-beta-panel:not(.is-collapsed) .workspace-beta-functional-panel-header:not(:has(.workspace-beta-column-menu[open])) > .workspace-beta-side-header-actions {
+  display: none;
+}
+
+.workspace-beta-phase-one .workspace-beta-central-content {
+  overflow: auto;
+}
+
+.workspace-beta-return-actions {
+  order: -1;
+  padding: 0.45rem 0.65rem 0;
+}
+
+.workspace-beta-phase-one:not(.is-agent-collapsed) .workspace-beta-persistent-agent.has-chat .workspace-local-chat {
+  display: flex;
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .workspace-beta-functional-shell.workspace-beta-phase-one {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .workspace-beta-phase-one-grid {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .workspace-beta-phase-one .workspace-beta-panel {
+    inline-size: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .workspace-beta-phase-one .workspace-beta-panel.has-view {
+    height: max(400px, calc(100dvh - 7rem));
+  }
+
+  .workspace-beta-phase-one :is(.workspace-beta-phase-divider-0, .workspace-beta-phase-divider-1, .workspace-beta-side-toggle) {
+    display: none;
+  }
+}

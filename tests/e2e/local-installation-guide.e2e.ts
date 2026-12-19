@@ -1,9 +1,11 @@
+import { openAppMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA opens the bilingual StudyApp Local installation guide", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
 
+  await openAppMenu(page);
   await page.getByRole("link", { name: "Installation Guide", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Installation Guide" });
   await expect(dialog).toBeVisible();
@@ -14,6 +16,7 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
   await expect(guide.getByText("RAG is still under construction and not available.")).toBeVisible();
 
   await dialog.getByRole("button", { name: "Close" }).click();
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.getByRole("link", { name: "Οδηγός εγκατάστασης", exact: true }).click();
   const greekDialog = page.getByRole("dialog", { name: "Οδηγός εγκατάστασης" });
@@ -28,7 +31,7 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
 test("mobile Workspace menu includes the Local installation guide", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
-  await page.locator(".workspace-beta-mobile-menu > summary").click();
-  await page.locator(".workspace-beta-mobile-menu-popover").getByRole("button", { name: "Installation Guide" }).click();
+  await openAppMenu(page);
+  await page.getByRole("link", { name: "Installation Guide", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Installation Guide" })).toBeVisible();
 });

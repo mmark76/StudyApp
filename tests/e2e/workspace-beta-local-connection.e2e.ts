@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -12,6 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openLocalMode(page: import("@playwright/test").Page) {
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
   return page.locator(".workspace-beta-phase-workspace");
 }
@@ -46,6 +48,7 @@ test("Local AI Studio connects and disconnects without leaving the workspace", a
   expect(statusBox).not.toBeNull();
   expect(buttonBox).not.toBeNull();
   expect(buttonBox!.x - (statusBox!.x + statusBox!.width)).toBeLessThan(16);
+  await openAgent(page);
   await expect(studio.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
   await expect(studio.locator("iframe[name=studyapp-workspace-workspace]")).toHaveCount(0);
 
@@ -85,6 +88,7 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
 
   await page.goto("/#/workspace-beta");
   const studio = await openLocalMode(page);
+  await openAgent(page);
   await expect(studio.getByText("RAG is still under construction and not available.")).toBeVisible();
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
@@ -104,7 +108,9 @@ test("Connected chat sends a text-only question with the same Send button", asyn
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await openAgent(page);
   await studio.getByRole("textbox", { name: "Message ChatGPT" }).fill("Explain selective attention");
   await studio.getByRole("button", { name: "Send", exact: true }).click();
   await expect(studio.getByText("Attention is selective.")).toBeVisible();
@@ -132,7 +138,9 @@ test("Connected chat selects a discovered model and refreshes after an account c
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await openAgent(page);
   const selector = studio.getByRole("combobox", { name: "Model" });
   await expect(selector).toBeEnabled();
   await expect(selector.locator("option")).toHaveText(["Model A", "Model B"]);
@@ -164,7 +172,9 @@ test("Unavailable model keeps the draft and reloads the account catalog", async 
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await openAgent(page);
   const question = studio.getByRole("textbox", { name: "Message ChatGPT" });
   await expect(studio.getByRole("combobox", { name: "Model" })).toHaveValue("model-a");
   await question.fill("Keep this question");

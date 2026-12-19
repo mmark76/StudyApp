@@ -1,8 +1,10 @@
+import { openAppMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("port note explains both safe options and closes with Escape", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
   const trigger = page.getByRole("button", { name: "IMPORTANT NOTE", exact: true });
   const stop = page.getByRole("link", { name: "Stop StudyApp Local", exact: true });
   await expect(stop).toHaveAttribute("href", "studyapp-local://stop");
@@ -12,7 +14,7 @@ test("port note explains both safe options and closes with Escape", async ({ pag
   const stopBox = await stop.boundingBox();
   expect(noteBox).not.toBeNull();
   expect(stopBox).not.toBeNull();
-  expect(stopBox!.x).toBeGreaterThan(noteBox!.x + noteBox!.width);
+  expect(stopBox!.y > noteBox!.y || stopBox!.x >= noteBox!.x + noteBox!.width).toBe(true);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Starting StudyApp Local" });
   await expect(dialog).toBeVisible();
@@ -27,8 +29,8 @@ test("port note explains both safe options and closes with Escape", async ({ pag
 test("port note is available in the mobile menu in Greek", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
-  await page.getByLabel("Άνοιγμα μενού χώρου εργασίας").click();
   const stop = page.getByRole("link", { name: "Διακοπή StudyApp Local", exact: true });
   await expect(stop).toBeVisible();
   await expect(stop).toHaveAttribute("href", "studyapp-local://stop");

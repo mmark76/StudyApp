@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Local direct chat keeps RAG unavailable and the composer reachable at 100% zoom", async ({ page }) => {
@@ -19,9 +20,11 @@ test("Local direct chat keeps RAG unavailable and the composer reachable at 100%
     await page.evaluate((theme) => document.documentElement.setAttribute("data-workspace-theme", theme), viewport.theme);
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
 
+    await openAiOptions(page);
     const studio = page.locator(".workspace-beta-phase-workspace");
     const localMode = page.getByRole("button", { name: /Sign in with ChatGPT/u });
-    if (await localMode.count() > 0) await localMode.click();
+    await localMode.click();
+    await openAgent(page);
     const inputBar = studio.locator(".workspace-local-chat-input-bar");
     await expect(studio.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
     await expect(studio.getByText("RAG is still under construction and not available.")).toBeVisible();

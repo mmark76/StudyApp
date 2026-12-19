@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions, openAppMenu } from "./workspace-dashboard";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockConnectedLocal(page: Page) {
@@ -16,7 +17,9 @@ async function mockConnectedLocal(page: Page) {
 
 async function selectLocalMode(page: Page) {
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await openAgent(page);
   await expect(page.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
 }
 
@@ -65,6 +68,7 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
   expect(compactTextSize).toBeLessThan(largeMetrics.size);
   expect(spaciousPadding).toBeGreaterThan(compactPadding);
 
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expect(chat.getByRole("combobox", { name: "Μοντέλο" })).toBeVisible();
   await expect(chat.getByRole("textbox", { name: "Μήνυμα στο ChatGPT" })).toHaveAttribute("placeholder", "Ρώτησε το ChatGPT");
@@ -74,9 +78,10 @@ test("Windows Local chat remains contained in the mobile Workspace panel", async
   await mockConnectedLocal(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
 
+  await openAgent(page);
   await expect(page.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
   const widths = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
@@ -97,6 +102,7 @@ test("Windows Local disconnected controls inherit the active Workspace font", as
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
 
   const prepare = page.getByRole("button", { name: "Prepare connection", exact: true });

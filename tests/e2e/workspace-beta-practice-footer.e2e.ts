@@ -1,3 +1,4 @@
+import { openAbout } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA has one full-width versioned footer below all three panels", async ({ page }) => {
@@ -7,9 +8,11 @@ test("Workspace BETA has one full-width versioned footer below all three panels"
   const main = page.locator(".workspace-beta-main");
   const grid = page.locator(".workspace-beta-phase-one-grid");
   await expect(footer).toBeVisible();
-  await expect(footer).toContainText("© 2026 Markellos Markides. All rights reserved.");
-  await expect(footer).toContainText("Your data stays under your control.");
-  await expect(footer.locator(".workspace-beta-footer-version")).toContainText(/^StudyApp BETA · v\d+\.\d+\.\d+_\d{8}_\d{4}_(?:[0-9a-f]{7}|local)$/u);
+  await expect(footer).toContainText("© Markellos Markides");
+  await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
+  await openAbout(page);
+  await expect(page.locator(".workspace-beta-info-meta")).toContainText("Your data stays under your control.");
+  await expect(page.locator(".workspace-beta-info-version")).toHaveText(/^v\d+\.\d+\.\d+_\d{8}_\d{4}_(?:[0-9a-f]{7}|local)$/u);
   const [footerBox, mainBox, gridBox] = await Promise.all([footer.boundingBox(), main.boundingBox(), grid.boundingBox()]);
   if (!footerBox || !mainBox || !gridBox) throw new Error("Workspace layout is not measurable");
   expect(Math.abs(footerBox.x - gridBox.x)).toBeLessThan(2);

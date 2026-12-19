@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("BETA summary wording does not change the hidden Standard summary route", async ({ page }) => {
@@ -55,6 +56,7 @@ test("Practice Summary and Main Points uses local sources and a confirmed mocked
     }) });
   });
 
+  await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute("src", "/#/summary?workspace=beta");
   const practice = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
@@ -128,6 +130,7 @@ test("full-document consent sends every chunk from two long sources before a fin
     }) });
   });
 
+  await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   const practice = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   await practice.getByRole("link", { name: "Open summary setup" }).click();

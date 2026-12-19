@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 function luminance(rgb: string): number {
@@ -19,14 +20,17 @@ function contrastRatio(foreground: string, background: string): number {
 test("Workspace BETA propagates light and dark presentation to mounted content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openSources(page);
   await expect(page.locator('iframe[name="studyapp-workspace-sources"]')).toBeAttached();
   const sources = page.frame({ name: "studyapp-workspace-sources" });
   if (!sources) throw new Error("Sources frame was not available");
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("light");
+  await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("dark");
   await expect.poll(() => sources.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("dark");
 
+  await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toBeAttached();
   const workspace = page.frame({ name: "studyapp-workspace-workspace" });
@@ -48,15 +52,21 @@ test("Workspace BETA shows the standard StudyApp update notification", async ({ 
 test("Phase 1 cards and Agent status retain readable contrast in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
   const lightMode = page.getByRole("button", { name: "Switch to light mode" });
   if (await lightMode.count()) await lightMode.click();
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
+  await openSources(page);
   const sourceCards = sources.locator(".dashboard-action-card");
   const manualStructuring = sources.getByRole("link", { name: "Manual Structuring - import structured files" });
   const splitPdf = sources.getByRole("link", { name: "Split PDF Tool" });
   const unavailableStructuring = sources.getByRole("button", { name: "AI-Assisted Structuring — Under construction — Not available yet" });
+  await openAiOptions(page);
+  await openAgent(page);
   const aiCards = page.locator(".workspace-beta-ai-option");
+  await openTools(page);
   const toolCards = page.locator(".workspace-beta-tools-grid > button");
   const lightSourceBackgrounds = await sourceCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
@@ -90,6 +100,7 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
   expect(new Set(lightBackgrounds).size).toBe(8);
+  await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
 
   await expect(manualStructuring).toHaveCSS("background-color", "rgb(92, 65, 53)");

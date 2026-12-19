@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("connected Local conversation survives switching Workspace views", async ({ page }) => {
@@ -23,7 +24,9 @@ test("connected Local conversation survives switching Workspace views", async ({
   await page.goto("/#/workspace-beta");
   const workspace = page.locator(".workspace-beta-phase-workspace");
   const chat = workspace.locator(".workspace-local-chat");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await openAgent(page);
   await expect(chat).toBeVisible();
   await chat.getByRole("textbox", { name: "Message ChatGPT" }).fill("Keep this conversation");
   await chat.getByRole("button", { name: "Send", exact: true }).click();
@@ -31,10 +34,12 @@ test("connected Local conversation survives switching Workspace views", async ({
 
   await chat.getByRole("textbox", { name: "Message ChatGPT" }).fill("Draft kept across navigation");
 
+  await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toBeVisible();
   await page.getByRole("button", { name: "Back to AI options", exact: true }).click();
   await expect(page.locator(".workspace-beta-ai-options")).toBeVisible();
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
 
   await expect(chat).toBeVisible();

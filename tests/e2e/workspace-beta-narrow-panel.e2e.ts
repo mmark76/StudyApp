@@ -1,3 +1,4 @@
+import { openAppMenu, openAiOptions, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 async function expectContained(page: import("@playwright/test").Page) {
@@ -12,14 +13,15 @@ test("narrow Workspace panels wrap in English, Greek, light and dark themes", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   await expectContained(page);
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  await openAiOptions(page);
   await expectContained(page);
-  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  await openTools(page);
   await expectContained(page);
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expectContained(page);
-  await page.locator(".workspace-beta-mobile-menu > summary").click();
-  await page.getByRole("button", { name: "Θέμα", exact: true }).click();
+  await page.locator(".workspace-beta-theme-toggle").click();
+  await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "dark");
   await expectContained(page);
 });
 
