@@ -20,7 +20,7 @@ describe("StudyApp Local Windows launcher", () => {
     expect(installer).toContain("StudyAppInstallRoot");
     expect(uninstaller).toContain("registered StudyApp Local Launcher belongs to a different extracted package");
     expect(handler).toContain('$uri.Scheme -ne "studyapp-local"');
-    expect(handler).toContain('$uri.Host -notin @("open", "stop")');
+    expect(handler).toContain('$uri.Host -notin @("open", "stop", "start", "stop-local")');
     expect(handler).toContain('$uri.UserInfo');
     expect(handler).toContain('$uri.Fragment');
     expect(handler).toContain('"stop-studyapp-local.ps1"');

@@ -105,7 +105,7 @@ test("Windows Local disconnected controls inherit the active Workspace font", as
   await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
 
-  const prepare = page.getByRole("button", { name: "Prepare connection", exact: true });
+  const prepare = page.locator(".workspace-local-connection-controls").getByRole("button", { name: "Prepare connection", exact: true });
   await expect(prepare).toBeVisible();
   const fonts = await prepare.evaluate((element) => ({
     control: getComputedStyle(element).fontFamily,

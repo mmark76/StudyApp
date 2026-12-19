@@ -38,6 +38,6 @@ test("AI connection cards expose only the approved available modes", async ({ pa
   await openAiOptions(page);
   await options.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
   await expect(page.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("ChatGPT disconnected");
-  await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+  await expect(page.locator(".workspace-local-connection-controls").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to AI options", exact: true })).toBeVisible();
 });

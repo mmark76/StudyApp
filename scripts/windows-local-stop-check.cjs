@@ -17,6 +17,9 @@ test('stop fails closed and only stops an authorized unchanged listener', { skip
     const q = s => s.replaceAll("'", "''");
     const scenarios = [
       { name: 'free', expected: '^AVAILABLE', exit: 0 },
+      { name: 'free', expected: '^AVAILABLE', exit: 0, check: true },
+      { name: 'other', expected: '^UNVERIFIED', exit: 2, check: true },
+      { name: 'current', expected: '^RUNNING', exit: 0, check: true },
       { name: 'other', expected: '^OTHER:other.exe:12345:', exit: 3 },
       { name: 'relative', expected: '^OTHER:python.exe:12345:', exit: 3 },
       { name: 'protected', expected: '^UNVERIFIED:', exit: 2 },
@@ -40,7 +43,7 @@ test('stop fails closed and only stops an authorized unchanged listener', { skip
         `function Get-CimInstance { [CmdletBinding()] param($ClassName,$Filter) $global:ownerCalls++; $date=if ($scenario -in @('reused','other-changed') -and $global:ownerCalls -gt 1) { $created.AddSeconds(1) } else { $created }; [pscustomobject]@{ Name='${name}'; CommandLine='${q(command)}'; ExecutablePath='C:\\Apps\\${name}'; CreationDate=$date } }`,
         `function Invoke-CimMethod { [CmdletBinding()] param($InputObject,$MethodName) $parts=[Security.Principal.WindowsIdentity]::GetCurrent().Name.Split('\\',2); if ($scenario -eq 'different-user') { [pscustomobject]@{ReturnValue=0;Domain='other';User='other'} } else { [pscustomobject]@{ReturnValue=0;Domain=$parts[0];User=$parts[1]} } }`,
         `function Stop-Process { [CmdletBinding()] param($Id) [IO.File]::WriteAllText('${q(marker)}',[string]$Id) }`,
-        `& '${q(script)}' -LabRoot '${q(root)}' ${scenario.confirm ? `-OtherPid ${scenario.name === 'wrong-confirmation' ? 12346 : 12345} -OtherCreationTicks $created.Ticks` : ''}; exit $LASTEXITCODE`,
+        `& '${q(script)}' -LabRoot '${q(root)}' ${scenario.check ? "-CheckOnly" : ""} ${scenario.confirm ? `-OtherPid ${scenario.name === 'wrong-confirmation' ? 12346 : 12345} -OtherCreationTicks $created.Ticks` : ''}; exit $LASTEXITCODE`,
       ].join('; ');
       const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(code, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 15000 });
       assert.equal(result.status, scenario.exit, `${scenario.name}: ${result.stdout} ${result.stderr}`);

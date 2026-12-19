@@ -12,6 +12,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
 from credential_vault import CredentialVault
@@ -165,6 +166,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise ChatGptConnectionError("The local session has ended.")
                 elif body.get("state") == "leave":
                     self.server.browser_session.leave()
+                elif body.get("state") == "stop-server":
+                    CONNECTION.reserve_server_stop()
+                    self.server.browser_session.stop()
+                    try:
+                        self._json({"ok": True})
+                    finally:
+                        Thread(target=self.server.shutdown, daemon=True).start()
+                    return
                 else:
                     raise ChatGptConnectionError("The local session request is invalid.")
                 self._json({"ok": True})

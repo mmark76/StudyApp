@@ -42,9 +42,14 @@ listener, after attempting provider-side renewable-session revocation. A
 non-secret warning persists if revocation is unconfirmed. Browser suspension may
 also trigger the timeout. This lifecycle does not control the ChatGPT website.
 
-Its optional per-user Windows launcher registers fixed `studyapp-local://open` and `studyapp-local://stop` requests. The native handler validates them. Open starts the packaged server; Stop checks the listener and requests confirmation before stopping a verified server or, separately, an eligible identified same-user process. The protocol is not a browser API,
-does not expose Local connection state, credentials, or data, and does not
-change the loopback Host/Origin checks.
+The optional per-user Windows launcher accepts four fixed protocol requests.
+The Workspace header uses `studyapp-local://start` and
+`studyapp-local://stop-local`. Start leaves an already verified listener
+running. Stop requires confirmation and asks the verified companion to shut
+down only when ChatGPT is disconnected and approval is not pending. The
+older `open` and `stop` entry points remain available. Web/PWA cannot read
+Local status through the launcher, and loopback Host/Origin checks still
+apply to companion lifecycle requests.
 
 No PWA production AI request, real credit operation or payment is enabled.
 

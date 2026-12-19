@@ -1,7 +1,8 @@
 import unittest
 import http.client
+from contextlib import closing
 import threading
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from browser_session import BrowserSession
 import server
@@ -44,6 +45,40 @@ class BrowserSessionTests(unittest.TestCase):
     def test_server_without_initial_tab_expires(self):
         self.now = 120
         self.assertTrue(self.session.check())
+
+    def test_stop_server_checks_origin_and_preserves_chatgpt_authorization(self):
+        connection = Mock()
+        connection.reserve_server_stop.side_effect = [
+            server.ChatGptConnectionError("Disconnect first"), None,
+        ]
+        with server.StudyAppLocalServer(("127.0.0.1", 0), server.Handler) as local_server:
+            port = local_server.server_address[1]
+            local_server.browser_session = Mock()
+            thread = threading.Thread(target=local_server.serve_forever)
+            thread.start()
+            try:
+                with patch.object(server, "PORT", port), patch.object(server, "CONNECTION", connection):
+                    def stop(origin):
+                        with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as request:
+                            request.request("POST", "/api/local-session", body='{"state":"stop-server"}',
+                                            headers={"Origin": origin, "Content-Type": "application/json"})
+                            response = request.getresponse()
+                            response.read()
+                            return response.status
+                    self.assertEqual(stop("https://example.org"), 403)
+                    connection.reserve_server_stop.assert_not_called()
+                    origin = f"http://127.0.0.1:{port}"
+                    self.assertEqual(stop(origin), 400)
+                    self.assertTrue(thread.is_alive())
+                    self.assertEqual(stop(origin), 200)
+                    thread.join(2)
+                    self.assertFalse(thread.is_alive())
+                    connection.remove.assert_not_called()
+                    connection.close_session.assert_not_called()
+            finally:
+                if thread.is_alive():
+                    local_server.shutdown()
+                    thread.join(2)
 
     def test_real_loopback_endpoint_rejects_foreign_origin_and_releases_port(self):
         now = [0.0]

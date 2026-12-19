@@ -579,3 +579,101 @@
     top: 3.85rem;
   }
 }
+
+.workspace-beta-local-header-controls {
+  display: grid;
+  flex: 0 1 40rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.4rem;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.workspace-beta-local-header-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  min-width: 0;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border, #888);
+  border-radius: 0.35rem;
+  font-size: var(--workspace-type-body);
+  overflow-wrap: anywhere;
+}
+
+.workspace-beta-local-header-state,
+.workspace-beta-local-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  min-width: 0;
+}
+
+.workspace-beta-local-header-control :is(a, button) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--border, #888);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.workspace-beta-local-header-control :is(a, button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.workspace-beta-local-header-control button:disabled {
+  cursor: default;
+}
+
+.workspace-beta-local-header-control p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.workspace-beta-local-header-control small {
+  font-size: var(--workspace-type-small);
+}
+
+@media (max-width: 760px) {
+  .workspace-beta-phase-one .workspace-beta-header:has(.workspace-beta-local-header-controls) {
+    flex-wrap: wrap;
+  }
+
+  .workspace-beta-local-header-controls {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .workspace-beta-dashboard-menu {
+    position: static;
+  }
+
+  .workspace-beta-dashboard-menu .workspace-beta-info-popover {
+    position: absolute;
+    top: calc(100% + 0.3rem);
+    max-height: 62dvh;
+  }
+
+  .workspace-beta-local-header-control :is(a, button) {
+    min-height: 2.25rem;
+  }
+}
+
+@media (max-width: 460px) {
+  .workspace-beta-local-header-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

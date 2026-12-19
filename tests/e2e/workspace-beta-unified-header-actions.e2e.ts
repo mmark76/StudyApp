@@ -14,7 +14,7 @@ test("three column headers retain shared actions and structure", async ({ page }
   await expect(page.locator(".workspace-beta-agent-bar")).toHaveCount(0);
   const header = page.locator(".workspace-beta-header");
   await expect(header.locator(":scope > strong")).toHaveText("StudyApp");
-  await expect(header.getByRole("link")).toHaveCount(0);
+  await expect(header.locator(".workspace-beta-dashboard-menu").getByRole("link")).toHaveCount(0);
   await openAppMenu(page);
   await expect(header.getByRole("link", { name: "Help / Instructions" })).toBeVisible();
   await page.keyboard.press("Escape");

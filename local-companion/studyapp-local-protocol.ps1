@@ -28,13 +28,61 @@ function Test-StudyAppLocalListener {
     }
 }
 
+function Get-VerifiedLocalState([string]$Root) {
+    $check = Join-Path $PSScriptRoot "stop-verified-studyapp-local.ps1"
+    if (-not (Test-Path -LiteralPath $check -PathType Leaf)) {
+        throw "The StudyApp Local package is incomplete. Extract it and enable the launcher again."
+    }
+    $result = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $check -LabRoot $Root -CheckOnly
+    if ($LASTEXITCODE -eq 0 -and $result -contains 'RUNNING') { return 'RUNNING' }
+    if ($LASTEXITCODE -eq 0 -and $result -contains 'AVAILABLE') { return 'AVAILABLE' }
+    return 'UNVERIFIED'
+}
+
 try {
     $uri = [Uri]$ProtocolUrl
-    if ($uri.Scheme -ne "studyapp-local" -or $uri.Host -notin @("open", "stop") -or $uri.UserInfo -or $uri.Port -ne -1 -or $uri.AbsolutePath -notin @("", "/") -or $uri.Query -or $uri.Fragment) {
+    if ($uri.Scheme -ne "studyapp-local" -or $uri.Host -notin @("open", "stop", "start", "stop-local") -or $uri.UserInfo -or $uri.Port -ne -1 -or $uri.AbsolutePath -notin @("", "/") -or $uri.Query -or $uri.Fragment) {
         throw "StudyApp Local rejected an unrecognised launcher request."
     }
 
     $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+    if ($uri.Host -in @("start", "stop-local")) {
+        Add-Type -AssemblyName PresentationFramework
+        $state = Get-VerifiedLocalState $root
+        if ($state -eq 'UNVERIFIED') {
+            throw "The listener could not be verified as StudyApp Local. Nothing was changed.`r`nΔεν επιβεβαιώθηκε ότι στη θύρα εκτελείται το StudyApp Local. Δεν έγινε αλλαγή."
+        }
+        if ($uri.Host -eq "start" -and $state -eq 'RUNNING') {
+            [System.Windows.MessageBox]::Show("StudyApp Local is already on. Return to its browser tab.`r`nΤο StudyApp Local είναι ήδη ενεργό. Επίστρεψε στην καρτέλα του.", "StudyApp Local", "OK", "Information") | Out-Null
+            exit 0
+        }
+        if ($uri.Host -eq "stop-local") {
+            if ($state -eq 'AVAILABLE') {
+                [System.Windows.MessageBox]::Show("StudyApp Local is off.`r`nΤο StudyApp Local είναι ανενεργό.", "StudyApp Local", "OK", "Information") | Out-Null
+                exit 0
+            }
+            $choice = [System.Windows.MessageBox]::Show(
+                "Stop the verified StudyApp Local server? Active work may be interrupted.`r`nΝα σταματήσει ο επιβεβαιωμένος τοπικός server; Μια ενεργή εργασία μπορεί να διακοπεί.",
+                "StudyApp Local", [System.Windows.MessageBoxButton]::YesNo,
+                [System.Windows.MessageBoxImage]::Warning, [System.Windows.MessageBoxResult]::No
+            )
+            if ($choice -ne [System.Windows.MessageBoxResult]::Yes) { exit 0 }
+            if ((Get-VerifiedLocalState $root) -ne 'RUNNING') {
+                throw "The StudyApp Local server could not be verified again. / Ο τοπικός server δεν επιβεβαιώθηκε ξανά."
+            }
+            try {
+                $result = Invoke-RestMethod -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 5 `
+                    -Uri "http://127.0.0.1:8767/api/local-session" -Method Post `
+                    -Headers @{ Origin = "http://127.0.0.1:8767" } -ContentType "application/json" `
+                    -Body '{"state":"stop-server"}'
+            } catch {
+                throw "Stop was not confirmed. In StudyApp Local, finish or cancel pending approval and disconnect ChatGPT before trying again. If needed, update the Windows package and enable its launcher.`r`nΗ διακοπή δεν επιβεβαιώθηκε. Στο StudyApp Local, ολοκλήρωσε ή ακύρωσε την εκκρεμή έγκριση και αποσύνδεσε το ChatGPT πριν δοκιμάσεις ξανά. Αν χρειάζεται, ενημέρωσε το πακέτο Windows και ενεργοποίησε το πρόγραμμα εκκίνησής του."
+            }
+            if ($result.ok -ne $true) { throw "Stop was not confirmed. / Η διακοπή δεν επιβεβαιώθηκε." }
+            [System.Windows.MessageBox]::Show("Stop requested. Use StudyApp Web to start again.`r`nΖητήθηκε διακοπή. Για νέα εκκίνηση χρησιμοποίησε το StudyApp Web.", "StudyApp Local", "OK", "Information") | Out-Null
+            exit 0
+        }
+    }
     if ($uri.Host -eq "stop") {
         $safeStop = Join-Path $PSScriptRoot "stop-verified-studyapp-local.ps1"
         if (-not (Test-Path -LiteralPath $safeStop -PathType Leaf)) { throw "The StudyApp Local package is incomplete. Extract the complete package and install the launcher again." }
@@ -79,9 +127,11 @@ try {
         throw "The StudyApp Local package is incomplete. Extract the complete package and install the launcher again."
     }
 
-    & $stopScript -Port 8767 -QuietIfNotRunning
-    if ($LASTEXITCODE -ne 0) {
-        throw "StudyApp Local cannot start because port 8767 is in use or could not be checked safely. No other application was stopped.`r`n`r`nIf another application is using this port, close it and try again. If an earlier StudyApp Local is running, close its window or run Stop StudyApp Local Server.bat.`r`n`r`nΤο StudyApp Local δεν μπορεί να ξεκινήσει επειδή η θύρα 8767 χρησιμοποιείται ή δεν ήταν δυνατός ο ασφαλής έλεγχός της. Καμία άλλη εφαρμογή δεν σταμάτησε.`r`n`r`nΑν η θύρα χρησιμοποιείται από άλλη εφαρμογή, κλείστε την και δοκιμάστε ξανά. Αν είναι παλαιότερο StudyApp Local, κλείστε το παράθυρό του ή εκτελέστε το Stop StudyApp Local Server.bat."
+    if ($uri.Host -eq "open") {
+        & $stopScript -Port 8767 -QuietIfNotRunning
+        if ($LASTEXITCODE -ne 0) {
+            throw "StudyApp Local cannot start because port 8767 is in use or could not be checked safely. No other application was stopped.`r`n`r`nIf another application is using this port, close it and try again. If an earlier StudyApp Local is running, close its window or run Stop StudyApp Local Server.bat.`r`n`r`nΤο StudyApp Local δεν μπορεί να ξεκινήσει επειδή η θύρα 8767 χρησιμοποιείται ή δεν ήταν δυνατός ο ασφαλής έλεγχός της. Καμία άλλη εφαρμογή δεν σταμάτησε.`r`n`r`nΑν η θύρα χρησιμοποιείται από άλλη εφαρμογή, κλείστε την και δοκιμάστε ξανά. Αν είναι παλαιότερο StudyApp Local, κλείστε το παράθυρό του ή εκτελέστε το Stop StudyApp Local Server.bat."
+        }
     }
 
     $previousSuppressBrowser = $env:STUDYAPP_LOCAL_SUPPRESS_BROWSER
@@ -100,7 +150,7 @@ try {
 
     $deadline = (Get-Date).AddSeconds(45)
     while ((Get-Date) -lt $deadline) {
-        if (Test-StudyAppLocalListener) {
+        if ((Test-StudyAppLocalListener) -and ($uri.Host -eq "open" -or (Get-VerifiedLocalState $root) -eq 'RUNNING')) {
             Start-Process "http://127.0.0.1:8767/#/workspace-beta"
             exit 0
         }
