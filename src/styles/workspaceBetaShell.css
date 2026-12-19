@@ -2770,13 +2770,23 @@ body:has(.workspace-panel-embed-shell),
 
 .workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header .workspace-beta-windows-download {
   display: inline-flex;
+  min-inline-size: 0;
   min-block-size: 2rem;
   padding-inline: 0.25rem;
   border: 0;
   background: transparent;
   color: var(--navy-900);
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+@media (max-width: 760px) {
+  .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header {
+    column-gap: 0.45rem;
+    row-gap: 0.25rem;
+  }
 }
 
 .workspace-beta-phase-one > .workspace-beta-global-footer {

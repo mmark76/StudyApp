@@ -148,7 +148,9 @@ export function StudyAppLocalWindowsZipLink({
         : compact
         ? text(`Download Beta (${tag}) ↓`, `Λήψη Beta (${tag}) ↓`)
         : text(`Download Beta (${tag})`, `Λήψη Beta (${tag})`)}
-      unavailableLabel={compact
+      unavailableLabel={windowsLabel
+        ? text("Windows download unavailable", "Λήψη Windows μη διαθέσιμη")
+        : compact
         ? text("Download not available yet", "Η λήψη δεν είναι ακόμη διαθέσιμη")
         : text("StudyApp Local download not available yet", "Το StudyApp Local δεν είναι ακόμη διαθέσιμο για λήψη")}
     />
