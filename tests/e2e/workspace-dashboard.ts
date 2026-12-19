@@ -29,9 +29,8 @@ export async function openSources(page: Page) {
   await page.getByRole("button", { name: "Sources", exact: true }).click();
 }
 
-export async function openTools(page: Page) {
-  await openWorkspaceMenu(page);
-  await openDisclosure(page, ".workspace-beta-tools-menu");
+export function openTools(page: Page) {
+  return openDisclosure(page, ".workspace-beta-tools-menu");
 }
 
 export async function openAiOptions(page: Page) {

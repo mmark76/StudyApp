@@ -122,7 +122,7 @@ const focusableSelector = [
 ].join(",");
 
 function closeWorkspaceMenu(trigger: HTMLElement) {
-  const menu = trigger.closest<HTMLDetailsElement>(".workspace-beta-column-menu");
+  const menu = trigger.closest<HTMLDetailsElement>(".workspace-beta-column-menu, .workspace-beta-tools-menu");
   if (!menu) return;
   for (const nested of menu.querySelectorAll<HTMLDetailsElement>("details[open]")) nested.open = false;
   menu.open = false;
@@ -970,7 +970,6 @@ export function WorkspaceBetaPage() {
     const toolsBody = (
       <div className="workspace-beta-tools-body">
         <p className="workspace-beta-tools-availability">{text("Most tools work in Web and Local. Writer & Translator opens only from StudyApp Local.", "Τα περισσότερα εργαλεία λειτουργούν σε Web και Local. Ο Writer & Translator ανοίγει μόνο από το StudyApp Local.")}</p>
-        <div className="workspace-beta-tools-avatar"><img alt="" src="/study-assistant-avatar.svg" /><span>AI StudyApp Assistant</span></div>
         <div className="workspace-beta-tools-grid">
           {workspaceTools.map((tool) => <button aria-label={text(tool.english, tool.greek)} className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} type="button"><span>{text(tool.english, tool.greek)}</span><small>{text(tool.descriptionEnglish, tool.descriptionGreek)}</small></button>)}
           <button disabled={!localEdition || writerLaunching} onClick={() => void launchWriter()} type="button"><span>Writer &amp; Translator</span><small>{localEdition ? text("Open the separate local Writer.", "Άνοιξε τον ξεχωριστό τοπικό Writer.") : text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")}</small></button>
@@ -1100,10 +1099,6 @@ export function WorkspaceBetaPage() {
                       selectWorkspaceView("material");
                       closeWorkspaceMenu(event.currentTarget);
                     }} type="button">{text("Selected material", "Επιλεγμένο υλικό")}</button> : null}
-                    <details className="workspace-beta-tools-menu">
-                      <summary>{text("Tools", "Εργαλεία")}</summary>
-                      {toolsBody}
-                    </details>
                     <button
                       aria-controls="workspace-beta-ai-options"
                       aria-expanded={aiOptionsVisible}
@@ -1225,7 +1220,13 @@ export function WorkspaceBetaPage() {
                 </div>
                 </> : null}
               </div>
-              <WorkspaceTalkBar onNavigate={handleTalkCommand} />
+              <div className="workspace-beta-talk-controls">
+                <WorkspaceTalkBar onNavigate={handleTalkCommand} />
+                <details className="workspace-beta-tools-menu">
+                  <summary>{text("Tools", "Εργαλεία")}</summary>
+                  {toolsBody}
+                </details>
+              </div>
               </div>
             </section>
             {renderPhaseOneDivider(1, "Resize Workspace and Timeline", "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}

@@ -92,3 +92,31 @@ test("the mobile Talk Bar accepts EL and EN commands and explains unknown input"
   expect(aiRequests).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+for (const width of [1440, 390]) {
+  test(`one Tools disclosure beside Talk Bar opens the existing manual tools at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/#/workspace-beta");
+    const menu = page.locator(".workspace-beta-tools-menu");
+    await expect(menu).toHaveCount(1);
+    await expect(page.locator(".workspace-beta-talk-controls").getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
+    const trigger = page.locator(".workspace-beta-talk-controls .workspace-beta-tools-menu > summary");
+    await expect(trigger).toHaveText("Tools");
+    await expect(page.getByRole("button", { name: "Learning Goals" })).toBeHidden();
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("open", "");
+    await expect(page.getByRole("button", { name: "Split PDF Tool" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Learning Goals" })).toBeInViewport();
+    await expect(menu.getByRole("button", { name: "Writer & Translator" })).toBeVisible();
+    await expect(menu.getByText(/Ask AI/u)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.keyboard.press("Enter");
+    await expect(menu).not.toHaveAttribute("open", "");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Learning Goals" }).click();
+    await expect(menu).not.toHaveAttribute("open", "");
+    await expect(trigger).toBeFocused();
+    await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
+  });
+}

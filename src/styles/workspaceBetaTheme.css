@@ -105,16 +105,6 @@
   color: #ff8f89;
 }
 
-:root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-tools-avatar img {
-  border-color: #20201f;
-}
-
-:root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-tools-avatar span {
-  border-color: #78aa8b;
-  background: #22352a;
-  color: #e5f5e9;
-}
-
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-panel-tools button,
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-exit {
   border-color: #4a4a45;

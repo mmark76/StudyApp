@@ -112,7 +112,6 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
     aiCards.first(),
     page.locator(".workspace-beta-ai-option:disabled").first(),
     page.locator(".workspace-beta-agent-bar"),
-    page.locator(".workspace-beta-tools-avatar span"),
   ];
   for (const target of targets) {
     const colors = await target.evaluate((element) => ({
@@ -159,5 +158,4 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
     }
   }
 
-  await expect(page.locator(".workspace-beta-tools-avatar img")).toBeVisible();
 });
