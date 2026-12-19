@@ -2300,7 +2300,8 @@ body:has(.workspace-panel-embed-shell),
 }
 
 .workspace-beta-dashboard-brand {
-  font-size: var(--workspace-type-heading);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .workspace-beta-phase-one .workspace-beta-functional-panel-header {
