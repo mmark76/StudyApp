@@ -2767,7 +2767,7 @@ body:has(.workspace-panel-embed-shell),
   fill: var(--blue-600);
 }
 
-.workspace-beta-functional-shell .workspace-beta-header .workspace-beta-windows-download {
+.workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header .workspace-beta-windows-download {
   display: inline-flex;
   min-block-size: 2rem;
   padding-inline: 0.25rem;

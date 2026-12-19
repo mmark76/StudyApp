@@ -12,7 +12,7 @@ test("Workspace BETA keeps three functional columns and existing routes", async 
 
   await openTools(page);
   const progressTool = page.getByRole("button", { name: "Progress", exact: true });
-  await expect(progressTool).toContainText("View practice results. Backup, restore and archive open separately.");
+  await expect(progressTool).toHaveAttribute("title", "View practice results. Backup, restore and archive open separately.");
   await progressTool.click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute("src", "/#/progress?workspace=beta");
   const progressWorkspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
