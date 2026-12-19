@@ -23,10 +23,6 @@ test("Workspace options use text labels with supporting descriptions", async ({ 
       title: parseFloat(getComputedStyle(element.querySelector("strong")!).fontSize),
       description: parseFloat(getComputedStyle(element.querySelector("p")!).fontSize),
     })),
-    toolRows.first().evaluate((element) => ({
-      title: parseFloat(getComputedStyle(element.querySelector("span")!).fontSize),
-      description: parseFloat(getComputedStyle(element.querySelector("small")!).fontSize),
-    })),
   ]);
   for (const hierarchy of titleHierarchy) {
     expect(hierarchy.title).toBeGreaterThan(hierarchy.description);
@@ -38,6 +34,7 @@ test("Workspace options use text labels with supporting descriptions", async ({ 
   await expect(aiRows.first().locator("strong")).toHaveCSS("text-decoration-line", "underline");
   await expect(aiRows.last().locator("strong")).toHaveCSS("text-decoration-line", "none");
   await expect(toolRows.first().locator("span")).toHaveCSS("text-decoration-line", "underline");
+  await expect(toolRows.first()).toHaveText("Learning Goals");
 });
 
 test("the Workspace shell keeps two thin splitters and borderless navigation", async ({ page }) => {

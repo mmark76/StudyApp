@@ -38,7 +38,7 @@ test("Workspace BETA menu closes with Escape and restores keyboard focus", async
   await menu.locator(":scope > summary").click();
   await expect(popover).toBeVisible();
 
-  await popover.getByRole("link", { name: "Settings" }).focus();
+  await popover.getByRole("link", { name: "Help / Instructions" }).focus();
   await page.keyboard.press("Escape");
 
   await expect(popover).toBeHidden();

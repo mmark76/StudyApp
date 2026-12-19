@@ -101,7 +101,9 @@ for (const width of [1440, 390]) {
     await expect(menu).toHaveCount(1);
     await expect(page.locator(".workspace-beta-talk-controls").getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
     const trigger = page.locator(".workspace-beta-talk-controls .workspace-beta-tools-menu > summary");
-    await expect(trigger).toHaveText("Tools");
+    await expect(trigger).toHaveAccessibleName("Tools");
+    await expect(trigger).toHaveText("");
+    await expect(trigger).toHaveCSS("list-style-type", "none");
     await expect(page.getByRole("button", { name: "Learning Goals" })).toBeHidden();
     await trigger.focus();
     await page.keyboard.press("Enter");
@@ -120,3 +122,41 @@ for (const width of [1440, 390]) {
     await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
   });
 }
+
+test("the Talk Bar starts compact, grows for a long command and keeps Enter to run", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/workspace-beta");
+  const input = page.getByRole("textbox", { name: "Talk Bar" });
+  const height = (await input.boundingBox())!.height;
+  await input.fill("Open the Library, then locate and summarize all the chapters that I studied during the past three weeks.");
+  expect((await input.boundingBox())!.height).toBeGreaterThan(height);
+  await input.press("Enter");
+  await expect(page.getByRole("status").getByText(/Unknown command/u)).toBeVisible();
+  await input.fill("Show my progress");
+  await input.press("Enter");
+  await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute("src", "/#/progress?workspace=beta");
+  await expect(page.getByRole("separator", { name: "Resize Talk Bar area" })).toBeHidden();
+});
+
+test("the Talk Bar zone resizes with keyboard and pointer without changing columns", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/workspace-beta");
+  const resize = page.getByRole("separator", { name: "Resize Talk Bar area" });
+  const zone = page.locator(".workspace-beta-talk-zone");
+  const column = page.locator(".workspace-beta-phase-workspace");
+  const before = (await zone.boundingBox())!.height;
+  const width = (await column.boundingBox())!.width;
+  await resize.press("ArrowUp");
+  await expect(resize).toBeFocused();
+  await expect(resize).toHaveAttribute("aria-valuenow", "84");
+  expect((await zone.boundingBox())!.height).toBeGreaterThan(before);
+  const target = (await resize.boundingBox())!;
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2 - 46, { steps: 4 });
+  await page.mouse.up();
+  await expect(resize).toHaveAttribute("aria-valuenow", "130");
+  expect((await column.boundingBox())!.width).toBe(width);
+  await resize.press("Home");
+  await expect(resize).toHaveAttribute("aria-valuenow", "72");
+});

@@ -228,6 +228,7 @@ export function WorkspaceBetaPage() {
     try {
       await openWriterFromFolder(folder);
       setWriterLaunchMessage(text("Writer start requested. Check your browser.", "Ζητήθηκε η εκκίνηση του Writer. Έλεγξε τον browser."));
+      return true;
     } catch {
       setWriterLaunchMessage(text("Could not start Writer. Check its folder and Python installation.", "Δεν ήταν δυνατή η εκκίνηση. Έλεγξε τον φάκελο Writer και το Python."));
     } finally { setWriterLaunching(false); }
@@ -969,21 +970,26 @@ export function WorkspaceBetaPage() {
 
     const toolsBody = (
       <div className="workspace-beta-tools-body">
-        <p className="workspace-beta-tools-availability">{text("Most tools work in Web and Local. Writer & Translator opens only from StudyApp Local.", "Τα περισσότερα εργαλεία λειτουργούν σε Web και Local. Ο Writer & Translator ανοίγει μόνο από το StudyApp Local.")}</p>
         <div className="workspace-beta-tools-grid">
-          {workspaceTools.map((tool) => <button aria-label={text(tool.english, tool.greek)} className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} type="button"><span>{text(tool.english, tool.greek)}</span><small>{text(tool.descriptionEnglish, tool.descriptionGreek)}</small></button>)}
-          <button disabled={!localEdition || writerLaunching} onClick={() => void launchWriter()} type="button"><span>Writer &amp; Translator</span><small>{localEdition ? text("Open the separate local Writer.", "Άνοιξε τον ξεχωριστό τοπικό Writer.") : text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")}</small></button>
+          {workspaceTools.map((tool) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><span>{text(tool.english, tool.greek)}</span></button>)}
+          <button disabled={!localEdition || writerLaunching} onClick={(event) => {
+            const trigger = event.currentTarget;
+            void launchWriter().then((launched) => { if (launched) closeWorkspaceMenu(trigger); });
+          }} title={text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")} type="button"><span>Writer &amp; Translator</span></button>
         </div>
         <div className="workspace-beta-tools-availability">
-          <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/tools", event.currentTarget)} type="button">
+          <button className="workspace-beta-nav-link" onClick={(event) => {
+            const trigger = event.currentTarget;
+            const summary = trigger.closest("details")?.querySelector("summary");
+            closeWorkspaceMenu(trigger);
+            openInfoModal("/tools", summary ?? trigger);
+          }} type="button">
             {text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}
           </button>
         </div>
         <p className="workspace-beta-tools-availability">
-          {text("To use Writer & Translator, download and run its separate Windows setup, then use StudyApp Local. In StudyApp Local, open Settings and save the Writer application folder. The setup is unsigned and Windows may display a warning.", "Για να χρησιμοποιήσεις τον Writer & Translator, κατέβασε και εκτέλεσε το ξεχωριστό πρόγραμμα εγκατάστασης Windows και χρησιμοποίησε το StudyApp Local. Στο StudyApp Local, άνοιξε τις Ρυθμίσεις και αποθήκευσε τον φάκελο της εφαρμογής Writer. Ο εγκαταστάτης δεν είναι υπογεγραμμένος και τα Windows ενδέχεται να εμφανίσουν προειδοποίηση.")}{" "}
-          <a href="https://github.com/mmark76/StudyApp/releases/download/v1.5.20/Writer-Translator-Setup.exe">{text("Download Writer setup", "Λήψη εγκαταστάτη Writer")}</a>
+          <a href="https://github.com/mmark76/StudyApp/releases/download/v1.5.20/Writer-Translator-Setup.exe" title={text("Unsigned Windows setup. Save the Writer folder in StudyApp Local Settings after installation.", "Μη υπογεγραμμένος εγκαταστάτης Windows. Μετά την εγκατάσταση αποθήκευσε τον φάκελο Writer στις Ρυθμίσεις του StudyApp Local.")}>{text("Download Writer setup", "Λήψη εγκαταστάτη Writer")}</a>
         </p>
-        {writerLaunchMessage ? <p role="status">{writerLaunchMessage}</p> : null}
       </div>
     );
 
@@ -1005,10 +1011,17 @@ export function WorkspaceBetaPage() {
           {text("Skip to workspace", "Μετάβαση στον χώρο εργασίας")}
         </a>
         <header className="workspace-beta-header" ref={headerRef}>
-          <strong className="workspace-beta-dashboard-brand">StudyApp</strong>
+          <strong className="workspace-beta-dashboard-brand">
+            <svg aria-hidden="true" fill="none" height="25" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 28 26" width="27">
+              <path d="M14 6C10.3 3.6 6.4 3.1 2.5 4.6v15.1c4-1.5 8-1 11.5 1.6 3.5-2.6 7.5-3.1 11.5-1.6V4.6C21.6 3.1 17.7 3.6 14 6v15.3" />
+              <path className="workspace-beta-bookmark" d="M18 4.2c1.3-.4 2.4-.6 3.6-.5v8.8l-1.8-1.5-1.8 1.8Z" stroke="none" />
+            </svg>
+            StudyApp
+          </strong>
           <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
+          <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel />
           <details className="workspace-beta-info-menu workspace-beta-dashboard-menu" onKeyDown={(event) => {
             if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog[open]"))) return;
             event.currentTarget.open = false;
@@ -1017,7 +1030,6 @@ export function WorkspaceBetaPage() {
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                <StudyAppLocalWindowsZipLink className="workspace-beta-local-download" compact />
                 <LocalPortNote />
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
@@ -1028,7 +1040,6 @@ export function WorkspaceBetaPage() {
                 <a className="workspace-beta-ecosystem-link" href="https://markellosecosystem.com/" rel="noopener noreferrer" target="_blank">{text("Back to markellosecosystem", "Πίσω στο markellosecosystem")}</a>
                 <Link onClick={(event) => { event.preventDefault(); openInfoModal("/instructions", event.currentTarget); }} to="/instructions">{text("Help / Instructions", "Βοήθεια / Οδηγίες")}</Link>
                 <WorkspaceThemeToggle />
-                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/appearance", event.currentTarget); }} to="/appearance">{text("Settings", "Ρυθμίσεις")}</Link>
                 <details className="workspace-beta-dashboard-about">
                   <summary>{text("About", "Σχετικά")}</summary>
                   <div>
@@ -1220,13 +1231,17 @@ export function WorkspaceBetaPage() {
                 </div>
                 </> : null}
               </div>
-              <div className="workspace-beta-talk-controls">
-                <WorkspaceTalkBar onNavigate={handleTalkCommand} />
+              <WorkspaceTalkBar onNavigate={handleTalkCommand} toolsStatus={writerLaunchMessage} tools={
                 <details className="workspace-beta-tools-menu">
-                  <summary>{text("Tools", "Εργαλεία")}</summary>
+                  <summary aria-label={text("Tools", "Εργαλεία")} title={text("Tools", "Εργαλεία")}>
+                    <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="18">
+                      <rect height="12" rx="2" width="18" x="3" y="8" />
+                      <path d="M8 8V6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 13h18m-9 0v2" />
+                    </svg>
+                  </summary>
                   {toolsBody}
                 </details>
-              </div>
+              } />
               </div>
             </section>
             {renderPhaseOneDivider(1, "Resize Workspace and Timeline", "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}
@@ -1250,6 +1265,15 @@ export function WorkspaceBetaPage() {
           </div>
         </main>
         <footer className="workspace-beta-global-footer" aria-label={text("Workspace footer", "Υποσέλιδο χώρου εργασίας")}>
+          <Link aria-label={text("Settings", "Ρυθμίσεις")} className="workspace-beta-footer-settings" onClick={(event) => {
+            event.preventDefault();
+            openInfoModal("/appearance", event.currentTarget);
+          }} title={text("Settings", "Ρυθμίσεις")} to="/appearance">
+            <svg aria-hidden="true" fill="none" height="17" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="17">
+              <path d="m10 3-.7 2.5-1.5.9-2.5-.7-2 3.5 1.8 1.8v2l-1.8 1.8 2 3.5 2.5-.7 1.5.9.7 2.5h4l.7-2.5 1.5-.9 2.5.7 2-3.5-1.8-1.8v-2l1.8-1.8-2-3.5-2.5.7-1.5-.9L14 3Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </Link>
           <span>© Markellos Markides</span>
           <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
         </footer>

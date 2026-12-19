@@ -129,10 +129,12 @@ export function StudyAppLocalWindowsZipLink({
   onClick,
   className,
   compact = false,
+  windowsLabel = false,
 }: {
   onClick?: () => void;
   className?: string;
   compact?: boolean;
+  windowsLabel?: boolean;
 }) {
   const { text } = useLanguage();
   return (
@@ -141,7 +143,9 @@ export function StudyAppLocalWindowsZipLink({
       findAsset={findStudyAppLocalWindowsZip}
       onClick={onClick}
       className={className}
-      label={(tag) => compact
+      label={(tag) => windowsLabel
+        ? text("Download for Windows", "Λήψη για Windows")
+        : compact
         ? text(`Download Beta (${tag}) ↓`, `Λήψη Beta (${tag}) ↓`)
         : text(`Download Beta (${tag})`, `Λήψη Beta (${tag})`)}
       unavailableLabel={compact

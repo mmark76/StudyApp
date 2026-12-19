@@ -21,9 +21,9 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("It is not active and there are no charges yet.");
   await openTools(page);
   const tools = page.locator(".workspace-beta-tools-grid");
-  await expect(tools.getByRole("button", { name: "Learning Goals", exact: true })).toContainText("View goals in imported practice chapters.");
-  await expect(tools.getByRole("button", { name: "Summary of Uploaded Material", exact: true })).toContainText("Choose Library files or chapters to summarize.");
-  await expect(tools.getByRole("button", { name: /Progress/u })).toContainText("View practice results. Backup, restore and archive open separately.");
+  await expect(tools.getByRole("button", { name: "Learning Goals", exact: true })).toHaveAttribute("title", "View goals in imported practice chapters.");
+  await expect(tools.getByRole("button", { name: "Summary of Uploaded Material", exact: true })).toHaveAttribute("title", "Choose Library files or chapters to summarize.");
+  await expect(tools.getByRole("button", { name: /Progress/u })).toHaveAttribute("title", "View practice results. Backup, restore and archive open separately.");
 
   await page.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").click();
   await assistantCard.evaluate((element) => {
@@ -43,8 +43,8 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(options.getByRole("link", { name: /StudyApp AI Assistant/u })).toContainText("Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.");
   await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.");
   await openTools(page);
-  await expect(tools.getByRole("button", { name: "Στόχοι μάθησης", exact: true })).toContainText("Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.");
-  await expect(tools.getByRole("button", { name: /Πρόοδος/u })).toContainText("Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.");
+  await expect(tools.getByRole("button", { name: "Στόχοι μάθησης", exact: true })).toHaveAttribute("title", "Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.");
+  await expect(tools.getByRole("button", { name: /Πρόοδος/u })).toHaveAttribute("title", "Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.");
 });
 
 test("AI option controls use the compact shared typography hierarchy", async ({ page }) => {

@@ -33,9 +33,14 @@
   color: #efefec;
 }
 
-:root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-header {
+:root[data-workspace-theme="dark"] .workspace-beta-functional-shell:not(.workspace-beta-phase-one) .workspace-beta-header {
   border-bottom-color: #3a3a36;
   background: rgb(24 24 23 / 0.96);
+}
+
+:root[data-workspace-theme="dark"] .workspace-beta-phase-one > .workspace-beta-global-footer {
+  border: 0;
+  background: var(--surface);
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-brand strong,
@@ -57,7 +62,7 @@
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-grid,
-:root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-panel,
+:root[data-workspace-theme="dark"] .workspace-beta-functional-shell:not(.workspace-beta-phase-one) .workspace-beta-panel,
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-frame-wrap {
   background: #171716;
 }
@@ -84,10 +89,6 @@
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-resizer:not(.workspace-beta-phase-divider):focus-visible,
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-resizer:not(.workspace-beta-phase-divider).is-active {
   background: #292927;
-}
-
-:root[data-workspace-theme="dark"] .workspace-beta-phase-one-grid {
-  background: #171716;
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-phase-one-grid :is(.workspace-beta-ai-option, .workspace-beta-tools-grid > button) small,

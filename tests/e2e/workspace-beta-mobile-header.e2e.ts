@@ -48,7 +48,7 @@ test("Workspace BETA mobile footer follows page scroll instead of staying pinned
   await page.goto("/#/workspace-beta");
 
   const footer = page.locator(".workspace-beta-global-footer");
-  await expect(footer).toHaveCSS("position", "static");
+  await expect(footer).not.toHaveCSS("position", /^(fixed|sticky)$/u);
 
   // Simulate a long active panel to confirm the footer remains after the content.
   await page.locator(".workspace-beta-phase-sources").evaluate((element) => {

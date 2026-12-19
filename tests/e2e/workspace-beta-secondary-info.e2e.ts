@@ -1,4 +1,4 @@
-import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
+import { openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
@@ -20,12 +20,14 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
-  await openAppMenu(page);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const settings = page.locator("footer").getByRole("link", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await settings.press("Enter");
   const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
   await frame.getByLabel("Accent colour").selectOption("blue");
   await expect.poll(() => page.locator("html").getAttribute("data-color-scheme")).toBe("blue");
   await page.getByRole("button", { name: "Close" }).click();
+  await expect(settings).toBeFocused();
   await expect(active).toHaveAttribute("src", "/#/core-knowledge?view=goals");
 });
 
