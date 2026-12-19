@@ -50,6 +50,8 @@ const STUDYAPP_LOCAL_PORTS = import.meta.env.MODE === "e2e"
 
 export const STUDYAPP_LOCAL_PROTOCOL_URL = "studyapp-local://open";
 export const STUDYAPP_LOCAL_STOP_PROTOCOL_URL = "studyapp-local://stop";
+export const STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL = "studyapp-local://start";
+export const STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL = "studyapp-local://stop-local";
 
 export function isStudyAppLocalEdition(
   locationValue?: Pick<Location, "hostname" | "port" | "protocol">,

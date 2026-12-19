@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$LabRoot,
     [int]$OtherPid = 0,
     [long]$OtherCreationTicks = 0,
+    [switch]$CheckOnly,
     [switch]$PolicyOnly
 )
 
@@ -44,6 +45,11 @@ try {
     $ownerPid = [int]$listeners[0].OwningProcess
     $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$ownerPid" -ErrorAction Stop
     $isStudyApp = Test-VerifiedStudyAppProcess -Process $owner -Root $root
+    if ($CheckOnly) {
+        if ($isStudyApp) { Write-Output 'RUNNING'; exit 0 }
+        Write-Output 'UNVERIFIED'
+        exit 2
+    }
     if (-not $isStudyApp -and $OtherPid -eq 0) {
         $name = if ($owner -and $owner.Name -match '^[\w. -]{1,100}$') { $owner.Name } else { 'unknown' }
         if ($ownerPid -ne $PID -and (Test-SafeOtherProcess -Process $owner)) {

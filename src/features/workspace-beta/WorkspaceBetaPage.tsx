@@ -11,6 +11,7 @@ import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
+import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
@@ -980,6 +981,9 @@ export function WorkspaceBetaPage() {
         </a>
         <header className="workspace-beta-header" ref={headerRef}>
           <strong className="workspace-beta-dashboard-brand">StudyApp</strong>
+          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onRemoved={(unconfirmed) => {
+            if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
+          }} />
           <details className="workspace-beta-info-menu workspace-beta-dashboard-menu" onKeyDown={(event) => {
             if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog[open]"))) return;
             event.currentTarget.open = false;

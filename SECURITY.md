@@ -28,7 +28,16 @@ token revocation, clears local credentials even if revocation fails, and records
 a non-secret warning when it cannot confirm revocation. Already-submitted
 requests cannot be unsent.
 
-The optional Windows launcher is registered per user only after an explicit installer action. Its native handler accepts only fixed `studyapp-local://open` and `studyapp-local://stop` requests, rejecting parameters and alternate paths. Stop requires confirmation, verifies the port owner and process identity again before acting, and requires separate confirmation before closing an eligible identified same-user application. Protected or unverifiable processes are not stopped.
+The optional Windows launcher is registered per user only after an explicit
+installer action. Its native handler accepts the fixed `open`, `stop`,
+`start`, and `stop-local` requests under `studyapp-local://`, rejecting
+parameters and alternate paths. The Workspace header uses `start` and
+`stop-local`. Those actions never stop another process. Stop verifies the
+listener before and after native confirmation, then asks the loopback
+companion to shut itself down. The companion reserves shutdown only while
+ChatGPT is disconnected and approval is not pending. The legacy `stop`
+entry point retains the separate native confirmation for eligible identified
+same-user applications.
 The browser/PWA cannot use this protocol to inspect Local connection status,
 credentials, study data, or arbitrary local files. The loopback Host/Origin
 checks remain unchanged.

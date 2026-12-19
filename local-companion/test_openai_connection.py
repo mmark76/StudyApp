@@ -83,6 +83,29 @@ class FakeCatalogResponse:
 
 
 class LocalConnectionTests(unittest.TestCase):
+    def test_server_stop_requires_disconnected_and_blocks_new_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            vault = MemoryVault({"subject": "synthetic"})
+            connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda _url: True)
+            with patch.object(connection, "_revoke_saved_session") as revoke, patch.object(connection, "_require_crypto"):
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.reserve_server_stop()
+                self.assertTrue(vault.exists())
+                vault.store("unreadable synthetic record")
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.reserve_server_stop()
+                vault.remove()
+                connection.prepare_session()
+                connection.start("http://127.0.0.1:8767/auth/callback")
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.reserve_server_stop()
+                connection.remove()
+                revoke.reset_mock()
+                connection.reserve_server_stop()
+                revoke.assert_not_called()
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.start("http://127.0.0.1:8767/auth/callback")
+
     def test_approval_status_expires_without_a_callback(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             connection = ChatGptPlanConnection(MemoryVault(), Path(temporary), browser_open=lambda _url: True)

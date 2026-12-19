@@ -262,6 +262,14 @@ class ChatGptPlanConnection:
             self._remove_records()
         return self.status()
 
+    def reserve_server_stop(self) -> None:
+        """Stop an idle local server without removing or revoking authorization."""
+        with self._lock:
+            status = self.status()
+            if self._closed or status["connectionState"] != "disconnected" or status["approvalState"] == "pending":
+                raise ChatGptConnectionError("Finish or cancel ChatGPT approval and disconnect before stopping the server.")
+            self._closed = True
+
     def close_session(self) -> None:
         with self._lock:
             self._closed = True

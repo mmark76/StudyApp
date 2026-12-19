@@ -162,7 +162,7 @@ test("Local ChatGPT connection changes the default central split to 50-50 and di
   await expect(divider).toHaveAttribute("aria-valuenow", "90");
   await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.locator(".workspace-local-connection-controls").getByRole("button", { name: "Connect", exact: true }).click();
   await expect(divider).toHaveAttribute("aria-valuenow", "50");
   await expect.poll(agentRatio).toBeGreaterThan(0.48);
   expect(await agentRatio()).toBeLessThan(0.52);
@@ -179,7 +179,7 @@ test("Local ChatGPT connection changes the default central split to 50-50 and di
   await expect(divider).toHaveAttribute("aria-valuenow", "50");
   await expect.poll(agentRatio).toBeLessThan(0.52);
 
-  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await page.locator(".workspace-local-connection-controls").getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(divider).toHaveAttribute("aria-valuenow", "90");
   await expect.poll(agentRatio).toBeLessThan(0.12);
   expect(await agentRatio()).toBeGreaterThan(0.08);
