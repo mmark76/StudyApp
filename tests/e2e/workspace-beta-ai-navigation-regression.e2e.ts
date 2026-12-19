@@ -1,3 +1,4 @@
+import { openAiOptions, openAppMenu, openTools, openWorkspaceMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 const assistantUrl =
@@ -6,6 +7,7 @@ const assistantUrl =
 test("Workspace BETA sends the available Assistant card directly to the Custom GPT", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
 
   const options = page.locator(".workspace-beta-ai-options");
   await expect(options).toBeVisible();
@@ -17,11 +19,13 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("connect your ChatGPT plan for direct questions. RAG is under construction.");
   await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toContainText("Not available yet.");
   await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("It is not active and there are no charges yet.");
+  await openTools(page);
   const tools = page.locator(".workspace-beta-tools-grid");
   await expect(tools.getByRole("button", { name: "Learning Goals", exact: true })).toContainText("View goals in imported practice chapters.");
   await expect(tools.getByRole("button", { name: "Summary of Uploaded Material", exact: true })).toContainText("Choose Library files or chapters to summarize.");
   await expect(tools.getByRole("button", { name: /Progress/u })).toContainText("View practice results. Backup, restore and archive open separately.");
 
+  await page.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").click();
   await assistantCard.evaluate((element) => {
     element.addEventListener("click", (event) => event.preventDefault(), { once: true });
   });
@@ -29,13 +33,16 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(options).toBeVisible();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveCount(0);
 
+  await openWorkspaceMenu(page);
   await page.getByRole("button", { name: "Compare AI options" }).click();
   await expect(page.locator(".workspace-beta-info-modal")).toBeVisible();
 
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expect(options.getByRole("link", { name: /StudyApp AI Assistant/u })).toContainText("Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.");
   await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.");
+  await openTools(page);
   await expect(tools.getByRole("button", { name: "Στόχοι μάθησης", exact: true })).toContainText("Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.");
   await expect(tools.getByRole("button", { name: /Πρόοδος/u })).toContainText("Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.");
 });
@@ -43,6 +50,7 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
 test("AI option controls use the compact shared typography hierarchy", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
   const controls = page.locator(".workspace-beta-ai-option");
   const sizes = await controls.evaluateAll((elements) => elements.map((element) => ({
     family: getComputedStyle(element).fontFamily,

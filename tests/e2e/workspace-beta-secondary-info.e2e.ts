@@ -1,7 +1,9 @@
+import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
   await page.goto("/#/workspace-beta");
+  await openWorkspaceMenu(page);
   await page.getByRole("button", { name: "Compare AI options" }).click();
   const modal = page.locator(".workspace-beta-info-modal");
   const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
@@ -15,8 +17,10 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
 
 test("Workspace BETA Settings applies appearance changes without losing active work", async ({ page }) => {
   await page.goto("/#/workspace-beta");
+  await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
+  await openAppMenu(page);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
   await frame.getByLabel("Accent colour").selectOption("blue");
@@ -27,9 +31,11 @@ test("Workspace BETA Settings applies appearance changes without losing active w
 
 test("Sources and the three approved knowledge views retain separate responsibilities", async ({ page }) => {
   await page.goto("/#/workspace-beta");
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   await expect(sources.getByRole("heading", { name: "Sources & Materials" })).toBeVisible();
   await expect(sources.getByRole("link", { name: "Create / Open your Library" })).toBeVisible();
+  await openTools(page);
   for (const name of ["Learning Goals", "Key Points", "Important Terms"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }

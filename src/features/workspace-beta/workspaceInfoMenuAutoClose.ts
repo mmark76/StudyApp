@@ -17,7 +17,7 @@ document.addEventListener("mouseover", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
 
-  const menu = target.closest<HTMLDetailsElement>("details.workspace-beta-info-menu");
+  const menu = target.closest<HTMLDetailsElement>("details.workspace-beta-info-menu:not(.workspace-beta-dashboard-menu)");
   if (!menu) return;
   clearPendingClose(menu);
 });
@@ -26,7 +26,7 @@ document.addEventListener("mouseout", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
 
-  const menu = target.closest<HTMLDetailsElement>("details.workspace-beta-info-menu");
+  const menu = target.closest<HTMLDetailsElement>("details.workspace-beta-info-menu:not(.workspace-beta-dashboard-menu)");
   if (!menu?.open) return;
 
   if (isNode(event.relatedTarget) && menu.contains(event.relatedTarget)) return;

@@ -1,3 +1,4 @@
+import { openAgent, openAiOptions, openAppMenu, openSources, openSourcesMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA desktop matches the default Sources and Tools widths", async ({ page }) => {
@@ -23,6 +24,7 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   expect(resizedWidths[0]).toBeGreaterThan(widths[0]);
   expect(resizedWidths[1]).toBeLessThan(widths[1]);
   expect(Math.abs(resizedWidths[2] - widths[2])).toBeLessThanOrEqual(2);
+  await openSourcesMenu(page);
   await page.getByRole("button", { name: "Hide sources panel" }).click();
   await page.getByRole("button", { name: "Show sources panel" }).click();
   expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(resizedWidths);
@@ -50,6 +52,7 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(widths);
 
   await page.setViewportSize({ width: 1920, height: 900 });
+  await openSources(page);
   const structuredStudy = page.frameLocator('iframe[name="studyapp-workspace-sources"]')
     .locator(".dashboard-action-card").filter({ hasText: "Structured Study" });
   await expect(structuredStudy).toBeVisible();
@@ -73,21 +76,22 @@ test("Sources keeps its desktop minimum without taking space from Tools", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(762);
 });
 
-test("the narrow desktop Workspace header wraps with wider text", async ({ page }) => {
+test("the narrow desktop Workspace header and menu contain wider text", async ({ page }) => {
   await page.setViewportSize({ width: 761, height: 850 });
   await page.goto("/#/workspace-beta");
   const header = page.locator(".workspace-beta-functional-shell .workspace-beta-header");
   await expect(header).toBeVisible();
   await page.addStyleTag({ content: ":root { --app-font-family: DejaVu Sans, sans-serif; --app-font-size: 20px; }" });
 
+  await openAppMenu(page);
   await expect(header.getByRole("link", { name: "Installation Guide" })).toBeVisible();
-  await expect(header.getByText("Info", { exact: true })).toBeVisible();
+  await expect(header.getByText("About", { exact: true })).toBeVisible();
   const dimensions = await header.evaluate((element) => ({
     pageWidth: document.documentElement.scrollWidth,
     headerWidth: element.scrollWidth,
     viewportWidth: document.documentElement.clientWidth,
-    brandRight: element.querySelector(".workspace-beta-brand")!.getBoundingClientRect().right,
-    actionsRight: element.querySelector(".workspace-beta-header-actions")!.getBoundingClientRect().right,
+    brandRight: element.querySelector(".workspace-beta-dashboard-brand")!.getBoundingClientRect().right,
+    actionsRight: element.querySelector(".workspace-beta-info-popover")!.getBoundingClientRect().right,
   }));
   expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
   expect(dimensions.headerWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
@@ -100,6 +104,7 @@ test("AI Agent panel starts at 10 percent, remains unavailable in Web/PWA, and h
   await page.goto("/#/workspace-beta");
 
   const upper = page.locator(".workspace-beta-central-content");
+  await openAgent(page);
   const agent = page.locator(".workspace-beta-persistent-agent");
   const divider = page.getByRole("separator", { name: "Resize Workspace and AI Agent" });
   await expect(divider).toBeVisible();
@@ -146,6 +151,7 @@ test("Local ChatGPT connection changes the default central split to 50-50 and di
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
   const upper = page.locator(".workspace-beta-central-content");
+  await openAgent(page);
   const agent = page.locator(".workspace-beta-persistent-agent");
   const divider = page.getByRole("separator", { name: "Resize Workspace and AI Agent" });
   const agentRatio = async () => {
@@ -154,6 +160,7 @@ test("Local ChatGPT connection changes the default central split to 50-50 and di
   };
 
   await expect(divider).toHaveAttribute("aria-valuenow", "90");
+  await openAiOptions(page);
   await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(divider).toHaveAttribute("aria-valuenow", "50");

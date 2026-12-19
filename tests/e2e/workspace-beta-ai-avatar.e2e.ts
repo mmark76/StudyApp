@@ -1,12 +1,14 @@
+import { openAiOptions } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("AI Studio header and assistant connection card remain visually separated", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
   const studio = page.locator(".workspace-beta-phase-workspace");
   const header = studio.locator(".workspace-beta-functional-panel-header");
-  await expect(header.getByRole("heading", { name: "AI Studio - Workspace" })).toBeVisible();
-  await expect(header.getByRole("button", { name: "Compare AI options" })).toBeVisible();
+  await expect(header.getByRole("heading", { name: "Workspace" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Compare AI options" })).toBeHidden();
 
   const assistantCard = studio.getByRole("link", { name: /StudyApp AI Assistant/u });
   await expect(assistantCard).toHaveAttribute(

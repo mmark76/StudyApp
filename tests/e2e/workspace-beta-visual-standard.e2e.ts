@@ -1,11 +1,15 @@
+import { openAiOptions, openSources, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Sources, AI options and tools use the approved compact card treatment", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   const sourceRows = sources.locator(".dashboard-action-card");
   const aiRows = page.locator(".workspace-beta-ai-option");
+  await openTools(page);
   const toolRows = page.locator(".workspace-beta-tools-grid > button");
   await expect(sourceRows).toHaveCount(2);
   await expect(aiRows).toHaveCount(4);

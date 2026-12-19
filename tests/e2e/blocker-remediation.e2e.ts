@@ -1,3 +1,4 @@
+import { openAbout, openAppMenu, openSources } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 const chaptersHeader =
@@ -167,6 +168,7 @@ test("WB-01 traps modal focus, isolates a late PWA toast, and restores the invok
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
 
+  await openAppMenu(page);
   const settings = page.getByRole("link", { name: "Settings", exact: true });
   await settings.click();
   const modal = page.locator(".workspace-beta-info-modal");
@@ -204,7 +206,7 @@ test("WB-01 traps modal focus, isolates a late PWA toast, and restores the invok
   await toast.getByRole("button", { name: "Later" }).click();
 
   const infoMenu = page.locator(".workspace-beta-info-menu");
-  await infoMenu.locator("summary").click();
+  await openAbout(page);
   const importantInfo = page.getByRole("link", { name: "Important Info" });
   await importantInfo.click();
   await expect(page.getByRole("heading", { name: "Important Info", exact: true })).toBeVisible();
@@ -218,14 +220,16 @@ test("WB-02 leaves focus stable on load and hover while retaining explicit frame
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.goto("/#/workspace-beta");
-    await expect(page.locator("iframe.workspace-beta-frame")).toHaveCount(1);
-    await expect(page.locator(".workspace-beta-ai-options")).toBeVisible();
+    await expect(page.locator("iframe.workspace-beta-frame")).toHaveCount(0);
+    await expect(page.locator(".workspace-beta-ai-options")).toBeHidden();
     await expect.poll(() => page.evaluate(() => (
       document.activeElement instanceof HTMLIFrameElement
     ))).toBe(false);
   }
 
+  await openAppMenu(page);
   const settings = page.getByRole("link", { name: "Settings", exact: true });
+  await openSources(page);
   const frames = page.locator("iframe.workspace-beta-frame");
   for (let index = 0; index < await frames.count(); index += 1) {
     await settings.focus();

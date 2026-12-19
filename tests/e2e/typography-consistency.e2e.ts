@@ -1,3 +1,4 @@
+import { openAppMenu, openSources, openTools } from "./workspace-dashboard";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 
 type FontChoice = "serif" | "rounded";
@@ -55,9 +56,11 @@ test("Workspace BETA desktop preserves the selected font in sources, tools and S
   await setFontChoice(page, "serif");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  await openSources(page);
 
   await expectFrameControlsUseActiveFont(page.frameLocator('iframe[name="studyapp-workspace-sources"]'), "serif");
   await expectShellControlsUseActiveFont(page);
+  await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   await workspace.getByRole("link", { name: "Open summary setup" }).click();
@@ -70,13 +73,13 @@ test("Workspace BETA mobile Greek preserves the selected font across all three p
   await setFontChoice(page, "rounded");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
+  await openSources(page);
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
 
   await expectFrameControlsUseActiveFont(page.frameLocator('iframe[name="studyapp-workspace-sources"]'), "rounded");
   await expectShellControlsUseActiveFont(page);
-  await page.getByRole("button", { name: "Χώρος εργασίας", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "AI Studio - Χώρος εργασίας", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Εργαλεία", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Εργαλεία με υποστήριξη AI", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Χώρος εργασίας", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Χρονολόγιο", exact: true })).toBeVisible();
   await expectShellControlsUseActiveFont(page);
 });

@@ -1,3 +1,4 @@
+import { openAppMenu, openSources } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
@@ -8,28 +9,35 @@ async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
   expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
 }
 
-test("Workspace BETA mobile shows one of the three approved panels at a time", async ({ page }) => {
+test("Workspace BETA mobile shows three closed full-width panels in order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
-  const tabs = page.locator(".workspace-beta-mobile-panel-tabs");
-  await expect(tabs.getByRole("button")).toHaveCount(3);
-  await expect(page.locator(".workspace-beta-phase-sources")).toBeVisible();
-  await expect(page.locator(".workspace-beta-phase-workspace")).toBeHidden();
-
-  await tabs.getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(page.locator(".workspace-beta-phase-workspace")).toBeVisible();
-  await tabs.getByRole("button", { name: "Tools", exact: true }).click();
-  await expect(page.locator(".workspace-beta-phase-tools")).toBeVisible();
+  const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
+  await expect(panels.locator("h2")).toHaveText(["Sources and Material", "Workspace", "Timeline"]);
+  await expect(panels.locator("details[open]")).toHaveCount(0);
+  await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
+  const boxes = await panels.evaluateAll((elements) => elements.map((element) => {
+    const { x, y, width, bottom } = element.getBoundingClientRect();
+    return { x, y, width, bottom };
+  }));
+  for (const box of boxes) {
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(390);
+  }
+  expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].bottom);
+  expect(boxes[2].y).toBeGreaterThanOrEqual(boxes[1].bottom);
+  await page.locator(".workspace-beta-phase-tools summary").click();
+  await expect(page.getByText("Timeline is not available yet.")).toBeVisible();
   await expectNoDocumentOverflow(page);
 });
 
 test("Workspace BETA mobile language and modal actions remain valid", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Χώρος εργασίας", exact: true })).toBeVisible();
-  await page.locator(".workspace-beta-mobile-menu > summary").click();
-  await page.getByRole("button", { name: "Ρυθμίσεις", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Χώρος εργασίας", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Ρυθμίσεις", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Ρυθμίσεις" })).toBeVisible();
   await page.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
   await expectNoDocumentOverflow(page);
@@ -61,6 +69,7 @@ test("Workspace BETA mobile Sources iframe fills the full panel height", async (
     await page.setViewportSize(viewport);
     await page.goto("/#/workspace-beta");
 
+    await openSources(page);
     const geometry = await page.locator(".workspace-beta-phase-sources").evaluate((panel) => {
       const wrap = panel.querySelector<HTMLElement>(".workspace-beta-frame-wrap");
       const frame = panel.querySelector<HTMLIFrameElement>(".workspace-beta-frame");

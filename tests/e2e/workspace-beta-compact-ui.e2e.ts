@@ -1,19 +1,23 @@
+import { openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("approved knowledge views stay compact and readable in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/workspace-beta");
   for (const name of ["Learning Goals", "Key Points", "Important Terms"]) {
+    await openTools(page);
     await page.getByRole("button", { name, exact: true }).click();
     const frame = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
     await expect(frame.getByRole("heading", { name, exact: true })).toBeVisible();
   }
+  await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "dark");
 });
 
 test("Sources keeps manual import and planned structuring clearly separated", async ({ page }) => {
   await page.goto("/#/workspace-beta");
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   await expect(sources.getByRole("link", { name: "Create / Open your Library" })).toBeVisible();
   await expect(sources.getByRole("link", { name: "Manual Structuring - import structured files" })).toBeVisible();
@@ -27,6 +31,7 @@ test("Sources side-panel copy remains readable beside long structuring actions",
   await page.setViewportSize({ width: 1900, height: 900 });
   await page.goto("/#/workspace-beta");
 
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   const description = sources.getByText("Choose how you want to work with your study material.");
   const structuredStudy = sources.getByRole("heading", { name: "Structured Study", exact: true });
@@ -46,6 +51,7 @@ test("unavailable AI structuring action wraps inside its Sources card in English
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/workspace-beta");
 
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   const assertContained = async (name: string) => {
     const action = sources.getByRole("button", { name, exact: true });
@@ -72,6 +78,7 @@ test("unavailable AI structuring action wraps inside its Sources card in English
   };
 
   await assertContained("AI-Assisted Structuring — Under construction — Not available yet");
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await assertContained("Δόμηση με υποστήριξη AI — Υπό κατασκευή — Δεν είναι διαθέσιμη ακόμη");
 });
@@ -90,6 +97,7 @@ test("resized Workspace BETA buttons and cards wrap labels in English and Greek"
   await page.mouse.move(dividerX - 60, dividerY, { steps: 5 });
   await page.mouse.up();
 
+  await openSources(page);
   const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   const verifyWrapping = async (manualLabel: string) => {
     const manual = sources.getByRole("link", { name: manualLabel, exact: true });
@@ -113,10 +121,12 @@ test("resized Workspace BETA buttons and cards wrap labels in English and Greek"
   };
 
   await verifyWrapping("Manual Structuring - import structured files");
+  await openTools(page);
   const toolCards = page.locator(".workspace-beta-tools-grid > button");
   await expect(toolCards).toHaveCount(9);
   await expect(toolCards.first()).toHaveCSS("white-space", "normal");
   await expect(toolCards.first().locator("span")).toHaveCSS("white-space", "normal");
+  await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await verifyWrapping("Χειροκίνητη δόμηση - εισαγωγή δομημένων αρχείων");
   await expect(toolCards.first().locator("span")).toHaveCSS("white-space", "normal");
@@ -124,6 +134,7 @@ test("resized Workspace BETA buttons and cards wrap labels in English and Greek"
 
 test("Workspace tool empty states use the same quiet result presentation", async ({ page }) => {
   await page.goto("/#/workspace-beta");
+  await openTools(page);
   await page.getByRole("button", { name: "Flashcards", exact: true }).click();
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   const emptyState = workspace.locator(".empty-state");
@@ -131,6 +142,7 @@ test("Workspace tool empty states use the same quiet result presentation", async
   await expect(emptyState).toHaveCSS("border-top-style", "none");
   await expect(emptyState).toHaveCSS("text-align", "start");
 
+  await openTools(page);
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(workspace.locator(".progress-page--workspace-results .stat-card").first()).toHaveCSS("border-top-style", "none");
   await expect(workspace.locator(".progress-page--workspace-results .content-panel")).toHaveCSS("border-top-style", "none");
@@ -139,6 +151,8 @@ test("Workspace tool empty states use the same quiet result presentation", async
 test("AI Studio and tool controls remain contained at desktop width", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/workspace-beta");
+  await openAiOptions(page);
+  await openTools(page);
   await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
   await expect(page.locator(".workspace-beta-tools-grid > button").first().locator("small")).toHaveCSS("font-weight", "400");

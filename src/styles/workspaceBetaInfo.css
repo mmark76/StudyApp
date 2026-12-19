@@ -539,3 +539,43 @@
   outline-offset: 2px;
 }
 
+
+.workspace-beta-info-menu.workspace-beta-dashboard-menu > summary {
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0;
+  font-size: var(--app-font-size);
+}
+
+.workspace-beta-dashboard-menu .workspace-beta-info-popover {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 4.5rem);
+  overflow-y: auto;
+}
+
+.workspace-beta-dashboard-menu .workspace-beta-info-popover :is(nav > button, .workspace-beta-dashboard-about > summary) {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  font: inherit;
+  font-size: var(--workspace-type-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.workspace-beta-dashboard-menu .workspace-beta-info-popover .workspace-beta-local-download {
+  display: inline-flex;
+  justify-self: start;
+}
+
+.workspace-beta-dashboard-menu .workspace-local-port-note {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .workspace-beta-dashboard-menu .workspace-beta-info-popover {
+    top: 3.85rem;
+  }
+}
