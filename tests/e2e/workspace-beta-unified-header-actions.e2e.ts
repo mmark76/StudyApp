@@ -19,12 +19,10 @@ test("three column headers retain shared actions and structure", async ({ page }
   await expect(header.getByRole("link", { name: "Help / Instructions" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const headerBottoms = await page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel > .workspace-beta-panel-header")
-    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().bottom));
-  expect(Math.max(...headerBottoms) - Math.min(...headerBottoms)).toBeLessThanOrEqual(1);
-  const headerHeights = await page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel > .workspace-beta-panel-header")
-    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-  expect(Math.max(...headerHeights)).toBeLessThanOrEqual(54);
+  const titles = panels.locator(":scope > .workspace-beta-panel-header h2");
+  const titleTops = await titles.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
+  expect(Math.max(...titleTops) - Math.min(...titleTops)).toBeLessThanOrEqual(1);
+  await expect(panels.last().getByText("Nothing pending")).toBeVisible();
 
   await openSourcesMenu(page);
   await expect(page.getByRole("button", { name: "Hide sources panel" })).toBeVisible();

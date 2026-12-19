@@ -20,7 +20,7 @@ test("the Sources, Timeline and AI Agent panels collapse without losing active w
   await expect(page.locator(".workspace-beta-phase-workspace > .workspace-beta-panel-header .workspace-beta-column-toggle")).toHaveCount(0);
   const toolsPanel = page.locator(".workspace-beta-phase-tools");
   await toolsPanel.locator("summary").click();
-  const toolsBody = toolsPanel.getByText("Timeline is not available yet.");
+  const toolsBody = toolsPanel.getByText("Timeline / Priorities");
   const hideTools = page.getByRole("button", { name: "Hide Timeline panel", exact: true });
   const hideToolsIcon = hideTools.locator(".workspace-beta-column-symbol");
   await expect(hideTools).toHaveText("");

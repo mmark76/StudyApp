@@ -13,7 +13,7 @@ test("Workspace BETA mobile shows three closed full-width panels in order", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-  await expect(panels.locator("h2")).toHaveText(["Sources and Material", "Workspace", "Timeline"]);
+  await expect(panels.locator("h2")).toHaveText(["Sources and Material", "Workspace", "Must do next"]);
   await expect(panels.locator("details[open]")).toHaveCount(0);
   await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
   const boxes = await panels.evaluateAll((elements) => elements.map((element) => {
@@ -27,7 +27,7 @@ test("Workspace BETA mobile shows three closed full-width panels in order", asyn
   expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].bottom);
   expect(boxes[2].y).toBeGreaterThanOrEqual(boxes[1].bottom);
   await page.locator(".workspace-beta-phase-tools summary").click();
-  await expect(page.getByText("Timeline is not available yet.")).toBeVisible();
+  await expect(page.getByText("Timeline / Priorities")).toBeVisible();
   await expectNoDocumentOverflow(page);
 });
 

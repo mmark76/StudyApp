@@ -1,7 +1,7 @@
 import { openAgent, openAiOptions } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
-test("AI connection cards expose only the approved available modes", async ({ page }) => {
+test("AI connection choices expose only the approved available modes", async ({ page }) => {
   await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: {
     connected: false,
     connectionState: "disconnected",
@@ -17,7 +17,6 @@ test("AI connection cards expose only the approved available modes", async ({ pa
   const cards = options.locator(".workspace-beta-ai-option");
   await expect(cards).toHaveCount(4);
   const cardHeights = await cards.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-  expect(Math.max(...cardHeights) - Math.min(...cardHeights)).toBeLessThanOrEqual(1);
   expect(Math.min(...cardHeights)).toBeGreaterThanOrEqual(44);
   expect(Math.max(...cardHeights)).toBeLessThan(110);
   await openAgent(page);

@@ -37,7 +37,7 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
 
   await expect(page.getByRole("heading", { name: "Sources and Material", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Timeline", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Must do next", exact: true })).toBeVisible();
   await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toBeDisabled();
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);

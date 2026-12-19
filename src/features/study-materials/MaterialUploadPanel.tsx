@@ -19,12 +19,16 @@ export function MaterialUploadPanel({
   existingLinks,
   linksBlocked = false,
   onMessage,
+  onFileSaved,
+  onLinkSaved,
 }: {
   destination: MaterialDestination;
   files: readonly LocalStudyFile[];
   existingLinks: readonly StudyMaterialLink[];
   linksBlocked?: boolean;
   onMessage: (message: string) => void;
+  onFileSaved?: (file: LocalStudyFile) => void;
+  onLinkSaved?: (link: StudyMaterialLink) => void;
 }) {
   const { text } = useLanguage();
   const destinationLabel = destination === "structured-study"
@@ -42,7 +46,7 @@ export function MaterialUploadPanel({
             <h4>{text("Local file", "Τοπικό αρχείο")}</h4>
             <p>{text("PDF, Word, text, CSV and images up to 50 MB.", "PDF, Word, κείμενο, CSV και εικόνες έως 50 MB.")}</p>
           </div>
-          <LocalPdfForm destination={destination} files={files} onMessage={onMessage} />
+          <LocalPdfForm destination={destination} files={files} onMessage={onMessage} onSaved={onFileSaved} />
         </section>
 
         <section className="template-card" style={{ display: "grid", gap: "1rem", alignContent: "start", height: "100%" }}>
@@ -56,6 +60,7 @@ export function MaterialUploadPanel({
             existingLinks={existingLinks}
             linksBlocked={linksBlocked}
             onMessage={onMessage}
+            onSaved={onLinkSaved}
           />
         </section>
       </div>

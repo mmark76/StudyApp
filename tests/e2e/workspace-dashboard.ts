@@ -42,5 +42,11 @@ export async function openAiOptions(page: Page) {
 
 export async function openAgent(page: Page) {
   await openWorkspaceMenu(page);
-  await page.getByRole("button", { name: "AI Agent bar", exact: true }).click();
+  const agent = page.getByRole("button", { name: "AI Agent bar", exact: true });
+  if (await agent.getAttribute("aria-expanded") !== "true") {
+    await agent.click();
+  } else {
+    const expand = page.getByRole("button", { name: "Show AI Agent panel", exact: true });
+    if (await expand.isVisible()) await expand.click();
+  }
 }

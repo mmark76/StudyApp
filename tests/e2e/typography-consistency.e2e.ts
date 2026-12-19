@@ -80,6 +80,6 @@ test("Workspace BETA mobile Greek preserves the selected font across all three p
   await expectFrameControlsUseActiveFont(page.frameLocator('iframe[name="studyapp-workspace-sources"]'), "rounded");
   await expectShellControlsUseActiveFont(page);
   await expect(page.getByRole("heading", { name: "Χώρος εργασίας", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Χρονολόγιο", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Τι πρέπει να γίνει μετά", exact: true })).toBeVisible();
   await expectShellControlsUseActiveFont(page);
 });

@@ -49,7 +49,7 @@ test("Workspace BETA shows the standard StudyApp update notification", async ({ 
   await expect(toast).toHaveCount(0);
 });
 
-test("Phase 1 cards and Agent status retain readable contrast in dark mode", async ({ page }) => {
+test("Workspace choices and Agent status retain readable contrast in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
   await openAppMenu(page);
@@ -93,13 +93,13 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
   const lightAiBackgrounds = await aiCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
-  expect(new Set(lightAiBackgrounds).size).toBe(4);
+  expect(new Set(lightAiBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
   await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(38, 115, 77)");
   await expect(page.locator(".workspace-beta-agent-bar .workspace-beta-availability.is-unavailable")).toHaveCSS("color", "rgb(198, 40, 40)");
   const lightBackgrounds = await toolCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
-  expect(new Set(lightBackgrounds).size).toBe(8);
+  expect(new Set(lightBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
   await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
 
@@ -116,7 +116,9 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
   ];
   for (const target of targets) {
     const colors = await target.evaluate((element) => ({
-      background: getComputedStyle(element).backgroundColor,
+      background: getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)"
+        ? getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor
+        : getComputedStyle(element).backgroundColor,
       foreground: getComputedStyle(element).color,
     }));
     expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
@@ -145,22 +147,16 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
   }));
   expect(contrastRatio(darkUnavailableColors.foreground, darkUnavailableColors.background)).toBeGreaterThanOrEqual(4.5);
 
-  const darkAiColors = await aiCards.evaluateAll((elements) => elements.map((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  })));
-  expect(new Set(darkAiColors.map(({ background }) => background)).size).toBe(4);
-  for (const colors of darkAiColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-
-  const darkCardColors = await toolCards.evaluateAll((elements) => elements.map((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  })));
-  expect(new Set(darkCardColors.map(({ background }) => background)).size).toBe(9);
-  for (const colors of darkCardColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
+  for (const choices of [aiCards, toolCards]) {
+    const colors = await choices.evaluateAll((elements) => elements.map((element) => ({
+      ownBackground: getComputedStyle(element).backgroundColor,
+      background: getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor,
+      foreground: getComputedStyle(element).color,
+    })));
+    for (const choice of colors) {
+      expect(choice.ownBackground).toBe("rgba(0, 0, 0, 0)");
+      expect(contrastRatio(choice.foreground, choice.background)).toBeGreaterThanOrEqual(4.5);
+    }
   }
 
   await expect(page.locator(".workspace-beta-tools-avatar img")).toBeVisible();
