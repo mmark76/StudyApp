@@ -1,19 +1,40 @@
-.appearance-settings-grid {
-  align-items: start;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.65rem;
+/* Settings keep their native controls in reading order within each row. */
+.appearance-settings {
+  --appearance-divider: var(--slate-300);
+  --appearance-description: var(--slate-600);
 }
 
-.appearance-settings-grid .field-label {
-  grid-template-rows: auto auto minmax(2rem, auto);
-  gap: 0.24rem;
-  max-width: none;
+.appearance-settings .appearance-settings-section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.appearance-settings .appearance-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 36%);
+  grid-template-areas: "label control" "description control";
+  align-items: center;
+  gap: 0.2rem 1rem;
   min-width: 0;
+  padding-block: 0.65rem;
+  border-block-end: 1px solid var(--appearance-divider);
   font-size: 0.78rem;
   line-height: 1.25;
 }
 
+.appearance-settings-row > label { grid-area: label; }
+.appearance-settings-row > :is(select, .appearance-writer-controls) { grid-area: control; }
+.appearance-settings-row > .field-help {
+  grid-area: description;
+  color: var(--appearance-description);
+}
+
 .appearance-settings-grid select {
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 2.15rem;
   padding: 0.38rem 0.5rem;
   border-radius: 0.42rem;
@@ -21,44 +42,52 @@
   line-height: 1.2;
 }
 
-.appearance-settings-grid .field-help {
+.appearance-settings-row .field-help {
+  margin: 0;
   font-size: 0.67rem;
   line-height: 1.3;
 }
 
+.appearance-writer-controls {
+  display: grid;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+
+.appearance-writer-controls input {
+  box-sizing: border-box;
+}
+
+.appearance-writer-controls .button {
+  justify-self: start;
+}
+
 /* Keep the Settings surface quiet and compact without changing any controls. */
-.page-heading:has(+ .content-panel .appearance-settings-grid) {
+.appearance-settings > .page-heading {
   margin-bottom: 0;
 }
 
-.page-heading:has(+ .content-panel .appearance-settings-grid) .eyebrow {
+.appearance-settings > .page-heading .eyebrow {
   margin-bottom: 0.18rem;
   font-size: 0.62rem;
 }
 
-.page-heading:has(+ .content-panel .appearance-settings-grid) h2 {
+.appearance-settings > .page-heading h2 {
   margin: 0;
   font-size: 1.18rem;
   line-height: 1.2;
 }
 
-.page-heading:has(+ .content-panel .appearance-settings-grid) > p:last-child {
+.appearance-settings > .page-heading > p:last-child {
   margin: 0.22rem 0 0;
   color: var(--slate-600);
   font-size: 0.75rem;
   line-height: 1.4;
 }
 
-.page-heading:has(+ .content-panel .appearance-settings-grid) + .content-panel {
-  margin-top: 0.72rem;
-  padding: 0.82rem 0.92rem;
-  border-radius: 0.55rem;
-  box-shadow: none;
-}
-
 .appearance-actions {
   gap: 0.5rem;
-  margin-top: 0.72rem !important;
+  margin-top: 0.72rem;
 }
 
 .appearance-actions .button {
@@ -75,18 +104,13 @@
   line-height: 1.35;
 }
 
-@media (max-width: 1100px) {
-  .appearance-settings-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .appearance-settings-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 480px) {
+  .appearance-settings .appearance-settings-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "label" "description" "control";
   }
 
-  .page-heading:has(+ .content-panel .appearance-settings-grid) + .content-panel {
-    padding: 0.72rem;
+  .appearance-settings-row > :is(select, .appearance-writer-controls) {
+    margin-block-start: 0.2rem;
   }
 }

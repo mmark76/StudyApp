@@ -1,5 +1,5 @@
 import { openAgent, openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 function luminance(rgb: string): number {
   const channels = rgb.match(/[\d.]+/gu)?.slice(0, 3).map(Number);
@@ -49,7 +49,7 @@ test("Workspace BETA shows the standard StudyApp update notification", async ({ 
   await expect(toast).toHaveCount(0);
 });
 
-test("Phase 1 cards and Agent status retain readable contrast in dark mode", async ({ page }) => {
+test("Workspace choices and Agent status retain readable contrast in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
   await openAppMenu(page);
@@ -93,13 +93,13 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
   const lightAiBackgrounds = await aiCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
-  expect(new Set(lightAiBackgrounds).size).toBe(4);
+  expect(new Set(lightAiBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
   await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(38, 115, 77)");
   await expect(page.locator(".workspace-beta-agent-bar .workspace-beta-availability.is-unavailable")).toHaveCSS("color", "rgb(198, 40, 40)");
   const lightBackgrounds = await toolCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
-  expect(new Set(lightBackgrounds).size).toBe(8);
+  expect(new Set(lightBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
   await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
 
@@ -112,11 +112,12 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
     aiCards.first(),
     page.locator(".workspace-beta-ai-option:disabled").first(),
     page.locator(".workspace-beta-agent-bar"),
-    page.locator(".workspace-beta-tools-avatar span"),
   ];
   for (const target of targets) {
     const colors = await target.evaluate((element) => ({
-      background: getComputedStyle(element).backgroundColor,
+      background: getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)"
+        ? getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor
+        : getComputedStyle(element).backgroundColor,
       foreground: getComputedStyle(element).color,
     }));
     expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
@@ -145,23 +146,149 @@ test("Phase 1 cards and Agent status retain readable contrast in dark mode", asy
   }));
   expect(contrastRatio(darkUnavailableColors.foreground, darkUnavailableColors.background)).toBeGreaterThanOrEqual(4.5);
 
-  const darkAiColors = await aiCards.evaluateAll((elements) => elements.map((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  })));
-  expect(new Set(darkAiColors.map(({ background }) => background)).size).toBe(4);
-  for (const colors of darkAiColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
+  for (const choices of [aiCards, toolCards]) {
+    const colors = await choices.evaluateAll((elements) => elements.map((element) => ({
+      ownBackground: getComputedStyle(element).backgroundColor,
+      background: getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor,
+      foreground: getComputedStyle(element).color,
+    })));
+    for (const choice of colors) {
+      expect(choice.ownBackground).toBe("rgba(0, 0, 0, 0)");
+      expect(contrastRatio(choice.foreground, choice.background)).toBeGreaterThanOrEqual(4.5);
+    }
   }
 
-  const darkCardColors = await toolCards.evaluateAll((elements) => elements.map((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  })));
-  expect(new Set(darkCardColors.map(({ background }) => background)).size).toBe(9);
-  for (const colors of darkCardColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-
-  await expect(page.locator(".workspace-beta-tools-avatar img")).toBeVisible();
 });
+
+async function elementContrast(target: Locator) {
+  const { foreground, background, outline, outlineStyle, visibleFocus } = await target.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    const ancestors: Element[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) ancestors.push(node);
+
+    const draw = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const sample = () => `rgb(${Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3).join(",")})`;
+    draw("white");
+    for (const node of ancestors.reverse()) draw(getComputedStyle(node).backgroundColor);
+    const background = sample();
+    const style = getComputedStyle(element);
+    draw(style.color);
+    const foreground = sample();
+    draw(background);
+    draw(style.outlineColor);
+    return { foreground, background, outline: sample(), outlineStyle: style.outlineStyle, visibleFocus: element.matches(":focus-visible") };
+  });
+
+  return {
+    text: contrastRatio(foreground, background),
+    outline: contrastRatio(outline, background),
+    outlineStyle,
+    visibleFocus,
+  };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Workspace menu and navigation state contrast in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript((theme) => localStorage.setItem("studyapp-workspace-theme", theme), theme);
+    await page.goto("/#/workspace-beta");
+    const menu = page.locator(".workspace-beta-dashboard-menu");
+    const summary = menu.locator(":scope > summary");
+    const dropdown = menu.locator(".workspace-beta-info-popover");
+    await summary.hover();
+    await expect(dropdown).toBeVisible();
+    const selectedLanguage = dropdown.getByRole("button", { name: "EN", exact: true });
+    await expect(selectedLanguage).toHaveAttribute("aria-pressed", "true");
+    expect((await elementContrast(selectedLanguage)).text).toBeGreaterThanOrEqual(4.5);
+
+    for (const item of await dropdown.locator("nav :is(a[href], button:not(:disabled), summary):visible").all()) {
+      await item.hover();
+      expect((await elementContrast(item)).text, `hover: ${await item.textContent()}`).toBeGreaterThanOrEqual(4.5);
+    }
+    const about = dropdown.locator(".workspace-beta-dashboard-about");
+    await about.locator(":scope > summary").hover();
+    for (const item of await about.locator("a[href]").all()) {
+      await item.hover();
+      expect((await elementContrast(item)).text, `About hover: ${await item.textContent()}`).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.mouse.move(3, 400);
+
+    // Traverse both levels of the actual menu with Tab, Enter and Shift+Tab.
+    await summary.press("Escape");
+    await summary.press("Enter");
+    const checked = new Set<string>();
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press("Tab");
+      const focused = dropdown.locator(":focus");
+      if (await focused.count() === 0) break;
+      const name = (await focused.textContent())?.trim() ?? "";
+      const colors = await elementContrast(focused);
+      expect(colors.visibleFocus, `keyboard: ${name}`).toBe(true);
+      expect(colors.text, `keyboard: ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(colors.outlineStyle, `keyboard outline: ${name}`).not.toBe("none");
+      expect(colors.outline, `keyboard outline: ${name}`).toBeGreaterThanOrEqual(3);
+      checked.add(name);
+      if (name === "About" && await about.getAttribute("open") === null) await page.keyboard.press("Enter");
+    }
+    expect(checked.has("Help / Instructions")).toBe(true);
+    expect(checked.has("Privacy")).toBe(true);
+
+    const tools = page.locator(".workspace-beta-tools-menu");
+    const toolsTrigger = tools.locator(":scope > summary");
+    await toolsTrigger.hover();
+    const goal = tools.getByRole("button", { name: "Learning Goals", exact: true });
+    await goal.click();
+    await toolsTrigger.hover();
+    await expect(goal).toHaveClass(/is-selected/u);
+    expect((await elementContrast(goal)).text).toBeGreaterThanOrEqual(4.5);
+    await goal.hover();
+    expect((await elementContrast(goal)).text).toBeGreaterThanOrEqual(4.5);
+    await toolsTrigger.focus();
+    await page.keyboard.press("Tab");
+    await expect(goal).toBeFocused();
+    const colors = await elementContrast(goal);
+    expect(colors.visibleFocus).toBe(true);
+    expect(colors.text).toBeGreaterThanOrEqual(4.5);
+    expect(colors.outline).toBeGreaterThanOrEqual(3);
+  });
+}
+
+for (const { theme, width } of [{ theme: "dark", width: 1440 }, { theme: "light", width: 390 }]) {
+  test(`Workspace Settings rows in ${theme} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript((theme) => localStorage.setItem("studyapp-workspace-theme", theme), theme);
+    await page.goto("/#/workspace-beta");
+    if (width < 500) {
+      await page.locator(".workspace-beta-dashboard-menu > summary").press("Enter");
+      await page.getByRole("button", { name: "GR", exact: true }).press("Enter");
+      await page.locator(".workspace-beta-dashboard-menu > summary").press("Escape");
+    }
+    await page.locator(".workspace-beta-footer-settings").press("Enter");
+    const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+    const accent = frame.getByRole("combobox", { name: width < 500 ? "Χρώμα έμφασης" : "Accent colour" });
+    await expect(accent).toBeEnabled();
+    const row = frame.locator(".appearance-settings-grid .appearance-settings-row").first();
+    const geometry = await row.evaluate((element) => {
+      const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+      return { descriptionTop: rect(".field-help").top, labelRight: rect("label").right,
+        labelTop: rect("label").top, descriptionBottom: rect(".field-help").bottom,
+        controlLeft: rect("select").left, controlTop: rect("select").top };
+    });
+    expect(geometry.descriptionTop).toBeGreaterThan(geometry.labelTop);
+    if (width < 500) expect(geometry.controlTop).toBeGreaterThan(geometry.descriptionBottom);
+    else expect(geometry.controlLeft).toBeGreaterThan(geometry.labelRight);
+    for (const item of [row.locator("label"), row.locator(".field-help"), accent]) {
+      expect((await elementContrast(item)).text).toBeGreaterThanOrEqual(4.5);
+    }
+    await accent.selectOption("emerald");
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "emerald");
+    await frame.getByRole("button", { name: width < 500 ? "Επαναφορά εμφάνισης" : "Reset appearance" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "blue");
+  });
+}

@@ -270,6 +270,7 @@ test("unavailable companion and unreadable connection offer different recovery",
   await studio.getByRole("button", { name: "Check again", exact: true }).click();
   await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("The saved ChatGPT connection can’t be read.");
   await studio.getByRole("button", { name: "Remove saved connection", exact: true }).click();
+  await expect(studio.locator(".workspace-beta-ai-options")).toBeVisible();
   studio = await openLocalMode(page);
   await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("ChatGPT disconnected");
   await expect(studio.getByRole("button", { name: "Prepare connection", exact: true })).toBeEnabled();

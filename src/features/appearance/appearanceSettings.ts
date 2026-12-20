@@ -21,7 +21,7 @@ export interface AppearanceOption<T extends string> {
 }
 
 export const colorSchemeOptions = [
-  { value: "amber", label: "Amber", description: "The default warm accent theme for reading and revision." },
+  { value: "amber", label: "Amber", description: "A warm accent theme for reading and revision." },
   { value: "blue", label: "Blue", description: "A calm classic study accent theme." },
   { value: "emerald", label: "Emerald", description: "A fresh green accent theme for long study sessions." },
   { value: "purple", label: "Purple", description: "A deeper focus theme with violet accents." },
@@ -29,7 +29,7 @@ export const colorSchemeOptions = [
 ] as const satisfies readonly AppearanceOption<ColorScheme>[];
 
 export const backgroundToneOptions = [
-  { value: "warm", label: "Warm cream", description: "The default warm background for comfortable reading." },
+  { value: "warm", label: "Warm cream", description: "A warm background for comfortable reading." },
   { value: "paper", label: "Paper white", description: "A clean white workspace with subtle blue light." },
   { value: "sand", label: "Sand", description: "A soft beige background for a book-like feel." },
   { value: "rose", label: "Soft rose", description: "A gentle rose-tinted background for relaxed review." },
@@ -37,7 +37,7 @@ export const backgroundToneOptions = [
 ] as const satisfies readonly AppearanceOption<BackgroundTone>[];
 
 export const fontChoiceOptions = [
-  { value: "system", label: "System sans", description: "Uses the default clean interface font." },
+  { value: "system", label: "System sans", description: "Uses the system interface font." },
   { value: "serif", label: "Serif", description: "A book-like reading style for longer notes." },
   { value: "rounded", label: "Rounded", description: "A softer friendly sans-serif style." },
   { value: "mono", label: "Monospace", description: "A technical, fixed-width style." },
@@ -45,49 +45,57 @@ export const fontChoiceOptions = [
 
 export const textSizeOptions = [
   { value: "compact", label: "Compact", description: "Slightly smaller text for dense screens." },
-  { value: "comfortable", label: "Comfortable", description: "The default balanced reading size." },
+  { value: "comfortable", label: "Comfortable", description: "A balanced reading size." },
   { value: "large", label: "Large", description: "Larger text for easier reading." },
   { value: "extra-large", label: "Extra large", description: "Maximum reading comfort and visibility." },
 ] as const satisfies readonly AppearanceOption<TextSize>[];
 
 export const uiDensityOptions = [
   { value: "compact", label: "Compact", description: "Reduces spacing so more fits on screen." },
-  { value: "comfortable", label: "Comfortable", description: "The default spacing and card size." },
+  { value: "comfortable", label: "Comfortable", description: "Balanced spacing and card size." },
   { value: "spacious", label: "Spacious", description: "Adds more room around controls and cards." },
 ] as const satisfies readonly AppearanceOption<UiDensity>[];
 
 export const defaultAppearanceSettings: AppearanceSettings = {
-  colorScheme: "amber",
-  backgroundTone: "warm",
-  fontChoice: "system",
-  textSize: "comfortable",
-  uiDensity: "comfortable",
+  colorScheme: "blue",
+  backgroundTone: "sky",
+  fontChoice: "mono",
+  textSize: "extra-large",
+  uiDensity: "spacious",
 };
+
+const darkAppearanceDefaults: AppearanceSettings = { ...defaultAppearanceSettings, backgroundTone: "paper" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readOption<T extends string>(
-  value: unknown,
-  options: readonly AppearanceOption<T>[],
-  fallback: T,
-): T {
-  return typeof value === "string" && options.some((option) => option.value === value)
-    ? value as T
-    : fallback;
+function keepOption<K extends keyof AppearanceSettings>(
+  overrides: Partial<AppearanceSettings>,
+  key: K,
+  source: Record<string, unknown>,
+  options: readonly AppearanceOption<AppearanceSettings[K]>[],
+): void {
+  if (!Object.hasOwn(source, key)) return;
+  const option = options.find((option) => option.value === source[key]);
+  if (option) overrides[key] = option.value;
 }
 
-export function parseAppearanceSettings(value: unknown): AppearanceSettings {
-  if (!isRecord(value)) return defaultAppearanceSettings;
+export function parseAppearanceOverrides(value: unknown): Partial<AppearanceSettings> {
+  const overrides: Partial<AppearanceSettings> = {};
+  if (!isRecord(value)) return overrides;
 
-  return {
-    colorScheme: readOption(value.colorScheme, colorSchemeOptions, defaultAppearanceSettings.colorScheme),
-    backgroundTone: readOption(value.backgroundTone, backgroundToneOptions, defaultAppearanceSettings.backgroundTone),
-    fontChoice: readOption(value.fontChoice, fontChoiceOptions, defaultAppearanceSettings.fontChoice),
-    textSize: readOption(value.textSize, textSizeOptions, defaultAppearanceSettings.textSize),
-    uiDensity: readOption(value.uiDensity, uiDensityOptions, defaultAppearanceSettings.uiDensity),
-  };
+  keepOption(overrides, "colorScheme", value, colorSchemeOptions);
+  keepOption(overrides, "backgroundTone", value, backgroundToneOptions);
+  keepOption(overrides, "fontChoice", value, fontChoiceOptions);
+  keepOption(overrides, "textSize", value, textSizeOptions);
+  keepOption(overrides, "uiDensity", value, uiDensityOptions);
+  return overrides;
+}
+
+export function parseAppearanceSettings(value: unknown, theme: "light" | "dark" = "light"): AppearanceSettings {
+  const defaults = theme === "dark" ? darkAppearanceDefaults : defaultAppearanceSettings;
+  return { ...defaults, ...parseAppearanceOverrides(value) };
 }
 
 export function applyAppearanceSettings(

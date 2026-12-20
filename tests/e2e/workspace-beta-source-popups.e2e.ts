@@ -57,7 +57,8 @@ test("dashboard shortcuts reuse Library, Structured Study and Split PDF routes",
   await openTools(page);
   const splitPdf = page.getByRole("button", { name: "Split PDF Tool", exact: true });
   await splitPdf.click();
+  await expect(splitPdf).toBeHidden();
   await expect(modal.locator("iframe")).toHaveAttribute("src", "/#/tools");
   await modal.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(splitPdf).toBeFocused();
+  await expect(page.locator(".workspace-beta-tools-menu > summary")).toBeFocused();
 });

@@ -37,9 +37,9 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
 
   await expect(page.getByRole("heading", { name: "Sources and Material", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Timeline", exact: true })).toBeVisible();
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Must do next", exact: true })).toBeVisible();
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
 
   await openSources(page);
@@ -58,10 +58,10 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
   );
 
   await page.getByRole("button", { name: "Back to AI options" }).click();
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await openTools(page);
-  await expect(page.locator(".workspace-beta-tools-avatar img")).toBeVisible();
-  await expect(page.locator(".workspace-beta-tools-avatar span")).toHaveText("AI StudyApp Assistant");
+  await expect(page.getByRole("button", { name: "Learning Goals" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Split PDF Tool" })).toBeVisible();
   await openAgent(page);
   await expect(page.locator(".workspace-beta-agent-bar")).toContainText("AI Agent bar — Available only in Local version");
   await page.getByRole("button", { name: "Hide AI Agent panel" }).click();

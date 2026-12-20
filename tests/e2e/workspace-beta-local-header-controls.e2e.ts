@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openAppMenu } from "./workspace-dashboard";
+import { openAiOptions, openAppMenu } from "./workspace-dashboard";
 
 test("Web presents both controls, launches only on click, and cannot infer an Off state", async ({ page, baseURL }) => {
   if (!baseURL) throw new Error("The Workspace test server is required");
@@ -30,7 +30,14 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
   const chat = page.getByRole("region", { name: "ChatGPT", exact: true });
   await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
   await expect(chat).toContainText("Connection unconfirmed");
-  await expect(chat.getByRole("button")).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  const chatHelp = chat.locator("summary");
+  const guidance = chat.getByText("If needed, start the server with On.", { exact: false });
+  await expect(guidance).toBeHidden();
+  await chatHelp.press("Enter");
+  await expect(guidance).toBeVisible();
+  await chatHelp.press("Space");
+  await expect(guidance).toBeHidden();
   await expect(page.locator("body")).not.toHaveAttribute("data-requested-launcher", /.+/u);
   await server.getByRole("link", { name: "On · Start server" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://start");
@@ -39,6 +46,12 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
   await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
   await expect(chat).toContainText("Connection unconfirmed");
   await expect(page.locator(".workspace-beta-dashboard-menu")).not.toHaveAttribute("open", "");
+  await openAiOptions(page);
+  await expect(page.getByText("The AI Agent bar is available in Windows Local only.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "AI Agent bar", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  await expect(page.locator(".workspace-beta-agent-bar, .workspace-beta-agent-resizer")).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Talk Bar" })).toBeVisible();
   expect(unexpectedRequests).toEqual([]);
 });
 

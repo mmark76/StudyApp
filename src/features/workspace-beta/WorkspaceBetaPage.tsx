@@ -13,8 +13,13 @@ import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
+import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
+import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
+import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
+import { WorkspacePriorities } from "./WorkspacePriorities";
+import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
 import type { MaterialPanel } from "./workspaceMaterialService";
 import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
@@ -37,7 +42,7 @@ type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
 type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/summary" | "/progress";
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
-type WorkspaceView = "empty" | "ai-options" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress";
+type WorkspaceView = "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress";
 
 interface ResizeDragState {
   divider: WorkspaceDivider;
@@ -67,21 +72,22 @@ const panelRoutes: Record<WorkspacePanelId, string> = {
 };
 
 const workspaceTools: ReadonlyArray<{
-  id: Exclude<WorkspaceView, "empty" | "ai-options" | "local">;
+  id: Exclude<WorkspaceView, "empty" | "add-material" | "material" | "local">;
   english: string;
   greek: string;
+  icon: WorkspaceMenuIconName;
   descriptionEnglish: string;
   descriptionGreek: string;
   route: string;
 }> = [
-  { id: "learning-goals", english: "Learning Goals", greek: "Στόχοι μάθησης", descriptionEnglish: "View goals in imported practice chapters.", descriptionGreek: "Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=goals" },
-  { id: "key-points", english: "Key Points", greek: "Βασικά σημεία", descriptionEnglish: "View key points in imported practice chapters.", descriptionGreek: "Δες βασικά σημεία σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=key-points" },
-  { id: "important-terms", english: "Important Terms", greek: "Σημαντικοί όροι", descriptionEnglish: "View terms in imported practice chapters.", descriptionGreek: "Δες όρους σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=terms" },
-  { id: "summary", english: "Summary of Uploaded Material", greek: "Περίληψη ανεβασμένου υλικού", descriptionEnglish: "Choose Library files or chapters to summarize.", descriptionGreek: "Επίλεξε αρχεία Βιβλιοθήκης ή κεφάλαια για περίληψη.", route: "/#/summary?workspace=beta" },
-  { id: "flashcards", english: "Flashcards", greek: "Κάρτες", descriptionEnglish: "Use cards you create or import.", descriptionGreek: "Χρησιμοποίησε κάρτες που δημιούργησες ή εισήγαγες.", route: "/#/flashcards" },
-  { id: "review", english: "Review", greek: "Επανάληψη", descriptionEnglish: "Practice due cards you create or import.", descriptionGreek: "Εξασκήσου σε κάρτες για επανάληψη που δημιούργησες ή εισήγαγες.", route: "/#/review" },
-  { id: "quiz", english: "Quiz", greek: "Κουίζ", descriptionEnglish: "Test yourself with cards you create or import.", descriptionGreek: "Δοκίμασε τον εαυτό σου με κάρτες που δημιούργησες ή εισήγαγες.", route: "/#/quiz" },
-  { id: "progress", english: "Progress", greek: "Πρόοδος", descriptionEnglish: "View practice results. Backup, restore and archive open separately.", descriptionGreek: "Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.", route: "/#/progress?workspace=beta" },
+  { id: "learning-goals", icon: "target", english: "Learning Goals", greek: "Στόχοι μάθησης", descriptionEnglish: "View goals in imported practice chapters.", descriptionGreek: "Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=goals" },
+  { id: "key-points", icon: "list", english: "Key Points", greek: "Βασικά σημεία", descriptionEnglish: "View key points in imported practice chapters.", descriptionGreek: "Δες βασικά σημεία σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=key-points" },
+  { id: "important-terms", icon: "document", english: "Important Terms", greek: "Σημαντικοί όροι", descriptionEnglish: "View terms in imported practice chapters.", descriptionGreek: "Δες όρους σε εισαγμένα κεφάλαια εξάσκησης.", route: "/#/core-knowledge?view=terms" },
+  { id: "summary", icon: "document", english: "Summary of Uploaded Material", greek: "Περίληψη ανεβασμένου υλικού", descriptionEnglish: "Choose Library files or chapters to summarize.", descriptionGreek: "Επίλεξε αρχεία Βιβλιοθήκης ή κεφάλαια για περίληψη.", route: "/#/summary?workspace=beta" },
+  { id: "flashcards", icon: "cards", english: "Flashcards", greek: "Κάρτες", descriptionEnglish: "Use cards you create or import.", descriptionGreek: "Χρησιμοποίησε κάρτες που δημιούργησες ή εισήγαγες.", route: "/#/flashcards" },
+  { id: "review", icon: "repeat", english: "Review", greek: "Επανάληψη", descriptionEnglish: "Practice due cards you create or import.", descriptionGreek: "Εξασκήσου σε κάρτες για επανάληψη που δημιούργησες ή εισήγαγες.", route: "/#/review" },
+  { id: "quiz", icon: "help", english: "Quiz", greek: "Κουίζ", descriptionEnglish: "Test yourself with cards you create or import.", descriptionGreek: "Δοκίμασε τον εαυτό σου με κάρτες που δημιούργησες ή εισήγαγες.", route: "/#/quiz" },
+  { id: "progress", icon: "chart", english: "Progress", greek: "Πρόοδος", descriptionEnglish: "View practice results. Backup, restore and archive open separately.", descriptionGreek: "Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.", route: "/#/progress?workspace=beta" },
 ];
 
 
@@ -119,7 +125,7 @@ const focusableSelector = [
 ].join(",");
 
 function closeWorkspaceMenu(trigger: HTMLElement) {
-  const menu = trigger.closest<HTMLDetailsElement>(".workspace-beta-column-menu");
+  const menu = trigger.closest<HTMLDetailsElement>(".workspace-beta-column-menu, .workspace-beta-tools-menu");
   if (!menu) return;
   for (const nested of menu.querySelectorAll<HTMLDetailsElement>("details[open]")) nested.open = false;
   menu.open = false;
@@ -225,12 +231,15 @@ export function WorkspaceBetaPage() {
     try {
       await openWriterFromFolder(folder);
       setWriterLaunchMessage(text("Writer start requested. Check your browser.", "Ζητήθηκε η εκκίνηση του Writer. Έλεγξε τον browser."));
+      return true;
     } catch {
       setWriterLaunchMessage(text("Could not start Writer. Check its folder and Python installation.", "Δεν ήταν δυνατή η εκκίνηση. Έλεγξε τον φάκελο Writer και το Python."));
     } finally { setWriterLaunching(false); }
   }
   const [localAiOptionsVisible, setLocalAiOptionsVisible] = useState(false);
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("empty");
+  const [aiOptionsVisible, setAiOptionsVisible] = useState(false);
+  const [selectedMaterial, setSelectedMaterial] = useState<WorkspaceMaterial | null>(null);
   const [frameVersions, setFrameVersions] = useState<Record<WorkspacePanelId, number>>({
     sources: 0,
     knowledge: 0,
@@ -242,7 +251,7 @@ export function WorkspaceBetaPage() {
   const [sourcesPanelExpanded, setSourcesPanelExpanded] = useState(true);
   const [toolsPanelExpanded, setToolsPanelExpanded] = useState(true);
   const [sourcesOpened, setSourcesOpened] = useState(false);
-  const [agentBarVisible, setAgentBarVisible] = useState(false);
+  const [agentBarVisible, setAgentBarVisible] = useState<boolean | null>(null);
   const [agentPanelExpanded, setAgentPanelExpanded] = useState(false);
   const [phaseOnePanelWeights, setPhaseOnePanelWeights] = useState<PhaseOnePanelWidths | null>(null);
   const [agentPanelWeights, setAgentPanelWeights] = useState<[number, number] | null>(null);
@@ -266,6 +275,7 @@ export function WorkspaceBetaPage() {
   const skipLinkRef = useRef<HTMLAnchorElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const aiOptionsTriggerRef = useRef<HTMLButtonElement>(null);
 
   const localChatReady = localEdition
     && chatGptPlanConnection?.connected
@@ -280,8 +290,28 @@ export function WorkspaceBetaPage() {
     setAgentPanelWeights(null);
   }, [localChatReady]);
 
+  function selectWorkspaceView(view: WorkspaceView) {
+    setWorkspaceView(view);
+    setAiOptionsVisible(false);
+  }
+
+  function handleTalkCommand(destination: TalkDestination, trigger: HTMLElement) {
+    if (destination === "library") openInfoModal("/library", trigger);
+    else selectWorkspaceView(destination);
+  }
+
+  function openAiOptions() {
+    const trigger = aiOptionsTriggerRef.current;
+    const menu = trigger?.closest("details");
+    if (menu) menu.open = true;
+    setAiOptionsVisible(true);
+    trigger?.focus();
+  }
+
   function afterLocalDisconnect(revocationUnconfirmed: boolean) {
-    if (!revocationUnconfirmed) setWorkspaceView("ai-options");
+    if (revocationUnconfirmed) return;
+    setWorkspaceView("empty");
+    openAiOptions();
   }
 
   useEffect(() => {
@@ -396,7 +426,10 @@ export function WorkspaceBetaPage() {
         const returnFocusTarget = modalReturnFocusRef.current;
         if (returnFocusTarget?.isConnected) {
           const details = returnFocusTarget.closest("details");
-          if (details instanceof HTMLDetailsElement) details.open = true;
+          if (details instanceof HTMLDetailsElement) {
+            details.open = true;
+            details.dataset.restoredFocus = "";
+          }
           returnFocusTarget.focus();
         }
       }
@@ -816,7 +849,7 @@ export function WorkspaceBetaPage() {
         aria-label={text(englishLabel, greekLabel)}
         aria-orientation="vertical"
         aria-valuenow={phaseOneDividerValue(divider)}
-        className={`workspace-beta-resizer workspace-beta-phase-divider-${divider}${activePhaseOneDivider === divider ? " is-active" : ""}${enabled ? "" : " is-locked"}`}
+        className={`workspace-beta-resizer workspace-beta-phase-divider workspace-beta-phase-divider-${divider}${activePhaseOneDivider === divider ? " is-active" : ""}${enabled ? "" : " is-locked"}`}
         onDoubleClick={() => { if (enabled) resetPhaseOnePanelWidths(); }}
         onKeyDown={(event) => { if (enabled) resizePhaseOneWithKeyboard(divider, event); }}
         onPointerCancel={finishPhaseOneResize}
@@ -907,8 +940,8 @@ export function WorkspaceBetaPage() {
 
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
-    const isSelectedMode = workspaceView !== "empty" && workspaceView !== "ai-options";
-    const showAgentBar = agentBarVisible || workspaceView === "local";
+    const isSelectedMode = workspaceView !== "empty";
+    const showAgentBar = localEdition && agentBarVisible === true;
     const agentStatus = localChatReady
       ? text("Available", "Διαθέσιμο")
       : text("Not available", "Μη διαθέσιμο");
@@ -943,22 +976,26 @@ export function WorkspaceBetaPage() {
 
     const toolsBody = (
       <div className="workspace-beta-tools-body">
-        <p className="workspace-beta-tools-availability">{text("Most tools work in Web and Local. Writer & Translator opens only from StudyApp Local.", "Τα περισσότερα εργαλεία λειτουργούν σε Web και Local. Ο Writer & Translator ανοίγει μόνο από το StudyApp Local.")}</p>
-        <div className="workspace-beta-tools-avatar"><img alt="" src="/study-assistant-avatar.svg" /><span>AI StudyApp Assistant</span></div>
         <div className="workspace-beta-tools-grid">
-          {workspaceTools.map((tool) => <button aria-label={text(tool.english, tool.greek)} className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { setWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} type="button"><span>{text(tool.english, tool.greek)}</span><small>{text(tool.descriptionEnglish, tool.descriptionGreek)}</small></button>)}
-          <button disabled={!localEdition || writerLaunching} onClick={() => void launchWriter()} type="button"><span>Writer &amp; Translator</span><small>{localEdition ? text("Open the separate local Writer.", "Άνοιξε τον ξεχωριστό τοπικό Writer.") : text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")}</small></button>
+          {workspaceTools.map((tool) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><WorkspaceMenuIcon name={tool.icon} /><span>{text(tool.english, tool.greek)}</span></button>)}
+          <button disabled={!localEdition || writerLaunching} onClick={(event) => {
+            const trigger = event.currentTarget;
+            void launchWriter().then((launched) => { if (launched) closeWorkspaceMenu(trigger); });
+          }} title={text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")} type="button"><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>
         </div>
         <div className="workspace-beta-tools-availability">
-          <button className="workspace-beta-back-action" onClick={(event) => openInfoModal("/tools", event.currentTarget)} type="button">
-            {text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}
+          <button className="workspace-beta-nav-link" onClick={(event) => {
+            const trigger = event.currentTarget;
+            const summary = trigger.closest("details")?.querySelector("summary");
+            closeWorkspaceMenu(trigger);
+            openInfoModal("/tools", summary ?? trigger);
+          }} type="button">
+            <WorkspaceMenuIcon name="split" />{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}
           </button>
         </div>
         <p className="workspace-beta-tools-availability">
-          {text("To use Writer & Translator, download and run its separate Windows setup, then use StudyApp Local. In StudyApp Local, open Settings and save the Writer application folder. The setup is unsigned and Windows may display a warning.", "Για να χρησιμοποιήσεις τον Writer & Translator, κατέβασε και εκτέλεσε το ξεχωριστό πρόγραμμα εγκατάστασης Windows και χρησιμοποίησε το StudyApp Local. Στο StudyApp Local, άνοιξε τις Ρυθμίσεις και αποθήκευσε τον φάκελο της εφαρμογής Writer. Ο εγκαταστάτης δεν είναι υπογεγραμμένος και τα Windows ενδέχεται να εμφανίσουν προειδοποίηση.")}{" "}
-          <a href="https://github.com/mmark76/StudyApp/releases/download/v1.5.20/Writer-Translator-Setup.exe">{text("Download Writer setup", "Λήψη εγκαταστάτη Writer")}</a>
+          <a href="https://github.com/mmark76/StudyApp/releases/download/v1.5.20/Writer-Translator-Setup.exe" title={text("Unsigned Windows setup. Save the Writer folder in StudyApp Local Settings after installation.", "Μη υπογεγραμμένος εγκαταστάτης Windows. Μετά την εγκατάσταση αποθήκευσε τον φάκελο Writer στις Ρυθμίσεις του StudyApp Local.")}><WorkspaceMenuIcon name="download" />{text("Download Writer setup", "Λήψη εγκαταστάτη Writer")}</a>
         </p>
-        {writerLaunchMessage ? <p role="status">{writerLaunchMessage}</p> : null}
       </div>
     );
 
@@ -980,63 +1017,81 @@ export function WorkspaceBetaPage() {
           {text("Skip to workspace", "Μετάβαση στον χώρο εργασίας")}
         </a>
         <header className="workspace-beta-header" ref={headerRef}>
-          <strong className="workspace-beta-dashboard-brand">StudyApp</strong>
+          <strong className="workspace-beta-dashboard-brand">
+            <svg aria-hidden="true" fill="none" height="25" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 28 26" width="27">
+              <path d="M14 6C10.3 3.6 6.4 3.1 2.5 4.6v15.1c4-1.5 8-1 11.5 1.6 3.5-2.6 7.5-3.1 11.5-1.6V4.6C21.6 3.1 17.7 3.6 14 6v15.3" />
+              <path className="workspace-beta-bookmark" d="M18 4.2c1.3-.4 2.4-.6 3.6-.5v8.8l-1.8-1.5-1.8 1.8Z" stroke="none" />
+            </svg>
+            StudyApp
+          </strong>
           <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
-          <details className="workspace-beta-info-menu workspace-beta-dashboard-menu" onKeyDown={(event) => {
-            if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog[open]"))) return;
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector("summary")?.focus();
-          }}>
+          <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel />
+          <WorkspaceHoverMenu className="workspace-beta-info-menu workspace-beta-dashboard-menu">
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                <StudyAppLocalWindowsZipLink className="workspace-beta-local-download" compact />
-                <LocalPortNote />
+                <LocalPortNote noteIcon={<WorkspaceMenuIcon name="info" />} stopIcon={<WorkspaceMenuIcon name="stop" />} />
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
-                }} to="/local-installation-guide">{text("Installation Guide", "Οδηγός εγκατάστασης")}</Link>
-                <LanguageSwitcher />
-                {!localEdition ? <button className="workspace-beta-release-archive-trigger" onClick={(event) => openReleaseArchive(event.currentTarget)} type="button">{text("ZIP versions", "Εκδόσεις ZIP")}</button> : null}
-                <a className="workspace-beta-ecosystem-link" href="https://markellosecosystem.com/" rel="noopener noreferrer" target="_blank">{text("Back to markellosecosystem", "Πίσω στο markellosecosystem")}</a>
-                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/instructions", event.currentTarget); }} to="/instructions">{text("Help / Instructions", "Βοήθεια / Οδηγίες")}</Link>
-                <WorkspaceThemeToggle />
-                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/appearance", event.currentTarget); }} to="/appearance">{text("Settings", "Ρυθμίσεις")}</Link>
-                <details className="workspace-beta-dashboard-about">
+                }} to="/local-installation-guide"><WorkspaceMenuIcon name="book" />{text("Installation Guide", "Οδηγός εγκατάστασης")}</Link>
+                <div className="workspace-beta-menu-language"><WorkspaceMenuIcon name="language" /><LanguageSwitcher /></div>
+                {!localEdition ? <button className="workspace-beta-release-archive-trigger" onClick={(event) => openReleaseArchive(event.currentTarget)} type="button"><WorkspaceMenuIcon name="archive" />{text("ZIP versions", "Εκδόσεις ZIP")}</button> : null}
+                <a className="workspace-beta-ecosystem-link" href="https://markellosecosystem.com/" rel="noopener noreferrer" target="_blank"><WorkspaceMenuIcon name="external" />{text("Back to markellosecosystem", "Πίσω στο markellosecosystem")}</a>
+                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/instructions", event.currentTarget); }} to="/instructions"><WorkspaceMenuIcon name="help" />{text("Help / Instructions", "Βοήθεια / Οδηγίες")}</Link>
+                <WorkspaceThemeToggle icon={<WorkspaceMenuIcon name="theme" />} />
+                <WorkspaceHoverMenu className="workspace-beta-dashboard-about">
                   <summary>{text("About", "Σχετικά")}</summary>
                   <div>
-                    <Link onClick={(event) => { event.preventDefault(); openInfoModal("/important-info", event.currentTarget); }} to="/important-info">{text("Important Info", "Σημαντικές πληροφορίες")}</Link>
-                    <a href="mailto:markellos.markides@gmail.com?subject=StudyApp%20Feedback">{text("Feedback", "Σχόλια")}</a>
+                    <Link onClick={(event) => { event.preventDefault(); openInfoModal("/important-info", event.currentTarget); }} to="/important-info"><WorkspaceMenuIcon name="info" />{text("Important Info", "Σημαντικές πληροφορίες")}</Link>
+                    <a href="mailto:markellos.markides@gmail.com?subject=StudyApp%20Feedback"><WorkspaceMenuIcon name="message" />{text("Feedback", "Σχόλια")}</a>
                     <span className="workspace-beta-info-separator" aria-hidden="true" />
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/license">{text("License", "Άδεια")}</Link>
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy">{text("Privacy", "Απόρρητο")}</Link>
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/analytics">{text("Analytics information", "Πληροφορίες analytics")}</Link>
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright">{text("Copyright protected", "Πνευματικά δικαιώματα")}</Link>
+                    <Link rel="noopener noreferrer" target="_blank" to="/legal/license"><WorkspaceMenuIcon name="document" />{text("License", "Άδεια")}</Link>
+                    <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy"><WorkspaceMenuIcon name="shield" />{text("Privacy", "Απόρρητο")}</Link>
+                    <Link rel="noopener noreferrer" target="_blank" to="/legal/analytics"><WorkspaceMenuIcon name="chart" />{text("Analytics information", "Πληροφορίες analytics")}</Link>
+                    <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright"><WorkspaceMenuIcon name="copyright" />{text("Copyright protected", "Πνευματικά δικαιώματα")}</Link>
                     <div className="workspace-beta-info-meta">
                       <p>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
                       <p>{text("Your data stays under your control.", "Τα δεδομένα σου παραμένουν υπό τον έλεγχό σου.")}</p>
                       <small className="workspace-beta-info-version">{__APP_BUILD_ID__}</small>
                     </div>
                   </div>
-                </details>
+                </WorkspaceHoverMenu>
               </nav>
             </div>
-          </details>
+          </WorkspaceHoverMenu>
         </header>
         <main className="workspace-beta-main" id="workspace-beta-main" ref={mainRef} tabIndex={-1}>
           <div aria-label={text("Workspace panels", "Πάνελ χώρου εργασίας")} className="workspace-beta-phase-one-grid" ref={phaseOneGridRef} style={phaseOneGridStyle}>
             <section className={`workspace-beta-panel workspace-beta-phase-sources${sourcesOpened ? " has-view" : ""}${sourcesPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-sources-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <details className="workspace-beta-column-menu">
-                  <summary><h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2></summary>
-                  <div className="workspace-beta-column-choices">
-                    <button onClick={(event) => { setSourcesOpened(true); closeWorkspaceMenu(event.currentTarget); }} type="button">{text("Sources", "Πηγές")}</button>
-                    <button onClick={(event) => openInfoModal("/library", event.currentTarget)} type="button">{text("Library", "Βιβλιοθήκη")}</button>
-                    <button onClick={(event) => openInfoModal("/study/theory", event.currentTarget)} type="button">{text("Structured Study", "Δομημένη μελέτη")}</button>
-                  </div>
-                </details>
+                <div className="workspace-beta-panel-heading workspace-beta-source-heading">
+                  <WorkspaceHoverMenu className="workspace-beta-column-menu">
+                    <summary><h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2></summary>
+                    <div className="workspace-beta-column-choices">
+                      <button onClick={(event) => { setSourcesOpened(true); closeWorkspaceMenu(event.currentTarget); }} type="button"><WorkspaceMenuIcon name="folder" />{text("Sources", "Πηγές")}</button>
+                      <button onClick={(event) => openInfoModal("/library", event.currentTarget)} type="button"><WorkspaceMenuIcon name="archive" />{text("Library", "Βιβλιοθήκη")}</button>
+                      <button onClick={(event) => openInfoModal("/study/theory", event.currentTarget)} type="button"><WorkspaceMenuIcon name="book" />{text("Structured Study", "Δομημένη μελέτη")}</button>
+                    </div>
+                  </WorkspaceHoverMenu>
+                  <button
+                    aria-label={text("Add material", "Προσθήκη υλικού")}
+                    className="workspace-beta-add-material"
+                    onClick={() => {
+                      const adding = workspaceView === "add-material" && !aiOptionsVisible;
+                      selectWorkspaceView("add-material");
+                      if (adding) mainRef.current?.querySelector<HTMLElement>(".workspace-beta-study-material h3")?.focus();
+                    }}
+                    title={text("Add material", "Προσθήκη υλικού")}
+                    type="button"
+                  >
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                      <path d="M10 3v14M3 10h14" />
+                    </svg>
+                  </button>
+                </div>
                 <div className="workspace-beta-side-header-actions">
                   <button
                     aria-controls={sourcesOpened ? "workspace-beta-sources-content" : undefined}
@@ -1054,45 +1109,75 @@ export function WorkspaceBetaPage() {
               {sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
-            <section className={`workspace-beta-panel workspace-beta-phase-workspace workspace-beta-view-${workspaceView}${workspaceView !== "empty" || showAgentBar ? " has-view" : ""}`} aria-labelledby="workspace-studio-title">
+            <section className={`workspace-beta-panel workspace-beta-phase-workspace workspace-beta-view-${workspaceView}${isSelectedMode || aiOptionsVisible || showAgentBar ? " has-view" : ""}`} aria-labelledby="workspace-studio-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <details className="workspace-beta-column-menu">
+                <WorkspaceHoverMenu className="workspace-beta-column-menu">
                   <summary><h2 id="workspace-studio-title">{text("Workspace", "Χώρος εργασίας")}</h2></summary>
                   <div className="workspace-beta-column-choices">
-                    <details className="workspace-beta-tools-menu">
-                      <summary>{text("Tools", "Εργαλεία")}</summary>
-                      {toolsBody}
-                    </details>
-                    <button onClick={(event) => { setWorkspaceView("ai-options"); closeWorkspaceMenu(event.currentTarget); }} type="button">{text("AI Assistant", "Βοηθός AI")}</button>
-                    <button onClick={(event) => {
-                      setAgentBarVisible(true);
-                      setAgentPanelExpanded(true);
+                    {selectedMaterial ? <button onClick={(event) => {
+                      selectWorkspaceView("material");
                       closeWorkspaceMenu(event.currentTarget);
-                    }} type="button">{text("AI Agent bar", "Μπάρα AI Agent")}</button>
-                    <button onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)} type="button">{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
+                    }} type="button"><WorkspaceMenuIcon name="document" />{text("Selected material", "Επιλεγμένο υλικό")}</button> : null}
+                    <button
+                      aria-controls="workspace-beta-ai-options"
+                      aria-expanded={aiOptionsVisible}
+                      onClick={() => setAiOptionsVisible((visible) => !visible)}
+                      ref={aiOptionsTriggerRef}
+                      type="button"
+                    ><WorkspaceMenuIcon name="spark" />{text("AI Assistant", "Βοηθός AI")}</button>
+                    {localEdition ? <button
+                      aria-controls={agentBarVisible === null ? undefined : "workspace-beta-agent-content"}
+                      aria-expanded={showAgentBar}
+                      onClick={() => {
+                        setAgentBarVisible(!showAgentBar);
+                        if (!showAgentBar) setAgentPanelExpanded(true);
+                      }}
+                      type="button"
+                    ><WorkspaceMenuIcon name="terminal" />{text("AI Agent bar", "Μπάρα AI Agent")}</button> : null}
+                    <button onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)} type="button"><WorkspaceMenuIcon name="compare" />{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
                   </div>
-                </details>
+                </WorkspaceHoverMenu>
               </div>
+              <div className="workspace-beta-workspace-body">
               <div className="workspace-beta-agent-split" ref={agentSplitRef} style={showAgentBar ? agentSplitStyle : undefined}>
                 <div className="workspace-beta-central-content">
-                  {workspaceView === "empty" ? null : workspaceView === "ai-options" ? (
-                <div className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
+                  <div id="workspace-beta-ai-options" hidden={!aiOptionsVisible}>
+                    {aiOptionsVisible ? <div className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
                   <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. Work there directly; StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό StudyApp στο ChatGPT. Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.")}</p><span className="workspace-beta-availability is-available">{text("Available", "Διαθέσιμο")}</span></a>
                   <button className="workspace-beta-ai-option" onClick={() => {
-                    setAgentBarVisible(true);
-                    setWorkspaceView("local");
-                  }} type="button"><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{text("Windows Local: connect your ChatGPT plan for direct questions. RAG is under construction.", "Windows Local: σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.")}</p><span className="workspace-beta-availability is-available">{localEdition ? text("Available", "Διαθέσιμο") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</span></button>
-                  <button className="workspace-beta-ai-option" disabled type="button"><strong>ChatGPT App / MCP</strong><p>{text("Planned option to use approved StudyApp tools inside ChatGPT. Not available yet.", "Μελλοντική χρήση εγκεκριμένων εργαλείων StudyApp μέσα στο ChatGPT. Δεν είναι διαθέσιμο ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
+                    if (localEdition) setAgentBarVisible(true);
+                    selectWorkspaceView("local");
+                  }} type="button"><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{text("Windows Local: connect your ChatGPT plan for direct questions. RAG is under construction.", "Windows Local: σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.")}{!localEdition && <> {text("The AI Agent bar is available in Windows Local only.", "Η μπάρα AI Agent διατίθεται μόνο στο Windows Local.")}</>}</p><span className="workspace-beta-availability is-available">{localEdition ? text("Available", "Διαθέσιμο") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</span></button>
                   <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Planned automatic help with selected material. It is not active and there are no charges yet.", "Μελλοντική αυτόματη βοήθεια με επιλεγμένο υλικό. Δεν είναι ενεργό και δεν γίνεται χρέωση ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
-                </div>
-              ) : workspaceView === "local" && !localEdition ? (
+                    </div> : null}
+                  </div>
+                  <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
+                  {workspaceView === "empty" ? (
+                    <div className="workspace-beta-study-material">
+                      <h3>{text("Study material", "Υλικό μελέτης")}</h3>
+                      <p>{text("Use + to add a source or open your Library.", "Χρησιμοποίησε το + για να προσθέσεις πηγή ή άνοιξε τη Βιβλιοθήκη.")}</p>
+                      <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/library", event.currentTarget)} type="button">
+                        {text("Open Library", "Άνοιγμα Βιβλιοθήκης")}
+                      </button>
+                    </div>
+                  ) : workspaceView === "add-material" ? (
+                    <WorkspaceAddMaterial onSaved={(material) => {
+                      setSelectedMaterial(material);
+                      setWorkspaceView((current) => current === "add-material" ? "material" : current);
+                    }} />
+                  ) : workspaceView === "material" && selectedMaterial ? (
+                    <WorkspaceStudyMaterial
+                      key={"file" in selectedMaterial ? selectedMaterial.file.id : selectedMaterial.link.id}
+                      material={selectedMaterial}
+                    />
+                  ) : workspaceView === "local" && !localEdition ? (
                 <div className="workspace-beta-local-mode workspace-beta-local-only-notice">
                   <h3>{text("Available only in StudyApp Local for Windows", "Διαθέσιμο μόνο στο StudyApp Local για Windows")}</h3>
                   <p>{text("Install or open the Windows Local edition to connect your ChatGPT plan. The Web/PWA edition does not create an in-app chat.", "Εγκατάστησε ή άνοιξε την έκδοση Windows Local για να συνδέσεις το πλάνο ChatGPT. Η έκδοση Web/PWA δεν δημιουργεί συνομιλία μέσα στην εφαρμογή.")}</p>
                   <div className="workspace-beta-local-only-actions">
-                    <a className="workspace-beta-back-action" href={STUDYAPP_LOCAL_PROTOCOL_URL} title={text("Open the installed Local app. It safely restarts only its verified local server.", "Άνοιξε την εγκατεστημένη Local εφαρμογή. Επανεκκινεί με ασφάλεια μόνο τον επιβεβαιωμένο τοπικό server της.")}>{text("Open StudyApp Local", "Άνοιγμα StudyApp Local")}</a>
-                    <StudyAppLocalWindowsZipLink className="workspace-beta-back-action" />
-                    <button className="workspace-beta-back-action" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation Guide", "Οδηγός εγκατάστασης")}</button>
+                    <a className="workspace-beta-nav-link" href={STUDYAPP_LOCAL_PROTOCOL_URL} title={text("Open the installed Local app. It safely restarts only its verified local server.", "Άνοιξε την εγκατεστημένη Local εφαρμογή. Επανεκκινεί με ασφάλεια μόνο τον επιβεβαιωμένο τοπικό server της.")}>{text("Open StudyApp Local", "Άνοιγμα StudyApp Local")}</a>
+                    <StudyAppLocalWindowsZipLink className="workspace-beta-nav-link" />
+                    <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation Guide", "Οδηγός εγκατάστασης")}</button>
                   </div>
                 </div>
               ) : workspaceView === "local" ? (
@@ -1107,15 +1192,17 @@ export function WorkspaceBetaPage() {
                   <div className="workspace-beta-workspace-upper"><div className="workspace-beta-frame-wrap"><iframe key={`workspace-${workspaceView}-${frameVersions.ai}`} className="workspace-beta-frame" name="studyapp-workspace-workspace" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={selectedTool?.route ?? "/#/ai-assistant-guide"} title={selectedTool ? text(`${selectedTool.english} workspace`, `${selectedTool.greek} χώρος εργασίας`) : text("StudyApp AI Assistant", "Βοηθός AI του StudyApp")} /></div></div>
                 </div>
                   )}
-                  {isSelectedMode ? <div className="workspace-beta-return-actions"><button className="workspace-beta-back-action" onClick={() => setWorkspaceView("ai-options")} type="button">{text("Back to AI options", "Πίσω στις επιλογές AI")}</button></div> : null}
+                  {workspaceView === "local" || selectedTool ? <div className="workspace-beta-return-actions"><button className="workspace-beta-nav-link" onClick={openAiOptions} type="button">{text("Back to AI options", "Πίσω στις επιλογές AI")}</button></div> : null}
+                  </div>
                 </div>
-                {showAgentBar ? <>
+                {localEdition && agentBarVisible !== null ? <>
                 <div
                   aria-disabled={!agentPanelExpanded}
                   aria-label={text("Resize Workspace and AI Agent", "Αλλαγή ύψους Χώρου εργασίας και Agent AI")}
                   aria-orientation="horizontal"
                   aria-valuenow={agentDividerValue()}
                   className={`workspace-beta-resizer workspace-beta-agent-resizer${agentDividerActive ? " is-active" : ""}${agentPanelExpanded ? "" : " is-locked"}`}
+                  hidden={!showAgentBar}
                   onDoubleClick={() => { if (agentPanelExpanded) resetAgentPanelHeights(); }}
                   onKeyDown={resizeAgentWithKeyboard}
                   onPointerCancel={finishAgentResize}
@@ -1129,11 +1216,10 @@ export function WorkspaceBetaPage() {
                     `Σύρε για αλλαγή ύψους. Χρησιμοποίησε τα βέλη Πάνω/Κάτω. Διπλό κλικ για επαναφορά σε ${localChatReady ? "50/50" : "90/10"}.`,
                   )}
                 />
-                <div className={`workspace-beta-persistent-agent${localChatReady ? " has-chat" : ""}`}>
+                <div className={`workspace-beta-persistent-agent${localChatReady ? " has-chat" : ""}`} id="workspace-beta-agent-content" hidden={!showAgentBar}>
                   <div className="workspace-beta-agent-bar">
                     <div className="workspace-beta-agent-bar-title">
                       <strong>{text("AI Agent bar — Available only in Local version", "Μπάρα AI Agent — Διαθέσιμη μόνο στην έκδοση Local")}</strong>
-                      {!localEdition ? <small className="workspace-beta-agent-web-unavailable">{text("Not available in web app", "Δεν είναι διαθέσιμο στην web εφαρμογή")}</small> : null}
                     </div>
                     <span className={`workspace-beta-availability ${localChatReady ? "is-available" : "is-unavailable"}`} role="status">{agentStatus}</span>
                     <button
@@ -1151,16 +1237,23 @@ export function WorkspaceBetaPage() {
                 </div>
                 </> : null}
               </div>
+              <WorkspaceTalkBar onNavigate={handleTalkCommand} toolsStatus={writerLaunchMessage} tools={
+                <WorkspaceHoverMenu className="workspace-beta-tools-menu">
+                  <summary aria-label={text("Tools", "Εργαλεία")} title={text("Tools", "Εργαλεία")}>
+                    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" viewBox="0 0 24 24" width="20">
+                      <path d="m14 9-9 9a1.8 1.8 0 0 0 2.5 2.5l9-9a5 5 0 0 0 5.2-6.4l-3 3-2.5-2.5 3-3A5 5 0 0 0 14 9Z" />
+                      <path d="m4 4 5.5 5.5M3 5l2-2m9 10.7 1.7 1.7m-.9.8 1.9-1.9 4.1 4.1a1.4 1.4 0 0 1-2 2Z" />
+                    </svg>
+                  </summary>
+                  {toolsBody}
+                </WorkspaceHoverMenu>
+              } />
+              </div>
             </section>
             {renderPhaseOneDivider(1, "Resize Workspace and Timeline", "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}
             <section className={`workspace-beta-panel workspace-beta-phase-tools${toolsPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-timeline-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <details className="workspace-beta-column-menu">
-                  <summary><h2 id="workspace-timeline-title">{text("Timeline", "Χρονολόγιο")}</h2></summary>
-                  <div className="workspace-beta-column-choices">
-                    <p>{text("Timeline is not available yet.", "Το χρονολόγιο δεν είναι ακόμη διαθέσιμο.")}</p>
-                  </div>
-                </details>
+                <WorkspacePriorities />
                 <div className="workspace-beta-side-header-actions">
                   <button
                     aria-expanded={toolsPanelExpanded}
@@ -1178,10 +1271,19 @@ export function WorkspaceBetaPage() {
           </div>
         </main>
         <footer className="workspace-beta-global-footer" aria-label={text("Workspace footer", "Υποσέλιδο χώρου εργασίας")}>
+          <Link aria-label={text("Settings", "Ρυθμίσεις")} className="workspace-beta-footer-settings" onClick={(event) => {
+            event.preventDefault();
+            openInfoModal("/appearance", event.currentTarget);
+          }} title={text("Settings", "Ρυθμίσεις")} to="/appearance">
+            <svg aria-hidden="true" fill="none" height="22" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="22">
+              <path d="m10 3-.7 2.5-1.5.9-2.5-.7-2 3.5 1.8 1.8v2l-1.8 1.8 2 3.5 2.5-.7 1.5.9.7 2.5h4l.7-2.5 1.5-.9 2.5.7 2-3.5-1.8-1.8v-2l1.8-1.8-2-3.5-2.5.7-1.5-.9L14 3Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </Link>
           <span>© Markellos Markides</span>
           <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
         </footer>
-        {infoModalRoute ? <div className="workspace-beta-info-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeInfoModal(); }}><section aria-labelledby="workspace-beta-info-modal-title" aria-modal="true" className="workspace-beta-info-modal" onKeyDown={trapParentModalFocus} ref={modalRef} role="dialog"><header className="workspace-beta-info-modal-header"><div><p>{infoModalKicker}</p><h2 id="workspace-beta-info-modal-title">{infoModalTitle}</h2></div><button aria-label={text("Close", "Κλείσιμο")} onClick={() => closeInfoModal()} ref={modalCloseButtonRef} type="button">{text("Close", "Κλείσιμο")}</button></header><iframe className="workspace-beta-info-modal-frame" name="studyapp-workspace-info-modal" onLoad={(event) => wireModalFrame(event.currentTarget)} ref={modalFrameRef} src={`/#${infoModalRoute}`} title={infoModalTitle} /></section></div> : null}
+        {infoModalRoute ? <div className="workspace-beta-info-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeInfoModal(); }}><section aria-labelledby="workspace-beta-info-modal-title" aria-modal="true" className={`workspace-beta-info-modal${infoModalRoute === "/appearance" ? " workspace-beta-settings-modal" : ""}`} onKeyDown={trapParentModalFocus} ref={modalRef} role="dialog"><header className="workspace-beta-info-modal-header"><div><p>{infoModalKicker}</p><h2 id="workspace-beta-info-modal-title">{infoModalTitle}</h2></div><button aria-label={text("Close", "Κλείσιμο")} onClick={() => closeInfoModal()} ref={modalCloseButtonRef} type="button">{text("Close", "Κλείσιμο")}</button></header><iframe className="workspace-beta-info-modal-frame" name="studyapp-workspace-info-modal" onLoad={(event) => wireModalFrame(event.currentTarget)} ref={modalFrameRef} src={`/#${infoModalRoute}`} title={infoModalTitle} /></section></div> : null}
         {releaseArchiveOpen ? <div className="workspace-beta-info-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeActiveModal(); }}><section aria-labelledby="workspace-beta-release-archive-title" aria-modal="true" className="workspace-beta-release-archive-modal" onKeyDown={trapParentModalFocus} ref={modalRef} role="dialog"><header><h2 id="workspace-beta-release-archive-title">{text("Releases · GitHub", "Εκδόσεις · GitHub")}</h2><button aria-label={text("Close", "Κλείσιμο")} onClick={closeActiveModal} ref={modalCloseButtonRef} type="button">×</button></header><WorkspaceReleaseArchive /></section></div> : null}
       </div>
     );

@@ -1,8 +1,8 @@
-import { useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { STUDYAPP_LOCAL_STOP_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
 
-export function LocalPortNote() {
+export function LocalPortNote({ noteIcon, stopIcon }: { noteIcon?: ReactNode; stopIcon?: ReactNode }) {
   const { text } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -10,10 +10,10 @@ export function LocalPortNote() {
   return (
     <span className="workspace-local-port-note">
       <button className="workspace-local-port-note-trigger" onClick={() => dialog.current?.showModal()} type="button">
-        {text("IMPORTANT NOTE", "ΣΗΜΑΝΤΙΚΗ ΣΗΜΕΙΩΣΗ")}
+        {noteIcon}{text("IMPORTANT NOTE", "ΣΗΜΑΝΤΙΚΗ ΣΗΜΕΙΩΣΗ")}
       </button>
       <a className="workspace-local-port-note-trigger" href={STUDYAPP_LOCAL_STOP_PROTOCOL_URL}>
-        {text("Stop StudyApp Local", "Διακοπή StudyApp Local")}
+        {stopIcon}{text("Stop StudyApp Local", "Διακοπή StudyApp Local")}
       </a>
       <dialog aria-labelledby={titleId} className="workspace-local-port-note-dialog" ref={dialog}>
         <h2 id={titleId}>{text("Starting StudyApp Local", "Εκκίνηση του StudyApp Local")}</h2>

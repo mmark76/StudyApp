@@ -124,10 +124,10 @@ Local server, starts the packaged loopback application, waits for it, and opens
 Workspace. It does not alter the explicit-question requirement, the credential
 store, or the Local Host/Origin boundary.
 
-### 3. ChatGPT App / MCP — coming soon
+### ChatGPT App / MCP — outside the current AI options
 
 The planned ChatGPT App will expose approved StudyApp tools through a remote MCP
-server. It is visible in the interface but inactive.
+server if the feature is revisited. It is absent from the current AI options.
 
 Before activation it requires:
 
@@ -139,7 +139,7 @@ Before activation it requires:
 - privacy and security review;
 - ChatGPT platform testing.
 
-### 4. StudyApp AI — coming soon
+### 3. StudyApp AI — coming soon
 
 The planned StudyApp AI will call an AI provider through Markellos Cloud Core.
 The OpenAI API key must remain a server secret and must never enter the browser
@@ -150,13 +150,13 @@ request, credit purchase, reservation or charge.
 
 ## AI options comparison page
 
-The bilingual `/ai-assistant-comparison` page explains four options: the StudyApp
+The bilingual `/ai-assistant-comparison` page explains three options: the StudyApp
 AI Assistant (now listed as a Plugin in ChatGPT while its current StudyApp link
-still uses the approved Custom GPT URL), the two planned modes, and Windows-only
+still uses the approved Custom GPT URL), the planned StudyApp AI mode, and Windows-only
 Sign in with ChatGPT for eligible accounts. It is static local presentation only.
 It does not:
 
-- activate ChatGPT App / MCP or StudyApp AI;
+- activate StudyApp AI;
 - inspect the library, IndexedDB, progress or study history;
 - send material to ChatGPT, Cloud Core or an AI provider;
 - create, save or import generated content;
@@ -164,7 +164,7 @@ It does not:
 
 The comparison must keep **Available / Διαθέσιμο** and **Coming soon / Σύντομα**
 status wording explicit so future capabilities are not presented as current.
-ChatGPT account, plan and App/MCP availability statements describe the external
+ChatGPT account and plan statements describe the external
 ChatGPT service and may need revision when OpenAI changes its product rules.
 
 ## Future task boundary

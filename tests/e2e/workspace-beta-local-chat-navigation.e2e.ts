@@ -1,4 +1,4 @@
-import { openAgent, openAiOptions, openTools } from "./workspace-dashboard";
+import { openAgent, openAiOptions, openTools, openWorkspaceMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("connected Local conversation survives switching Workspace views", async ({ page }) => {
@@ -36,7 +36,21 @@ test("connected Local conversation survives switching Workspace views", async ({
 
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
-  await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toBeVisible();
+  const activeTool = page.locator('iframe[name="studyapp-workspace-workspace"]');
+  await expect(activeTool).toBeVisible();
+  await openWorkspaceMenu(page);
+  const toggle = page.getByRole("button", { name: "AI Agent bar", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await expect(chat).toBeHidden();
+  await expect(activeTool).toBeVisible();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(chat.getByRole("textbox", { name: "Message ChatGPT" })).toHaveValue("Draft kept across navigation");
+  await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
+  await toggle.press("Escape");
   await page.getByRole("button", { name: "Back to AI options", exact: true }).click();
   await expect(page.locator(".workspace-beta-ai-options")).toBeVisible();
   await openAiOptions(page);

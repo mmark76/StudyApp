@@ -23,7 +23,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
 
   return (
     <div className="workspace-beta-local-header-controls">
-      <section aria-label={serverTitle} className="workspace-beta-local-header-control">
+      <section aria-label={serverTitle} className="workspace-beta-local-header-control workspace-beta-local-header-server">
         <div className="workspace-beta-local-header-state">
           <strong>{serverTitle}</strong>
           <span className="workspace-beta-local-header-status" role="status">
@@ -42,22 +42,33 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
               {text("Open Web controls", "Έλεγχοι στη Web έκδοση")}
             </a>
           ) : null}
+          {!localEdition ? (
+            <details className="workspace-beta-local-header-help">
+              <summary aria-label={text("Local server info", "Πληροφορίες τοπικού server")}>{text("Info", "Πληροφορίες")}</summary>
+              <p>{text("Requires the updated Windows launcher.", "Απαιτείται το ενημερωμένο πρόγραμμα εκκίνησης Windows.")}</p>
+            </details>
+          ) : null}
         </div>
         {stopBlocked ? <small>{text(
           "Finish or cancel approval and disconnect ChatGPT before stopping.",
           "Ολοκλήρωσε ή ακύρωσε την έγκριση και αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.",
         )}</small> : null}
-        {!localEdition ? <small>{text("Requires the updated Windows launcher.", "Απαιτείται το ενημερωμένο πρόγραμμα εκκίνησης Windows.")}</small> : null}
       </section>
       <section aria-label="ChatGPT" className="workspace-beta-local-header-control">
         <strong>ChatGPT</strong>
         {localEdition ? (
           <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         ) : (
-          <span>{text(
-            "Connection unconfirmed. If needed, start the server with On. Then use ChatGPT in the StudyApp Local tab.",
-            "Η σύνδεση δεν επιβεβαιώθηκε. Αν χρειάζεται, ξεκίνησε τον server με On. Έπειτα χρησιμοποίησε το ChatGPT στην καρτέλα StudyApp Local.",
-          )}</span>
+          <>
+            <span className="workspace-beta-local-header-status" role="status">{text("Connection unconfirmed", "Η σύνδεση δεν επιβεβαιώθηκε")}</span>
+            <details className="workspace-beta-local-header-help">
+              <summary aria-label={text("ChatGPT info", "Πληροφορίες ChatGPT")}>{text("Info", "Πληροφορίες")}</summary>
+              <p>{text(
+                "If needed, start the server with On. Then use ChatGPT in the StudyApp Local tab.",
+                "Αν χρειάζεται, ξεκίνησε τον server με On. Έπειτα χρησιμοποίησε το ChatGPT στην καρτέλα StudyApp Local.",
+              )}</p>
+            </details>
+          </>
         )}
       </section>
     </div>
