@@ -2837,6 +2837,7 @@ body:has(.workspace-panel-embed-shell),
 
 .workspace-beta-functional-shell.workspace-beta-phase-one {
   --workspace-dashboard-surface: var(--surface);
+  --workspace-shell-rule-inset: 24px;
   --workspace-dashboard-side-surface: #f6f6f6;
   --workspace-menu-surface: #fff;
   --workspace-menu-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
@@ -2848,6 +2849,23 @@ body:has(.workspace-panel-embed-shell),
 .workspace-beta-phase-one > :is(.workspace-beta-header, .workspace-beta-global-footer) {
   border: 0;
   background: var(--workspace-dashboard-surface);
+}
+
+.workspace-beta-phase-one > :is(.workspace-beta-header, .workspace-beta-global-footer)::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--workspace-shell-rule-inset);
+  block-size: 1px;
+  background: var(--slate-300);
+  pointer-events: none;
+}
+
+.workspace-beta-phase-one > .workspace-beta-header::after {
+  inset-block-end: 0;
+}
+
+.workspace-beta-phase-one > .workspace-beta-global-footer::after {
+  inset-block-start: 0;
 }
 
 .workspace-beta-phase-one-grid > :is(.workspace-beta-phase-sources, .workspace-beta-phase-tools) {
@@ -2883,6 +2901,10 @@ body:has(.workspace-panel-embed-shell),
 }
 
 @media (max-width: 760px) {
+  .workspace-beta-functional-shell.workspace-beta-phase-one {
+    --workspace-shell-rule-inset: 14px;
+  }
+
   .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header {
     column-gap: 0.45rem;
     row-gap: 0.25rem;
