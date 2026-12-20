@@ -65,10 +65,14 @@
   overflow-wrap: anywhere;
 }
 
-.workspace-beta-info-popover nav a:hover,
-.workspace-beta-info-popover nav a:focus-visible {
-  background: #f3f3ef;
-  color: #171717;
+.workspace-beta-info-popover nav :is(a[href], button:not(:disabled), summary):is(:hover, :focus-visible, :active) {
+  background: var(--workspace-action-highlight);
+  color: var(--workspace-action-highlight-text);
+}
+
+.workspace-beta-info-popover nav :is(a[href], button, summary):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .workspace-beta-info-separator {
@@ -551,6 +555,10 @@
 
 .workspace-beta-dashboard-menu .workspace-beta-info-popover {
   box-sizing: border-box;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--workspace-menu-surface);
+  box-shadow: var(--workspace-menu-shadow);
   max-height: calc(100dvh - 4.5rem);
   overflow-y: auto;
 }
@@ -676,4 +684,45 @@
   .workspace-beta-local-header-controls {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.workspace-beta-dashboard-menu .workspace-beta-info-popover :is(nav > button, .workspace-beta-menu-language) {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 0.4rem;
+}
+
+.workspace-beta-menu-language {
+  padding-inline: 0.6rem;
+}
+
+.workspace-beta-phase-one .workspace-beta-dashboard-about > summary::before {
+  margin-inline: 0.25rem 0.8rem;
+}
+
+.workspace-beta-dashboard-menu .workspace-local-port-note {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.workspace-beta-dashboard-menu .workspace-local-port-note > .workspace-local-port-note-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  inline-size: 100%;
+  min-height: 2rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font-size: var(--workspace-type-body);
+  text-align: start;
+}
+
+.workspace-beta-dashboard-menu .workspace-local-port-note > .workspace-local-port-note-trigger:is(:hover, :focus-visible, :active) {
+  background: var(--workspace-action-highlight);
+  color: var(--workspace-action-highlight-text);
 }

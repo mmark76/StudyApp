@@ -65,9 +65,10 @@ test("Workspace BETA mobile footer follows page scroll instead of staying pinned
 });
 
 test("Workspace BETA mobile Sources iframe fills the full panel height", async ({ page }) => {
+  await page.goto("/#/workspace-beta");
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);
-    await page.goto("/#/workspace-beta");
+    await page.reload();
 
     await openSources(page);
     const geometry = await page.locator(".workspace-beta-phase-sources").evaluate((panel) => {

@@ -27,6 +27,12 @@
   color: #ededE9;
 }
 
+:root[data-workspace-theme="dark"] .workspace-beta-shell {
+  --workspace-action-highlight: #383838;
+  --workspace-action-highlight-text: #f1f1f1;
+  --workspace-disclosure-stroke: #aaa;
+}
+
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell {
   background: #171716;
@@ -38,9 +44,15 @@
   background: rgb(24 24 23 / 0.96);
 }
 
-:root[data-workspace-theme="dark"] .workspace-beta-phase-one > .workspace-beta-global-footer {
-  border: 0;
-  background: var(--surface);
+:root[data-workspace-theme="dark"] .workspace-beta-functional-shell.workspace-beta-phase-one {
+  --workspace-dashboard-surface: #181818;
+  --workspace-dashboard-side-surface: #202020;
+  --workspace-menu-surface: #262626;
+  --workspace-menu-shadow: 0 6px 20px rgb(0 0 0 / 0.36);
+  --workspace-composer-surface: #2e2e2e;
+  --workspace-composer-action: #9fceff;
+  --focus-ring: #9fceff;
+  background: var(--workspace-dashboard-surface);
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-functional-shell .workspace-beta-brand strong,
@@ -157,7 +169,7 @@
 }
 
 
-:root[data-workspace-theme="dark"] .workspace-beta-info-popover,
+:root[data-workspace-theme="dark"] .workspace-beta-info-popover:not(.workspace-beta-dashboard-menu > .workspace-beta-info-popover),
 :root[data-workspace-theme="dark"] .workspace-beta-info-modal {
   border-color: #464641;
   background: #20201f;
@@ -440,3 +452,26 @@
   color: var(--ws-btn-text);
 }
 
+
+:root[data-workspace-theme="dark"] :is(
+  .workspace-beta-settings-modal,
+  .workspace-beta-settings-modal > .workspace-beta-info-modal-header,
+  .workspace-panel-embed-main:has(.appearance-settings)
+) {
+  background: #181818;
+}
+
+:root[data-workspace-theme="dark"] .appearance-settings {
+  --appearance-divider: #343434;
+  --appearance-description: #c1c1c1;
+  --focus-ring: #9fceff;
+}
+
+:root[data-workspace-theme="dark"] .workspace-panel-embed-main .appearance-settings .appearance-settings-section {
+  background: transparent;
+}
+
+:root[data-workspace-theme="dark"] .appearance-settings-row > select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

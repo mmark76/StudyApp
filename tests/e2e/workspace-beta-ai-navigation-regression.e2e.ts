@@ -25,7 +25,8 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(tools.getByRole("button", { name: "Summary of Uploaded Material", exact: true })).toHaveAttribute("title", "Choose Library files or chapters to summarize.");
   await expect(tools.getByRole("button", { name: /Progress/u })).toHaveAttribute("title", "View practice results. Backup, restore and archive open separately.");
 
-  await page.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").click();
+  await openWorkspaceMenu(page);
+  await page.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").press("Escape");
   await assistantCard.evaluate((element) => {
     element.addEventListener("click", (event) => event.preventDefault(), { once: true });
   });

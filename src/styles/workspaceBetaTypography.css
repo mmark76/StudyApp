@@ -324,15 +324,15 @@
 }
 
 
-.workspace-panel-embed-main .page-heading:has(+ .content-panel .appearance-settings-grid) .eyebrow {
+.workspace-panel-embed-main .appearance-settings > .page-heading .eyebrow {
   font-size: var(--workspace-type-micro);
 }
 
-.workspace-panel-embed-main .page-heading:has(+ .content-panel .appearance-settings-grid) h2 {
+.workspace-panel-embed-main .appearance-settings > .page-heading h2 {
   font-size: var(--workspace-type-heading);
 }
 
-.workspace-panel-embed-main .page-heading:has(+ .content-panel .appearance-settings-grid) > p:last-child,
+.workspace-panel-embed-main .appearance-settings > .page-heading > p:last-child,
 .workspace-panel-embed-main .appearance-settings-grid .field-label,
 .workspace-panel-embed-main .appearance-settings-grid select {
   font-size: var(--workspace-type-body);
