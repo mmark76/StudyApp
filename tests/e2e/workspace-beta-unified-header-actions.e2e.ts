@@ -2,7 +2,7 @@ import { openAppMenu, openSourcesMenu, openTools, openWorkspaceMenu } from "./wo
 import { expect, test } from "@playwright/test";
 
 test("three column headers retain shared actions and structure", async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
   await expect(panels).toHaveCount(3);

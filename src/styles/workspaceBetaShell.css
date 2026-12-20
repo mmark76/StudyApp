@@ -2151,6 +2151,10 @@ body:has(.workspace-panel-embed-shell),
   flex: 0 1 auto;
 }
 
+.workspace-beta-source-heading > details > summary {
+  padding-inline-end: 0;
+}
+
 .workspace-beta-phase-one .workspace-beta-side-header-actions {
   margin-inline-start: auto;
   flex: none;

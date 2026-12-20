@@ -520,7 +520,10 @@ test("Assistant welcome types accessibly without moving its actions", async ({
 
   await expect(panel.locator(".assistant-typewriter-cursor")).toHaveCount(1);
 
-  const actionTop = () => actions.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const actionTop = () => actions.evaluate((element) =>
+    element.getBoundingClientRect().top
+    - element.closest(".assistant-content")!.firstElementChild!.getBoundingClientRect().top,
+  );
   const initialActionsTop = await actionTop();
 
   await page.waitForFunction(
