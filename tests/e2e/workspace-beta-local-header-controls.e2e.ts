@@ -30,7 +30,14 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
   const chat = page.getByRole("region", { name: "ChatGPT", exact: true });
   await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
   await expect(chat).toContainText("Connection unconfirmed");
-  await expect(chat.getByRole("button")).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  const chatHelp = chat.locator("summary");
+  const guidance = chat.getByText("If needed, start the server with On.", { exact: false });
+  await expect(guidance).toBeHidden();
+  await chatHelp.press("Enter");
+  await expect(guidance).toBeVisible();
+  await chatHelp.press("Space");
+  await expect(guidance).toBeHidden();
   await expect(page.locator("body")).not.toHaveAttribute("data-requested-launcher", /.+/u);
   await server.getByRole("link", { name: "On · Start server" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://start");
