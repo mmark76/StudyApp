@@ -9,7 +9,8 @@ test("port note explains both safe options and closes with Escape", async ({ pag
   const stop = page.getByRole("link", { name: "Stop StudyApp Local", exact: true });
   await expect(stop).toHaveAttribute("href", "studyapp-local://stop");
   await expect(stop).toHaveCSS("text-decoration-line", "none");
-  await expect(stop).toHaveCSS("border-top-style", "solid");
+  await expect(stop).toHaveCSS("border-top-style", "none");
+  await expect(stop.locator("svg")).toHaveAttribute("aria-hidden", "true");
   const noteBox = await trigger.boundingBox();
   const stopBox = await stop.boundingBox();
   expect(noteBox).not.toBeNull();
