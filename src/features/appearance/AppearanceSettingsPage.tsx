@@ -23,7 +23,7 @@ const greekOptionCopy: Record<string, { label: string; description: string }> = 
   "background:sand": { label: "Άμμος", description: "Απαλό μπεζ φόντο." },
   "background:rose": { label: "Απαλό ροζ", description: "Ήρεμο ροζ φόντο." },
   "background:sky": { label: "Ουρανός", description: "Ανοιχτό μπλε φόντο." },
-  "font:system": { label: "Γραμματοσειρά συστήματος", description: "Η προεπιλεγμένη καθαρή γραμματοσειρά." },
+  "font:system": { label: "Γραμματοσειρά συστήματος", description: "Η γραμματοσειρά του συστήματος." },
   "font:serif": { label: "Serif", description: "Στυλ βιβλίου για μεγαλύτερα κείμενα." },
   "font:rounded": { label: "Στρογγυλεμένη", description: "Πιο απαλή γραμματοσειρά." },
   "font:mono": { label: "Monospace", description: "Τεχνική γραμματοσειρά σταθερού πλάτους." },
@@ -32,7 +32,7 @@ const greekOptionCopy: Record<string, { label: string; description: string }> = 
   "text:large": { label: "Μεγάλο", description: "Μεγαλύτερο κείμενο." },
   "text:extra-large": { label: "Πολύ μεγάλο", description: "Μέγιστη ευκρίνεια." },
   "density:compact": { label: "Συμπαγές", description: "Μικρότερα κενά." },
-  "density:comfortable": { label: "Άνετο", description: "Προεπιλεγμένα κενά." },
+  "density:comfortable": { label: "Άνετο", description: "Ισορροπημένες αποστάσεις." },
   "density:spacious": { label: "Ευρύχωρο", description: "Περισσότερος χώρος." },
 };
 

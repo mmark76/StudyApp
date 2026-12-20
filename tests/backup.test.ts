@@ -414,6 +414,16 @@ describe("transactional backup restore", () => {
     );
   });
 
+  it("round-trips explicit appearance overrides without adding default fields", async () => {
+    const backup = makeValidBackup();
+    const appearance = { key: "appearance-settings", value: { fontChoice: "serif" } };
+    const settings = backup.settings.map((setting) => setting.key === appearance.key ? appearance : setting);
+
+    await importBackup(parseBackup({ ...backup, settings }));
+    const exported = await exportBackup();
+    expect(exported.settings.find((setting) => setting.key === appearance.key)).toEqual(appearance);
+  });
+
   it("exports a validated snapshot of the supported records", async () => {
     await studyDatabase.cardProgress.clear();
     const backup = await exportBackup();

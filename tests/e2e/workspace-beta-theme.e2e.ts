@@ -286,9 +286,9 @@ for (const { theme, width } of [{ theme: "dark", width: 1440 }, { theme: "light"
     for (const item of [row.locator("label"), row.locator(".field-help"), accent]) {
       expect((await elementContrast(item)).text).toBeGreaterThanOrEqual(4.5);
     }
-    await accent.selectOption("blue");
-    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "blue");
+    await accent.selectOption("emerald");
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "emerald");
     await frame.getByRole("button", { name: width < 500 ? "Επαναφορά εμφάνισης" : "Reset appearance" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "amber");
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "blue");
   });
 }

@@ -5,12 +5,28 @@ import {
 } from "../src/features/appearance/appearanceSettings";
 
 describe("parseAppearanceSettings", () => {
-  it("returns warm defaults for non-object values", () => {
+  it("returns the approved defaults for non-object values", () => {
     expect(parseAppearanceSettings(null)).toEqual(defaultAppearanceSettings);
     expect(parseAppearanceSettings("blue")).toEqual(defaultAppearanceSettings);
     expect(defaultAppearanceSettings).toMatchObject({
-      colorScheme: "amber",
-      backgroundTone: "warm",
+      colorScheme: "blue",
+      backgroundTone: "sky",
+      fontChoice: "mono",
+      textSize: "extra-large",
+      uiDensity: "spacious",
+    });
+  });
+
+  it("uses Paper white in Dark and preserves an explicit background across themes", () => {
+    expect(parseAppearanceSettings({}, "dark").backgroundTone).toBe("paper");
+    expect(parseAppearanceSettings({ backgroundTone: "sand" }, "dark").backgroundTone).toBe("sand");
+    expect(parseAppearanceSettings({ backgroundTone: "sand" }, "light").backgroundTone).toBe("sand");
+  });
+
+  it("keeps a saved option when other fields are absent", () => {
+    expect(parseAppearanceSettings({ fontChoice: "system" })).toEqual({
+      ...defaultAppearanceSettings,
+      fontChoice: "system",
     });
   });
 

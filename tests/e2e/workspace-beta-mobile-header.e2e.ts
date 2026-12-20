@@ -1,4 +1,4 @@
-import { openAppMenu, openSources } from "./workspace-dashboard";
+import { openAppMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
@@ -13,7 +13,7 @@ test("Workspace BETA mobile shows three closed full-width panels in order", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-  await expect(panels.locator("h2")).toHaveText(["Sources and Material", "Workspace", "Must do next"]);
+  await expect(panels.locator("summary > h2")).toHaveText(["Sources and Material", "Workspace", "Must do next"]);
   await expect(panels.locator("details[open]")).toHaveCount(0);
   await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
   const boxes = await panels.evaluateAll((elements) => elements.map((element) => {
@@ -68,9 +68,11 @@ test("Workspace BETA mobile Sources iframe fills the full panel height", async (
   await page.goto("/#/workspace-beta");
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);
+    await page.mouse.move(0, 0);
     await page.reload();
 
-    await openSources(page);
+    await page.locator(".workspace-beta-source-heading summary").press("Enter");
+    await page.getByRole("button", { name: "Sources", exact: true }).press("Enter");
     const geometry = await page.locator(".workspace-beta-phase-sources").evaluate((panel) => {
       const wrap = panel.querySelector<HTMLElement>(".workspace-beta-frame-wrap");
       const frame = panel.querySelector<HTMLIFrameElement>(".workspace-beta-frame");

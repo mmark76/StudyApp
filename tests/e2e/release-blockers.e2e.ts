@@ -1374,7 +1374,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
 
   await accent.evaluate((element) => {
     const select = element as HTMLSelectElement;
-    select.value = "blue";
+    select.value = "emerald";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     select.value = "purple";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1395,7 +1395,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
     window.__STUDYAPP_E2E_LOCAL_WRITE__?.releasePending?.();
   });
   await expect(page.getByText("Changes saved on this device.")).toBeVisible();
-  await expect(accent).toHaveValue("blue");
+  await expect(accent).toHaveValue("emerald");
 
   await page.evaluate(() => {
     const control = window.__STUDYAPP_E2E_LOCAL_WRITE__ ??= {};
@@ -1417,7 +1417,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
 
   await page.reload();
   await expect(accent).toBeEnabled();
-  await expect(accent).toHaveValue("blue");
+  await expect(accent).toHaveValue("emerald");
   assertNoApplicationErrors();
 });
 

@@ -1064,15 +1064,15 @@ export function WorkspaceBetaPage() {
           <div aria-label={text("Workspace panels", "Πάνελ χώρου εργασίας")} className="workspace-beta-phase-one-grid" ref={phaseOneGridRef} style={phaseOneGridStyle}>
             <section className={`workspace-beta-panel workspace-beta-phase-sources${sourcesOpened ? " has-view" : ""}${sourcesPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-sources-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <WorkspaceHoverMenu className="workspace-beta-column-menu">
-                  <summary><h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2></summary>
-                  <div className="workspace-beta-column-choices">
-                    <button onClick={(event) => { setSourcesOpened(true); closeWorkspaceMenu(event.currentTarget); }} type="button"><WorkspaceMenuIcon name="folder" />{text("Sources", "Πηγές")}</button>
-                    <button onClick={(event) => openInfoModal("/library", event.currentTarget)} type="button"><WorkspaceMenuIcon name="archive" />{text("Library", "Βιβλιοθήκη")}</button>
-                    <button onClick={(event) => openInfoModal("/study/theory", event.currentTarget)} type="button"><WorkspaceMenuIcon name="book" />{text("Structured Study", "Δομημένη μελέτη")}</button>
-                  </div>
-                </WorkspaceHoverMenu>
-                <div className="workspace-beta-side-header-actions">
+                <div className="workspace-beta-panel-heading workspace-beta-source-heading">
+                  <WorkspaceHoverMenu className="workspace-beta-column-menu">
+                    <summary><h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2></summary>
+                    <div className="workspace-beta-column-choices">
+                      <button onClick={(event) => { setSourcesOpened(true); closeWorkspaceMenu(event.currentTarget); }} type="button"><WorkspaceMenuIcon name="folder" />{text("Sources", "Πηγές")}</button>
+                      <button onClick={(event) => openInfoModal("/library", event.currentTarget)} type="button"><WorkspaceMenuIcon name="archive" />{text("Library", "Βιβλιοθήκη")}</button>
+                      <button onClick={(event) => openInfoModal("/study/theory", event.currentTarget)} type="button"><WorkspaceMenuIcon name="book" />{text("Structured Study", "Δομημένη μελέτη")}</button>
+                    </div>
+                  </WorkspaceHoverMenu>
                   <button
                     aria-label={text("Add material", "Προσθήκη υλικού")}
                     className="workspace-beta-add-material"
@@ -1083,7 +1083,13 @@ export function WorkspaceBetaPage() {
                     }}
                     title={text("Add material", "Προσθήκη υλικού")}
                     type="button"
-                  >+</button>
+                  >
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                      <path d="M10 3v14M3 10h14" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="workspace-beta-side-header-actions">
                   <button
                     aria-controls={sourcesOpened ? "workspace-beta-sources-content" : undefined}
                     aria-expanded={sourcesPanelExpanded}
