@@ -426,7 +426,10 @@ export function WorkspaceBetaPage() {
         const returnFocusTarget = modalReturnFocusRef.current;
         if (returnFocusTarget?.isConnected) {
           const details = returnFocusTarget.closest("details");
-          if (details instanceof HTMLDetailsElement) details.open = true;
+          if (details instanceof HTMLDetailsElement) {
+            details.open = true;
+            details.dataset.restoredFocus = "";
+          }
           returnFocusTarget.focus();
         }
       }

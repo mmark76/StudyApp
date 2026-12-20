@@ -43,7 +43,8 @@ test("Workspace BETA keeps the release download label compact", async ({ page })
       fontSize: parseFloat(getComputedStyle(element).fontSize),
       fontWeight: getComputedStyle(element).fontWeight,
     }));
-    expect(style.fontSize).toBeLessThanOrEqual(12);
+    const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(style.fontSize).toBeLessThanOrEqual(0.67 * rootSize);
     expect(style.fontWeight).toBe("600");
   }
 });

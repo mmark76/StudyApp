@@ -33,13 +33,16 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
   const textarea = chat.getByRole("textbox", { name: "Message ChatGPT" });
   const controls = chat.locator("button, select, textarea");
 
-  await page.evaluate(() => {
-    const root = document.documentElement;
-    root.dataset.fontChoice = "serif";
-    root.dataset.textSize = "extra-large";
-    root.dataset.uiDensity = "compact";
-    root.dataset.workspaceTheme = "dark";
-  });
+  await openAppMenu(page);
+  await page.getByRole("button", { name: "Switch to dark mode" }).press("Enter");
+  await page.locator(".workspace-beta-dashboard-menu > summary").press("Escape");
+  const settings = page.getByRole("link", { name: "Settings", exact: true });
+  const appearance = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+  await settings.press("Enter");
+  await appearance.getByRole("combobox", { name: "Font", exact: true }).selectOption("serif");
+  await appearance.getByRole("combobox", { name: "Spacing", exact: true }).selectOption("compact");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-density", "compact");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 
   const largeMetrics = await textarea.evaluate((element) => ({
     family: getComputedStyle(element).fontFamily,
@@ -58,10 +61,11 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
 
   const compactPadding = await page.locator(".workspace-local-chat-status")
     .evaluate((element) => parseFloat(getComputedStyle(element).paddingInline));
-  await page.evaluate(() => {
-    document.documentElement.dataset.textSize = "compact";
-    document.documentElement.dataset.uiDensity = "spacious";
-  });
+  await settings.press("Enter");
+  await appearance.getByRole("combobox", { name: "Text size", exact: true }).selectOption("compact");
+  await appearance.getByRole("combobox", { name: "Spacing", exact: true }).selectOption("spacious");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-density", "spacious");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   const compactTextSize = await textarea.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
   const spaciousPadding = await page.locator(".workspace-local-chat-status")
     .evaluate((element) => parseFloat(getComputedStyle(element).paddingInline));

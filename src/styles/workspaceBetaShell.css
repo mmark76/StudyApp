@@ -2147,6 +2147,10 @@ body:has(.workspace-panel-embed-shell),
   min-inline-size: 0;
 }
 
+.workspace-beta-panel-heading > .workspace-beta-column-menu {
+  flex: 0 1 auto;
+}
+
 .workspace-beta-phase-one .workspace-beta-side-header-actions {
   margin-inline-start: auto;
   flex: none;
@@ -2435,7 +2439,7 @@ body:has(.workspace-panel-embed-shell),
   z-index: 3;
   inset-block-start: 100%;
   inset-inline-start: 0;
-  inline-size: clamp(10rem, 100%, 17rem);
+  inline-size: min(clamp(10rem, 100%, 17rem), 340px);
   border-radius: 0.65rem;
   background: var(--workspace-menu-surface);
   box-shadow: var(--workspace-menu-shadow);

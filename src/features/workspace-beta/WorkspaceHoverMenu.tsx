@@ -26,7 +26,7 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
       const menu = menuRef.current;
       if (!menu?.open || mouseInside.current || document.querySelector(modalSelector)) return;
       const focused = document.activeElement;
-      if (focused && menu.contains(focused) && focused.matches(":focus-visible")) return;
+      if (focused && menu.contains(focused) && (focused.matches(":focus-visible") || menu.hasAttribute("data-restored-focus"))) return;
       close();
     }, closeDelayMs);
   }
@@ -86,11 +86,13 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
       }}
       onBlur={(event) => {
         if (event.currentTarget.open && !mouseInside.current && !event.currentTarget.contains(event.relatedTarget)) {
+          delete event.currentTarget.dataset.restoredFocus;
           scheduleClose();
         }
       }}
       onToggle={(event) => {
         if (!event.currentTarget.open) {
+          delete event.currentTarget.dataset.restoredFocus;
           openedByHover.current = false;
           cancelClose();
         }

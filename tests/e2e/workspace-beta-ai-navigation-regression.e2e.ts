@@ -59,6 +59,7 @@ test("AI option controls use the compact shared typography hierarchy", async ({ 
     titleSize: parseFloat(getComputedStyle(element.querySelector("strong") as Element).fontSize),
   })));
   expect(new Set(sizes.map(({ family }) => family))).toHaveProperty("size", 1);
-  expect(Math.max(...sizes.map(({ height }) => height))).toBeLessThanOrEqual(80);
-  for (const item of sizes) expect(item.titleSize).toBeLessThanOrEqual(15);
+  const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(Math.max(...sizes.map(({ height }) => height))).toBeLessThanOrEqual(4.5 * rootSize);
+  for (const item of sizes) expect(item.titleSize).toBeLessThanOrEqual(0.84 * rootSize);
 });

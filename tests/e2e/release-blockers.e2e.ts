@@ -328,7 +328,8 @@ test("PWA update toast is compact, localized, responsive, and user-controlled", 
   const footerBox = await page.locator(".app-footer").boundingBox();
   expect(desktopBox).not.toBeNull();
   expect(desktopBox?.width).toBeGreaterThanOrEqual(340);
-  expect(desktopBox?.width).toBeLessThanOrEqual(410);
+  const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(desktopBox?.width).toBeLessThanOrEqual(22 * rootSize);
   expect(desktopBox?.width).toBeLessThan(640);
   expect((desktopBox?.x ?? 0) + (desktopBox?.width ?? 0))
     .toBeLessThanOrEqual(1270);
@@ -519,8 +520,8 @@ test("Assistant welcome types accessibly without moving its actions", async ({
 
   await expect(panel.locator(".assistant-typewriter-cursor")).toHaveCount(1);
 
-  const initialActionsBox = await actions.boundingBox();
-  expect(initialActionsBox).not.toBeNull();
+  const actionTop = () => actions.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const initialActionsTop = await actionTop();
 
   await page.waitForFunction(
     ({ selector, expectedText }) =>
@@ -533,8 +534,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   const firstSentenceRenderedAt = await page.evaluate(() => performance.now());
   expect(firstSentenceRenderedAt - typingStartedAt).toBeGreaterThan(1_500);
 
-  const typingActionsBox = await actions.boundingBox();
-  expect(typingActionsBox?.y).toBeCloseTo(initialActionsBox?.y ?? 0, 0);
+  expect(await actionTop()).toBeCloseTo(initialActionsTop, 0);
 
   await page.waitForTimeout(250);
   await expect(visual).toHaveText(englishWelcomeFirstSentence);
@@ -549,8 +549,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   await expect(visual).toHaveText(englishWelcome);
   await expect(englishSkip).toBeDisabled();
   await expect(panel.locator(".assistant-typewriter-cursor")).toHaveCount(0);
-  const completedActionsBox = await actions.boundingBox();
-  expect(completedActionsBox?.y).toBeCloseTo(initialActionsBox?.y ?? 0, 0);
+  expect(await actionTop()).toBeCloseTo(initialActionsTop, 0);
 
   const start = panel.getByRole("link", { name: "Start", exact: true });
   await expect(start).toBeVisible();
