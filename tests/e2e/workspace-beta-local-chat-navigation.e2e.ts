@@ -50,6 +50,7 @@ test("connected Local conversation survives switching Workspace views", async ({
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(chat.getByRole("textbox", { name: "Message ChatGPT" })).toHaveValue("Draft kept across navigation");
   await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
+  await toggle.press("Escape");
   await page.getByRole("button", { name: "Back to AI options", exact: true }).click();
   await expect(page.locator(".workspace-beta-ai-options")).toBeVisible();
   await openAiOptions(page);

@@ -41,9 +41,10 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
       }
     }
 
-    document.addEventListener("click", closeOnOutsideClick);
+    // Check the menu before an outside action can open it and move focus into it.
+    document.addEventListener("click", closeOnOutsideClick, true);
     return () => {
-      document.removeEventListener("click", closeOnOutsideClick);
+      document.removeEventListener("click", closeOnOutsideClick, true);
       cancelClose();
     };
   }, []);

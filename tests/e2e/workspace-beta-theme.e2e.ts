@@ -273,7 +273,7 @@ for (const { theme, width } of [{ theme: "dark", width: 1440 }, { theme: "light"
     const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
     const accent = frame.getByRole("combobox", { name: width < 500 ? "Χρώμα έμφασης" : "Accent colour" });
     await expect(accent).toBeEnabled();
-    const row = frame.locator(".appearance-settings-row").first();
+    const row = frame.locator(".appearance-settings-grid .appearance-settings-row").first();
     const geometry = await row.evaluate((element) => {
       const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
       return { descriptionTop: rect(".field-help").top, labelRight: rect("label").right,
