@@ -94,7 +94,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus }: {
                 event.preventDefault();
                 event.currentTarget.form?.requestSubmit();
               }}
-              placeholder={text("Show my progress", "Δείξε την πρόοδό μου")}
+              placeholder={text("Type a StudyApp command", "Γράψε μια εντολή StudyApp")}
               required
               rows={1}
               value={command}

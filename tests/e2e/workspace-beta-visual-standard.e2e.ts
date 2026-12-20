@@ -12,7 +12,7 @@ test("Workspace options use text labels with supporting descriptions", async ({ 
   await openTools(page);
   const toolRows = page.locator(".workspace-beta-tools-grid > button");
   await expect(sourceRows).toHaveCount(2);
-  await expect(aiRows).toHaveCount(4);
+  await expect(aiRows).toHaveCount(3);
   await expect(toolRows).toHaveCount(9);
   const titleHierarchy = await Promise.all([
     sourceRows.first().evaluate((element) => ({
@@ -89,7 +89,7 @@ test("the same keyboard control closes and reopens AI options without replacing 
   const trigger = page.getByRole("button", { name: "AI Assistant", exact: true });
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await trigger.press("Space");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();
@@ -97,7 +97,7 @@ test("the same keyboard control closes and reopens AI options without replacing 
   expect(await mountedFrame!.evaluate((element) => element.isConnected)).toBe(true);
   await trigger.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   const compare = page.getByRole("button", { name: "Compare AI options" });
   await expect(compare).not.toHaveAttribute("aria-expanded", /.+/u);
   await compare.click();

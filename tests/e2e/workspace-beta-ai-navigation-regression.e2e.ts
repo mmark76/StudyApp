@@ -17,7 +17,7 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(assistantCard).toHaveAttribute("rel", "noopener noreferrer");
   await expect(assistantCard).toContainText("Work there directly; StudyApp does not send your material.");
   await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("connect your ChatGPT plan for direct questions. RAG is under construction.");
-  await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toContainText("Not available yet.");
+  await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
   await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("It is not active and there are no charges yet.");
   await openTools(page);
   const tools = page.locator(".workspace-beta-tools-grid");

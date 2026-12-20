@@ -20,13 +20,13 @@ const assistantUrl =
   "https://chatgpt.com/g/g-6a6b687029608191af7b26717f0a2072-studyapp-ai-assistant";
 
 const englishWelcome =
-  "Welcome to the StudyApp AI Assistant. Here you can open our dedicated assistant in ChatGPT to understand difficult learning material, create clear summaries, build effective flashcards, prepare multiple-choice quizzes, or complete a custom study request. More AI options, including ChatGPT App / MCP and StudyApp AI, are planned for future versions. Press Start to begin.";
+  "Welcome to the StudyApp AI Assistant. Here you can open our dedicated assistant in ChatGPT to understand difficult learning material, create clear summaries, build effective flashcards, prepare multiple-choice quizzes, or complete a custom study request. StudyApp AI is planned for a future version. Press Start to begin.";
 
 const englishWelcomeFirstSentence =
   "Welcome to the StudyApp AI Assistant.";
 
 const greekWelcome =
-  "Καλώς ήρθες στον Βοηθό AI του StudyApp. Από εδώ μπορείς να ανοίξεις τον ειδικό βοηθό μας στο ChatGPT, για να κατανοήσεις δύσκολο υλικό, να δημιουργήσεις σαφείς περιλήψεις, αποτελεσματικές κάρτες μελέτης, κουίζ πολλαπλής επιλογής ή να εκτελέσεις ένα προσαρμοσμένο αίτημα μελέτης. Περισσότερες επιλογές AI, όπως το ChatGPT App / MCP και το StudyApp AI, προγραμματίζονται για μελλοντικές εκδόσεις. Πάτησε «Έναρξη» για να ξεκινήσεις.";
+  "Καλώς ήρθες στον Βοηθό AI του StudyApp. Από εδώ μπορείς να ανοίξεις τον ειδικό βοηθό μας στο ChatGPT, για να κατανοήσεις δύσκολο υλικό, να δημιουργήσεις σαφείς περιλήψεις, αποτελεσματικές κάρτες μελέτης, κουίζ πολλαπλής επιλογής ή να εκτελέσεις ένα προσαρμοσμένο αίτημα μελέτης. Το StudyApp AI προγραμματίζεται για μελλοντική έκδοση. Πάτησε «Έναρξη» για να ξεκινήσεις.";
 
 const cards = [
   {
@@ -788,16 +788,15 @@ test("Other AI options and Back provide exactly two Assistant screens", async ({
       "Follow guided steps to prepare your study session in ChatGPT.",
     ),
   ).toHaveCount(0);
-  await expect(dialog.getByText("ChatGPT App / MCP")).toBeVisible();
+  await expect(dialog.getByText("ChatGPT App / MCP")).toHaveCount(0);
   await expect(dialog.getByText("StudyApp AI", { exact: true })).toBeVisible();
   await expect(dialog.locator(".assistant-mode-status.available")).toHaveText(
     "Available",
   );
-  await expect(dialog.locator(".assistant-mode-status.soon")).toHaveCount(2);
+  await expect(dialog.locator(".assistant-mode-status.soon")).toHaveCount(1);
   const comingSoonOptions = dialog.locator("button.assistant-mode-card");
-  await expect(comingSoonOptions).toHaveCount(2);
+  await expect(comingSoonOptions).toHaveCount(1);
   await expect(comingSoonOptions.nth(0)).not.toHaveAttribute("href");
-  await expect(comingSoonOptions.nth(1)).not.toHaveAttribute("href");
 
   await dialog
     .getByRole("button", { name: "Back to Study with ChatGPT" })
@@ -986,7 +985,7 @@ test("Assistant provides equivalent English and Greek screens", async ({
     }),
   ).toBeVisible();
   await expect(greekDialog.getByText("Διαθέσιμο")).toBeVisible();
-  await expect(greekDialog.getByText("Σύντομα")).toHaveCount(2);
+  await expect(greekDialog.getByText("Σύντομα")).toHaveCount(1);
   assertNoApplicationErrors();
 });
 

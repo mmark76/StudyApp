@@ -472,23 +472,6 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
 
                 <button
                   className="assistant-mode-card"
-                  onClick={() => showComingSoon()}
-                  type="button"
-                >
-                  <span className="assistant-mode-status soon">
-                    {text("Coming soon", "Σύντομα")}
-                  </span>
-                  <strong>ChatGPT App / MCP</strong>
-                  <small>
-                    {text(
-                      "Use StudyApp inside ChatGPT.",
-                      "Χρήση του StudyApp μέσα στο ChatGPT.",
-                    )}
-                  </small>
-                </button>
-
-                <button
-                  className="assistant-mode-card"
                   onClick={() => showComingSoon(true)}
                   type="button"
                 >

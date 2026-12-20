@@ -153,7 +153,7 @@ test("AI Studio and tool controls remain contained at desktop width", async ({ p
   await page.goto("/#/workspace-beta");
   await openAiOptions(page);
   await openTools(page);
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
   await expect(page.locator(".workspace-beta-tools-grid > button").first()).toHaveAttribute("title", /.+/u);
   const overflow = await page.locator(".workspace-beta-phase-one-grid").evaluate((element) =>

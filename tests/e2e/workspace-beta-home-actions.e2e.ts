@@ -70,12 +70,14 @@ test("the mobile Talk Bar accepts EL and EN commands and explains unknown input"
     await route.abort();
   });
   await page.goto("/#/workspace-beta");
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Type a StudyApp command");
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Προσθήκη υλικού", exact: true })).toBeVisible();
   await expect(page.getByText("Καμία εκκρεμότητα", { exact: true })).toBeVisible();
   const input = page.getByRole("textbox", { name: "Talk Bar" });
+  await expect(input).toHaveAttribute("placeholder", "Γράψε μια εντολή StudyApp");
   await input.fill("Γράψε νέες ερωτήσεις");
   await input.press("Enter");
   await expect(page.getByRole("status").getByText(/Άγνωστη εντολή/u)).toBeVisible();

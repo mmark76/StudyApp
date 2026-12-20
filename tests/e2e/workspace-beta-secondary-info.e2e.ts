@@ -1,4 +1,4 @@
-import { openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
+import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
@@ -10,9 +10,21 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
   await expect(modal).toBeVisible();
   await expect(frame.getByRole("heading", { name: "Compare AI options", exact: true })).toBeVisible();
   await expect(frame.getByRole("columnheader", { name: /1\. Custom GPT \/ Plugin/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader", { name: /2\. Sign in with ChatGPT/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader", { name: /3\. StudyApp AI \/ API/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader")).toHaveCount(4);
+  await expect(frame.getByText(/MCP/u)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/workspace-beta$/u);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(modal).toHaveCount(0);
+  await openAppMenu(page);
+  await page.getByRole("button", { name: "GR", exact: true }).press("Enter");
+  await page.locator(".workspace-beta-dashboard-menu > summary").press("Escape");
+  await openWorkspaceMenu(page);
+  await page.getByRole("button", { name: "Σύγκριση επιλογών AI" }).press("Enter");
+  await expect(frame.getByRole("heading", { name: "Σύγκριση επιλογών AI" })).toBeVisible();
+  await expect(frame.getByRole("columnheader")).toHaveCount(4);
+  await expect(frame.getByText(/MCP/u)).toHaveCount(0);
 });
 
 test("Workspace BETA Settings applies appearance changes without losing active work", async ({ page }) => {

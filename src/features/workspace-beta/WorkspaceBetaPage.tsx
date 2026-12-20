@@ -941,7 +941,7 @@ export function WorkspaceBetaPage() {
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
     const isSelectedMode = workspaceView !== "empty";
-    const showAgentBar = agentBarVisible === true;
+    const showAgentBar = localEdition && agentBarVisible === true;
     const agentStatus = localChatReady
       ? text("Available", "Διαθέσιμο")
       : text("Not available", "Μη διαθέσιμο");
@@ -1125,7 +1125,7 @@ export function WorkspaceBetaPage() {
                       ref={aiOptionsTriggerRef}
                       type="button"
                     ><WorkspaceMenuIcon name="spark" />{text("AI Assistant", "Βοηθός AI")}</button>
-                    <button
+                    {localEdition ? <button
                       aria-controls={agentBarVisible === null ? undefined : "workspace-beta-agent-content"}
                       aria-expanded={showAgentBar}
                       onClick={() => {
@@ -1133,7 +1133,7 @@ export function WorkspaceBetaPage() {
                         if (!showAgentBar) setAgentPanelExpanded(true);
                       }}
                       type="button"
-                    ><WorkspaceMenuIcon name="terminal" />{text("AI Agent bar", "Μπάρα AI Agent")}</button>
+                    ><WorkspaceMenuIcon name="terminal" />{text("AI Agent bar", "Μπάρα AI Agent")}</button> : null}
                     <button onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)} type="button"><WorkspaceMenuIcon name="compare" />{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
                   </div>
                 </WorkspaceHoverMenu>
@@ -1145,10 +1145,9 @@ export function WorkspaceBetaPage() {
                     {aiOptionsVisible ? <div className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
                   <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. Work there directly; StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό StudyApp στο ChatGPT. Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.")}</p><span className="workspace-beta-availability is-available">{text("Available", "Διαθέσιμο")}</span></a>
                   <button className="workspace-beta-ai-option" onClick={() => {
-                    setAgentBarVisible(true);
+                    if (localEdition) setAgentBarVisible(true);
                     selectWorkspaceView("local");
-                  }} type="button"><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{text("Windows Local: connect your ChatGPT plan for direct questions. RAG is under construction.", "Windows Local: σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.")}</p><span className="workspace-beta-availability is-available">{localEdition ? text("Available", "Διαθέσιμο") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</span></button>
-                  <button className="workspace-beta-ai-option" disabled type="button"><strong>ChatGPT App / MCP</strong><p>{text("Planned option to use approved StudyApp tools inside ChatGPT. Not available yet.", "Μελλοντική χρήση εγκεκριμένων εργαλείων StudyApp μέσα στο ChatGPT. Δεν είναι διαθέσιμο ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
+                  }} type="button"><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{text("Windows Local: connect your ChatGPT plan for direct questions. RAG is under construction.", "Windows Local: σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.")}{!localEdition && <> {text("The AI Agent bar is available in Windows Local only.", "Η μπάρα AI Agent διατίθεται μόνο στο Windows Local.")}</>}</p><span className="workspace-beta-availability is-available">{localEdition ? text("Available", "Διαθέσιμο") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</span></button>
                   <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Planned automatic help with selected material. It is not active and there are no charges yet.", "Μελλοντική αυτόματη βοήθεια με επιλεγμένο υλικό. Δεν είναι ενεργό και δεν γίνεται χρέωση ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
                     </div> : null}
                   </div>
@@ -1196,7 +1195,7 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "local" || selectedTool ? <div className="workspace-beta-return-actions"><button className="workspace-beta-nav-link" onClick={openAiOptions} type="button">{text("Back to AI options", "Πίσω στις επιλογές AI")}</button></div> : null}
                   </div>
                 </div>
-                {agentBarVisible !== null ? <>
+                {localEdition && agentBarVisible !== null ? <>
                 <div
                   aria-disabled={!agentPanelExpanded}
                   aria-label={text("Resize Workspace and AI Agent", "Αλλαγή ύψους Χώρου εργασίας και Agent AI")}
@@ -1221,7 +1220,6 @@ export function WorkspaceBetaPage() {
                   <div className="workspace-beta-agent-bar">
                     <div className="workspace-beta-agent-bar-title">
                       <strong>{text("AI Agent bar — Available only in Local version", "Μπάρα AI Agent — Διαθέσιμη μόνο στην έκδοση Local")}</strong>
-                      {!localEdition ? <small className="workspace-beta-agent-web-unavailable">{text("Not available in web app", "Δεν είναι διαθέσιμο στην web εφαρμογή")}</small> : null}
                     </div>
                     <span className={`workspace-beta-availability ${localChatReady ? "is-available" : "is-unavailable"}`} role="status">{agentStatus}</span>
                     <button
@@ -1242,9 +1240,9 @@ export function WorkspaceBetaPage() {
               <WorkspaceTalkBar onNavigate={handleTalkCommand} toolsStatus={writerLaunchMessage} tools={
                 <WorkspaceHoverMenu className="workspace-beta-tools-menu">
                   <summary aria-label={text("Tools", "Εργαλεία")} title={text("Tools", "Εργαλεία")}>
-                    <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="18">
-                      <rect height="12" rx="2" width="18" x="3" y="8" />
-                      <path d="M8 8V6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 13h18m-9 0v2" />
+                    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" viewBox="0 0 24 24" width="20">
+                      <path d="m14 9-9 9a1.8 1.8 0 0 0 2.5 2.5l9-9a5 5 0 0 0 5.2-6.4l-3 3-2.5-2.5 3-3A5 5 0 0 0 14 9Z" />
+                      <path d="m4 4 5.5 5.5M3 5l2-2m9 10.7 1.7 1.7m-.9.8 1.9-1.9 4.1 4.1a1.4 1.4 0 0 1-2 2Z" />
                     </svg>
                   </summary>
                   {toolsBody}
