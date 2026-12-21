@@ -34,7 +34,7 @@ async function seedKnowledgeViews(page: Page) {
 test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tools", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-  await expect(page.getByRole("heading", { name: "Sources and Material", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sources & Tools", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Priorities - must do next", exact: true })).toBeVisible();
   await openAiOptions(page);
