@@ -1,3 +1,4 @@
+import { GENERATED_QUIZZES_SETTING, parseGeneratedQuizzes } from "../../features/quiz/generatedQuiz";
 import {
   APPEARANCE_SETTINGS_KEY,
   parseAppearanceOverrides,
@@ -83,6 +84,7 @@ const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
+  [GENERATED_QUIZZES_SETTING]: "Saved AI quizzes",
 };
 
 interface ValidatedSettings {
@@ -258,6 +260,8 @@ function readSettings(values: unknown[]): ValidatedSettings {
         }
         importedFlashcards = parseImportedFlashcards(value.value);
         validatedValue = importedFlashcards;
+      } else if (key === GENERATED_QUIZZES_SETTING) {
+        validatedValue = parseGeneratedQuizzes(value.value);
       } else {
         if (!Array.isArray(value.value) || value.value.length > MAX_STUDY_MATERIAL_LINK_RECORDS) {
           throw new BackupValidationError("The backup contains too many saved cloud links.");

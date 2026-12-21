@@ -156,6 +156,20 @@ bundle.
 This option is visible but inactive. The current application performs no paid AI
 request, credit purchase, reservation or charge.
 
+## Windows Local AI quiz drafts
+
+The Workspace quiz action uses one selected file and up to three sampled,
+readable excerpts. Selected Ollama runs through the existing local-only
+endpoint without web search or agent tools. Selected connected ChatGPT requires
+confirmation for the named source and exact number of excerpts before transfer
+through a dedicated loopback endpoint with `store: false`. There is no fallback
+and no change to the text-only Talk Bar or disabled general source chat.
+Source text and generated content are untrusted. Questions, distinct options,
+answer keys and source quotes are validated, then shown for review. Explicit
+Save stores a quiz locally in existing settings (included in the existing JSON
+backup); the Quiz screen plays the accepted quiz and records completed scores
+using the existing quiz session logic. Manual practice quizzes remain separate.
+
 ## AI options comparison page
 
 The bilingual `/ai-assistant-comparison` page explains three options: the StudyApp

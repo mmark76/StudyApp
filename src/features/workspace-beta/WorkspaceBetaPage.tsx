@@ -12,6 +12,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
+import { WorkspaceAiQuiz } from "./WorkspaceAiQuiz";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
@@ -1105,6 +1106,9 @@ export function WorkspaceBetaPage() {
                   </div>
                 </div>
               </div>
+              {localEdition && <WorkspaceAiQuiz files={talk.files} provider={talk.provider} model={talk.model}
+                connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                openQuiz={() => selectWorkspaceView("quiz")} />}
               <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined}
                 showAnswers={() => selectWorkspaceView("empty")}
                 tools={localEdition ? undefined : toolsMenu} toolsStatus={localEdition ? undefined : writerLaunchMessage} />
