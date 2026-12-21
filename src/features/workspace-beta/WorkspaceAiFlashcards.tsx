@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import type { LocalStudyFile } from "../../shared/types/models";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export function WorkspaceAiFlashcards({ file, model }: { file: LocalStudyFile; model: string }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId }: { file: LocalStudyFile; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null }) {
   const { language, text } = useLanguage();
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -20,12 +20,15 @@ export function WorkspaceAiFlashcards({ file, model }: { file: LocalStudyFile; m
   useEffect(() => {
     setPending(false);
     return () => { request.current?.abort(); request.current = null; };
-  }, [model, file.id]);
+  }, [ready, provider, model, connectionId, file.id]);
 
   if (!isLocalStudyFileName(file.fileName)) return null;
 
   async function generate() {
-    if (!model || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
+    if (!ready || provider === "lm-studio" || (provider === "ollama" && !model) || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
+    if (provider === "chatgpt" && !window.confirm(text(
+      `Send up to five readable excerpts and the file title of “${file.title}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
+      `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.title}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
     const controller = new AbortController();
     request.current = controller;
     setPending(true);
@@ -43,15 +46,16 @@ export function WorkspaceAiFlashcards({ file, model }: { file: LocalStudyFile; m
       }));
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable selected text");
-      const { answer } = await askLocalModel("ollama", {
-        model, message: flashcardPrompt(language), agent: false, passages, pdfOverview: "sampled",
-      }, controller.signal);
+      const { answer } = provider === "chatgpt"
+        ? await generateChatGptPlanFlashcards(passages, language, model, controller.signal)
+        : await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language),
+          agent: false, passages, pdfOverview: "sampled" }, controller.signal);
       const cards = readAiFlashcardDrafts(answer, passages);
       if (request.current === controller) setDraft({ cards, passages });
     } catch {
       if (request.current === controller) setError(text(
-        "Could not create source-supported cards. Check that the selected file has readable text and Ollama is running locally, then try again.",
-        "Δεν δημιουργήθηκαν κάρτες τεκμηριωμένες από το υλικό. Έλεγξε αν το αρχείο έχει αναγνώσιμο κείμενο και αν το Ollama τρέχει τοπικά και δοκίμασε ξανά."));
+        "Could not create source-supported cards. Check that the selected file has readable text and the selected AI is available, then try again.",
+        "Δεν δημιουργήθηκαν κάρτες τεκμηριωμένες από το υλικό. Έλεγξε αν το αρχείο έχει αναγνώσιμο κείμενο και αν το επιλεγμένο AI είναι διαθέσιμο και δοκίμασε ξανά."));
     } finally {
       if (request.current === controller) { request.current = null; setPending(false); }
     }
@@ -75,11 +79,12 @@ export function WorkspaceAiFlashcards({ file, model }: { file: LocalStudyFile; m
   }
 
   return <section aria-label={text("AI flashcards", "Κάρτες με AI")}>
-    <button className="button secondary" type="button" disabled={!model || pending || saving || file.size > MAX_STUDY_PDF_BYTES}
+    <button className="button secondary" type="button" disabled={!ready || pending || saving || file.size > MAX_STUDY_PDF_BYTES}
       onClick={() => void generate()}>{text("Create flashcards with AI", "Δημιούργησε κάρτες με AI")}</button>
-    <p>{!model ? text("Select a model in Ollama to create cards from this file.", "Επίλεξε μοντέλο στο Ollama για να φτιάξεις κάρτες από το αρχείο.")
+    <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
-      : text("Uses readable excerpts from this file with Ollama on this computer.", "Χρησιμοποιεί αναγνώσιμα αποσπάσματα του αρχείου με το Ollama σε αυτόν τον υπολογιστή.")}</p>
+      : provider === "ollama" ? text("Ollama on this computer uses up to five readable excerpts from this file.", "Το Ollama σε αυτόν τον υπολογιστή χρησιμοποιεί έως πέντε αναγνώσιμα αποσπάσματα του αρχείου.")
+      : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <p role="status">{text("Creating draft cards…", "Δημιουργία πρόχειρων καρτών…")}</p>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}

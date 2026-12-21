@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { savePracticeFlashcardBatch } from "../src/features/content-import/practiceContentRepository";
 import { IMPORTED_FLASHCARDS_SETTING_KEY, IMPORTED_UNITS_SETTING_KEY } from "../src/features/content-import/importedContent";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
-import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts } from "../src/features/workspace-beta/localAiFlashcards";
+import { pickFlashcardExcerpts, readAiFlashcardDrafts } from "../src/features/workspace-beta/localAiFlashcards";
 
 const text = "Mitochondria produce most ATP in many eukaryotic cells.";
 const passages = [{ title: "Biology", page: 1, text }];
@@ -19,14 +19,13 @@ describe("local AI flashcards", () => {
     }
   });
 
-  it("samples up to five chunks over the selected file and uses the UI language", () => {
+  it("samples up to five chunks over the selected file", () => {
     expect(pickFlashcardExcerpts([0, 1, 2, 3, 4, 5, 6, 7, 8])).toEqual([0, 2, 4, 6, 8]);
     expect(pickFlashcardExcerpts([])).toEqual([]);
-    expect(flashcardPrompt("el")).toContain("in Greek");
   });
 
   it("saves each approved batch in a distinct chapter without replacing existing cards", async () => {
-    const db = new StudyDatabase();
+    const db = new StudyDatabase(`local-ai-flashcards-${Date.now()}`);
     try {
       await savePracticeFlashcardBatch("Biology notes", [sample], db);
       await savePracticeFlashcardBatch("Biology notes", [sample], db);

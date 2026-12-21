@@ -251,14 +251,20 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 6. update all living documentation;
 7. run the complete repository verification gate.
 
-## Local AI flashcard drafts
+## Windows Local AI flashcard drafts
 
 In Windows Local, selecting a supported file in Workspace exposes **Create
-flashcards with AI**. The user must select an Ollama model and press the button.
-The existing local-only Ollama endpoint receives up to five readable excerpts
-sampled from that one selected file. No web search, model tool calls, remote
-provider, or connected ChatGPT material transfer is enabled. Excerpts and
-model outputs are untrusted; the app validates a bounded structured response
-and a verbatim evidence quote for each card. A quote is a review aid rather
-than proof of correctness. A new practice chapter and its cards are saved
-locally, atomically, only after the user reviews and explicitly chooses Save.
+flashcards with AI**. The action follows the AI selected in the Talk Bar; it
+supports local-only Ollama or connected ChatGPT, without fallback. Ollama
+receives only excerpts via its existing local-only endpoint. For ChatGPT,
+the user must have approved ChatGPT plan use and confirm
+the transfer for each request. Up to five readable excerpts of the one selected
+file and its title go to the existing ChatGPT plan inference transport through
+a dedicated loopback endpoint. No web search, model tool calls, automatic
+source selection, or changes to the text-only Talk Bar and disabled
+`ask-with-sources` route are enabled. ChatGPT requests use `store: false`, a fixed
+developer instruction, and bounded output and input with provider truncation
+disabled. Excerpts and model outputs are untrusted; the app validates the
+structured response and a verbatim evidence quote for each card. A quote aids
+review but is not proof of correctness. A new practice chapter and its cards
+are saved locally, atomically, only after review and explicit Save.

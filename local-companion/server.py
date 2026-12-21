@@ -137,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path == "/api/chatgpt-plan/summarize-parts" else 20_000))
+            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
             if path == "/api/local-model/ollama/models":
                 self._json(studyapp_ollama.models())
                 return
@@ -238,6 +238,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/chatgpt-plan/ask-with-sources":
                 raise ChatGptConnectionError("RAG is still under construction and is not available.")
+            if path == "/api/chatgpt-plan/create-flashcards":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating flashcards.")
+                self._json(CONNECTION.create_flashcards(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/summarize-parts":
                 if body.get("confirmExternalRequest") is not True:
                     raise ChatGptConnectionError("Confirm sending all selected document chunks to ChatGPT.")

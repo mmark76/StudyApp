@@ -1075,7 +1075,9 @@ export function WorkspaceBetaPage() {
                       key={"file" in selectedMaterial ? selectedMaterial.file.id : selectedMaterial.link.id}
                       material={selectedMaterial}
                       actions={localEdition && "file" in selectedMaterial &&
-                        <WorkspaceAiFlashcards file={selectedMaterial.file} model={talk.provider === "ollama" ? talk.model : ""} />}
+                        <WorkspaceAiFlashcards file={selectedMaterial.file} provider={talk.provider}
+                          ready={talk.provider === "chatgpt" ? Boolean(localChatReady) : talk.provider === "ollama" && Boolean(talk.model)}
+                          connectionId={chatGptPlanConnection?.connectionId} model={talk.model || undefined} />}
                     />
                   ) : workspaceView === "local" && !localEdition ? (
                 <div className="workspace-beta-local-mode workspace-beta-local-only-notice">
