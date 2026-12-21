@@ -11,6 +11,7 @@ import {
   parseImportedFlashcards,
   parseImportedUnits,
 } from "../../features/content-import/importedContent";
+import { parseSavedStudySuggestions, PROGRESS_SUGGESTIONS_KEY } from "../../features/progress/progressAiSuggestions";
 import {
   parseStoredStudyMaterials,
   STUDY_MATERIALS_SETTING_KEY,
@@ -19,7 +20,6 @@ import {
   isSourceMaterialType,
   isStructuredStudyType,
 } from "../../features/study-materials/localStudyFiles";
-import { parseSavedStudySuggestions, PROGRESS_SUGGESTIONS_KEY } from "../../features/progress/progressAiSuggestions";
 import { flashcards as builtInFlashcards } from "../../data/flashcards";
 import { units as builtInUnits } from "../../data/units";
 import type {
