@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
 
@@ -100,17 +101,17 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     return () => controller.abort();
   }, [enabled, provider, refresh, scope, text]);
 
-  function clearPdfs() {
+  function clearFiles() {
     cache.current = null;
     setFiles([]);
     setFileError("");
   }
 
-  function choosePdfs(selected: File[]) {
+  function chooseFiles(selected: File[]) {
     if (!selected.length) return;
-    if (selected.length > MAX_STUDY_PDFS || selected.some((file) => !/\.pdf$/i.test(file.name)) ||
+    if (selected.length > MAX_STUDY_PDFS || selected.some((file) => !isLocalStudyFileName(file.name)) ||
         selected.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-      setFileError(text("Choose up to eight PDFs, 50 MB total.", "Επίλεξε έως οκτώ PDF, 50 MB συνολικά."));
+      setFileError(text("Choose up to eight PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε έως οκτώ αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
       return;
     }
     cache.current = null;
@@ -139,8 +140,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         );
         controller.signal.throwIfAborted();
         if (files.length && !selectedPdfs && !pdf.passages.length) {
-          throw new Error(text("No relevant text in the selected PDFs. Try a more specific question.",
-            "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα PDF. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
+          throw new Error(text("No relevant text in the selected files. Try a more specific question.",
+            "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα αρχεία. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
         }
         setStage(web ? "web" : "answer");
         const result = await askLocalModel(provider, {
@@ -174,7 +175,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, files, fileError, choosePdfs, clearPdfs, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+    chatReady, files, fileError, chooseFiles, clearFiles, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }
 

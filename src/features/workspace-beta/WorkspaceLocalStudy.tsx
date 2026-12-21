@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
 
@@ -10,18 +11,20 @@ export function WorkspaceLocalStudyTools({ talk, tools, status }: { talk: LocalS
   return <section className="studyapp-left-tools" aria-label="Tools">
     {tools}
     {talk.provider !== "chatgpt" && <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and tools", "Πηγές και εργαλεία")}>
-      <input ref={fileInput} hidden type="file" multiple accept=".pdf,application/pdf" onChange={(event) => {
-        talk.choosePdfs(Array.from(event.currentTarget.files ?? []));
+      <input ref={fileInput} hidden type="file" multiple accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
+        talk.chooseFiles(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value = "";
       }} />
-      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose PDFs", "Επιλογή PDF")}</button>
-      {(Boolean(talk.files.length) || talk.fileError) && <button type="button" className="button secondary" onClick={talk.clearPdfs}>{text("Clear PDFs", "Αφαίρεση PDF")}</button>}
+      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose files", "Επιλογή αρχείων")}</button>
+      {(Boolean(talk.files.length) || talk.fileError) && <button type="button" className="button secondary" onClick={talk.clearFiles}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
       {Boolean(talk.files.length) && <span className="studyapp-talk-files" title={talk.files.map((file) => file.name).join("\n")}>{talk.files.map((file) => file.name).join(", ")}</span>}
-      <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study agent", "Βοηθός μελέτης")}</label>
-      <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
-        <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
-        {text("Search web", "Αναζήτηση στον ιστό")}
-      </label>
+      <div className="studyapp-talk-source-modes">
+        <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
+          <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
+          {text("Search web", "Αναζήτηση στον ιστό")}
+        </label>
+        <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
+      </div>
       {talk.web && talk.webReady && <label className="studyapp-talk-web-query">
         {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
@@ -63,8 +66,8 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
   const scroll = useRef<HTMLDivElement>(null);
   const provider = providerNames[talk.provider];
   const stage = {
-    read: text("Reading the selected PDFs…", "Ανάγνωση των επιλεγμένων PDF…"),
-    index: text("Finding relevant PDF excerpts…", "Αναζήτηση σχετικών αποσπασμάτων PDF…"),
+    read: text("Reading the selected files…", "Ανάγνωση των επιλεγμένων αρχείων…"),
+    index: text("Finding relevant excerpts…", "Αναζήτηση σχετικών αποσπασμάτων…"),
     web: text("Searching the web and preparing the answer…", "Αναζήτηση στον ιστό και προετοιμασία απάντησης…"),
     answer: text(`Waiting for ${provider} to answer…`, `Αναμονή απάντησης από ${provider}…`),
   }[talk.stage];
@@ -87,15 +90,15 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
           {turn.structured && <strong>{text("Structured study draft", "Προσχέδιο δομημένης μελέτης")}</strong>}
           <p className="studyapp-chat-answer">{turn.answer}</p>
           {turn.sampled && <p role="note">{turn.structured
-            ? text("This draft covers sampled excerpts from the selected PDFs.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα PDF.")
-            : text("This summary covers sampled excerpts from the selected PDFs.", "Η περίληψη καλύπτει επιλεγμένα αποσπάσματα από τα PDF.")}</p>}
+            ? text("This draft covers sampled excerpts from the selected files.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")
+            : text("This summary covers sampled excerpts from the selected files.", "Η περίληψη καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")}</p>}
           {Boolean(turn.sources.length) && <details open>
             <summary>{text("Sources", "Πηγές")}</summary>
             <ol>{turn.sources.map((source, position) => {
               const url = sourceUrl(source);
               return <li key={position}>
                 {url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-                  : <strong>{source.type === "pdf" ? `${source.title} · ${text("Page", "Σελίδα")} ${source.page}` : source.title}</strong>}
+                  : <strong>{source.type === "pdf" ? `${source.title} · ${text("Page", "Σελίδα")} ${source.page}` : source.type === "document" ? `${source.title} · ${source.format === "pptx" ? text("Slide", "Διαφάνεια") : text("Part", "Μέρος")} ${source.part}` : source.title}</strong>}
                 <p>{source.text}</p>
               </li>;
             })}</ol>

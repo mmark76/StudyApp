@@ -16,7 +16,7 @@ The Windows Local Talk Bar defaults to Ollama and also offers LM Studio and
 connected ChatGPT. For local models, StudyApp sends the question and selected
 source data as one user message. The reply is held in the active Workspace
 session. There is no saved index or automatic file scan. The model may call
-the bounded study session planner only when Study agent is enabled. Selecting
+the bounded study session planner only when Study mode is enabled. Selecting
 Search web and entering a separate query authorizes sending that query to
 Ollama's web service when the message is submitted. The browser never receives
 the web service key. The ChatGPT Talk Bar path still sends the typed question
@@ -122,7 +122,7 @@ requests already submitted cannot be unsent. Study data remains in browser stora
 
 The ChatGPT Talk Bar path rejects the former `ask-with-sources` route and sends
 the submitted question with `store: false`. Use the separate Ollama or LM Studio
-path for PDF excerpts and optional web search.
+path for PDF, DOCX, PPTX, TXT or Markdown excerpts and optional web search.
 
 The separately installed, per-user Windows launcher can register
 `studyapp-local://open`. The browser/PWA can offer this as an opening action,

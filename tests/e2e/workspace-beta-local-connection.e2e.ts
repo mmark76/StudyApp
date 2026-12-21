@@ -88,7 +88,7 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   await page.goto("/#/workspace-beta");
   const studio = page.getByRole("region", { name: "Workspace", exact: true });
   await openLocalChat(page);
-  await expect(page.getByRole("button", { name: "Choose PDFs", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -277,4 +277,28 @@ test("the Local connection page provides Greek guidance after expiry", async ({ 
   const card = page.locator(".local-chatgpt-plan-card");
   await expect(card.getByRole("status")).toContainText("Η έγκριση ChatGPT έληξε.");
   await expect(card.getByRole("button", { name: "Σύνδεση", exact: true })).toBeEnabled();
+});
+
+
+test("Local Tools places Study mode beside Search web with one scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1917, height: 900 });
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-left-tools");
+  const web = tools.getByRole("checkbox", { name: "Search web" });
+  const study = tools.getByRole("checkbox", { name: "Study mode" });
+  await expect(web).toBeVisible();
+  await expect(study).toBeVisible();
+  const pdfBox = (await tools.getByRole("button", { name: "Choose files" }).boundingBox())!;
+  const webBox = (await web.boundingBox())!;
+  const studyBox = (await study.boundingBox())!;
+  expect(webBox.y).toBeGreaterThan(pdfBox.y);
+  expect(Math.abs(webBox.y - studyBox.y)).toBeLessThan(3);
+  expect(studyBox.x).toBeGreaterThan(webBox.x);
+  await study.check();
+  await expect(study).toBeChecked();
+  const menu = tools.locator(".workspace-beta-tools-menu");
+  await menu.locator("summary").click();
+  await expect(menu).toHaveAttribute("open", "");
+  await expect(menu.locator(".workspace-beta-tools-body")).toHaveCSS("overflow-y", "visible");
+  await expect(tools).toHaveCSS("overflow-y", "auto");
 });

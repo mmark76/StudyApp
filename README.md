@@ -125,7 +125,7 @@ lets the user choose one for the session. The companion verifies that choice
 again before each request; a changed connection reloads the list. See
 `docs/LOCAL_MODEL_SELECTOR.md` for the pending public-distribution review.
 The ChatGPT provider in the Local Talk Bar accepts direct questions and rejects
-the former passage endpoint. Use Ollama or LM Studio for selected PDFs.
+the former passage endpoint. Use Ollama or LM Studio for selected PDF, DOCX, PPTX, TXT or Markdown files.
 When connected, ChatGPT replies appear in the Workspace. Disconnect removes the
 protected local connection record.
 The single Local tab also maintains the local server session. On tab closure,

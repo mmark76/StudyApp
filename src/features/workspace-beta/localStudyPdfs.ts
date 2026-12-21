@@ -1,9 +1,9 @@
 import { getLocalPdfEmbeddings, type LocalPdfExcerpt, type LocalRunner } from "../../infrastructure/local-companion/localCompanionClient";
-import { extractPdfChunks, type PdfChunk } from "../assistant/localPdfRag";
+import { extractLocalStudyChunks, type LocalStudyChunk } from "./localStudyFileExtraction";
 
 type PdfRunner = LocalRunner | "pdf-search";
-type VectorEntry = { chunk: PdfChunk; vector: number[] };
-type PdfIndex = { files: readonly File[]; runner: PdfRunner; overview: boolean; chunks: PdfChunk[]; model?: string; entries?: VectorEntry[] };
+type VectorEntry = { chunk: LocalStudyChunk; vector: number[] };
+type PdfIndex = { files: readonly File[]; runner: PdfRunner; overview: boolean; chunks: LocalStudyChunk[]; model?: string; entries?: VectorEntry[] };
 export interface PdfIndexRef { current: PdfIndex | null }
 export interface PreparedPdfStudy { passages: LocalPdfExcerpt[]; overview?: "complete" | "sampled" }
 export const MAX_STUDY_PDF_BYTES = 50 * 1024 * 1024;
@@ -49,22 +49,25 @@ export async function prepareLocalPdfStudy(
   runner: PdfRunner, files: readonly File[], question: string, signal: AbortSignal, cache: PdfIndexRef, progress: PdfProgress,
 ): Promise<PreparedPdfStudy> {
   if (!files.length) return { passages: [] };
+  if (runner === "pdf-search" && files.some((file) => !/\.pdf$/i.test(file.name))) {
+    throw new Error("Only selected PDF files can be used for PDF search.");
+  }
   if (files.length > MAX_STUDY_PDFS || files.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-    throw new Error("Choose up to eight PDFs, 50 MB total.");
+    throw new Error("Choose up to eight files, 50 MB total.");
   }
   const overview = runner !== "pdf-search" && wantsOverview(question);
   if (cache.current?.files !== files || cache.current.runner !== runner || cache.current.overview !== overview) {
     progress("read");
-    const chunks = await extractPdfChunks(files.map((file, index) => ({
-      id: String(index), title: file.name, fileName: file.name, size: file.size, data: file,
-      mimeType: file.type || "application/pdf", fileKind: "pdf", createdAt: "",
-    })), { chunkSize: 1000, overlap: overview ? 0 : 200, maxChunks: 320, signal, cleanPage: cleanPdfPage });
+    const chunks = await extractLocalStudyChunks(files, { overlap: overview ? 0 : 200, signal, cleanPage: cleanPdfPage });
     signal.throwIfAborted();
-    if (!chunks.length) throw new Error("These PDFs have no readable text. Scans need OCR.");
+    if (!chunks.length) throw new Error("These files have no readable text. Images and scans need OCR.");
     cache.current = { runner, files, overview, chunks };
   }
   const index = cache.current;
-  const asSource = (chunk: PdfChunk) => ({ title: chunk.documentTitle.slice(0, 240), page: chunk.page, text: chunk.text });
+  const asSource = (chunk: LocalStudyChunk): LocalPdfExcerpt => ({
+    title: chunk.documentTitle.slice(0, 240), page: chunk.page, text: chunk.text,
+    ...(chunk.format ? { format: chunk.format } : {}),
+  });
   if (overview) {
     const { chunks } = index;
     const count = Math.min(chunks.length, 5);
@@ -83,7 +86,7 @@ export async function prepareLocalPdfStudy(
       signal.throwIfAborted();
       const batch = index.chunks.slice(offset, offset + 12);
       const result = await getLocalPdfEmbeddings(runner, batch.map((chunk) => chunk.text), model, signal);
-      if (model && model !== result.model) throw new Error("The PDF embedding model changed. Re-select the PDFs and try again.");
+      if (model && model !== result.model) throw new Error("The embedding model changed. Re-select the files and try again.");
       model = result.model;
       entries.push(...batch.map((chunk, position) => ({ chunk, vector: unitVector(result.vectors[position]) })));
     }
@@ -92,7 +95,7 @@ export async function prepareLocalPdfStudy(
     index.entries = entries;
   }
   const result = await getLocalPdfEmbeddings(runner, [question.slice(0, 1000)], index.model, signal);
-  if (index.model && index.model !== result.model) throw new Error("The PDF embedding model changed. Re-select the PDFs and try again.");
+  if (index.model && index.model !== result.model) throw new Error("The embedding model changed. Re-select the files and try again.");
   const vector = unitVector(result.vectors[0]);
   const minimumScore = runner === "pdf-search" ? 0.55 : 0.45;
   return { passages: index.entries.filter((entry) => entry.vector.length === vector.length)

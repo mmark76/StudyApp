@@ -113,3 +113,12 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(ollama.study_reply(answer, [], "Ollama")["answer"], "Hello!")
         with self.assertRaisesRegex(ollama.LocalModelError, "no final answer"):
             ollama.study_reply({"content": "<think>Unfinished reasoning"}, [], "Ollama")
+
+    def test_document_excerpts_preserve_format_and_part(self):
+        for fmt in ("docx", "pptx", "txt", "markdown"):
+            excerpt = {"title": "source", "page": 2, "text": "source text", "format": fmt}
+            self.assertEqual(ollama.pdf_sources([excerpt]), [
+                {"type": "document", "title": "source", "part": 2, "text": "source text", "format": fmt}
+            ])
+        with self.assertRaises(ollama.LocalModelError):
+            ollama.pdf_sources([{"title": "source", "page": 2, "text": "source text", "format": "exe"}])
