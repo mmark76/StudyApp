@@ -24,7 +24,7 @@ test("the download landing replaces the old Workspace link and fits phone and de
   try {
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${origin}/#/workspace-beta`);
+      await page.goto(`${origin}/?viewport=${width}#/workspace-beta`);
       await expect(page.getByRole("heading", { level: 1, name: "StudyApp Local" })).toBeVisible();
       const download = page.getByRole("link", { name: "Λήψη για Windows / Download" });
       await expect(download).toHaveAttribute("href", url);
