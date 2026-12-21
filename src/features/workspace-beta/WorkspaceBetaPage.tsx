@@ -1013,7 +1013,7 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} />}
+              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} connectionId={chatGptPlanConnection?.connectionId} />}
               {!localEdition && sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}

@@ -208,6 +208,15 @@ export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestio
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
 
+export function generateChatGptPlanFlashcards(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-flashcards", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, ...(model ? { model } : {}) }),
+  });
+}
+
 export function askChatGptPlanWithPdfPassages(
   question: string,
   passages: readonly ApprovedStudyPassage[],
