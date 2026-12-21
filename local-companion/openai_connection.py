@@ -605,7 +605,7 @@ class ChatGptPlanConnection:
             "Per slot give 0–2 items, at most eight section items overall, in source study order. "
             "A title is 2–90 characters; objective and concrete next study action are 8–170 characters each. "
             "Use only entities and structure explicitly supported by supplied excerpts. No inferred headings, references, diagrams or unseen images. "
-            "A diagram item may only refer to a diagram explicitly mentioned in text; do not describe an image you cannot see. "
+            "Copy reference and figure titles verbatim within an explicit reference or caption quote; never describe an unseen image. "
             'Keyword and key phrase items use {"text":"...","source":1,"quote":"..."}; 0–3 per list. '
             "Copy keywords (one word, up to 35 characters) and phrases (2–8 words, up to 100 characters) verbatim from the supporting quote. "
             "Every item including a keyword or key phrase cites an exact quote of 15–180 characters and its excerpt id. "

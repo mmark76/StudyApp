@@ -19,7 +19,9 @@ describe("Study Roadmaps", () => {
     for (const invalid of [{ ...response, references: [{ ...step, quote: "Unrelated fabricated evidence." }] },
       { ...response, keywords: [{ text: "working memory", quote, source: 1 }] },
       { ...response, keyPhrases: [{ text: "unrelated search phrase", quote, source: 1 }] },
-      { ...response, diagrams: [{ ...step, source: 2 }] }]) {
+      { ...response, diagrams: [{ ...step, source: 2 }] },
+      { ...response, diagrams: [{ ...step, title: "Working memory", source: 1 }] },
+      { ...response, references: [{ ...step, title: "Working memory", source: 1 }] }]) {
       expect(() => parseRoadmapResponse(JSON.stringify(invalid), excerpts)).toThrow();
     }
   });
