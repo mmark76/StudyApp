@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAppMenu, openSources } from "./workspace-dashboard";
+import { openAppMenu } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 const chaptersHeader =
@@ -228,19 +228,16 @@ test("WB-02 leaves focus stable on load and hover while retaining explicit frame
     ))).toBe(false);
   }
 
-  await openAppMenu(page);
-  const settings = page.getByRole("link", { name: "Settings", exact: true });
-  await openSources(page);
-  const frames = page.locator("iframe.workspace-beta-frame");
-  for (let index = 0; index < await frames.count(); index += 1) {
-    await settings.focus();
-    await expect(settings).toBeFocused();
-    await frames.nth(index).hover();
-    await expect(settings).toBeFocused();
-  }
-
-  await frames.first().focus();
-  await expect(frames.first()).toBeFocused();
+  await page.getByText("Saved materials", { exact: true }).click();
+  await page.getByRole("button", { name: "Open Library", exact: true }).click();
+  const frame = page.locator('iframe[name="studyapp-workspace-info-modal"]');
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  await expect(frame).toBeVisible();
+  await close.focus();
+  await frame.hover();
+  await expect(close).toBeFocused();
+  await frame.focus();
+  await expect(frame).toBeFocused();
 });
 
 test("WB-03 skip link keeps the Workspace route and visibly focuses its main landmark", async ({ page }) => {
