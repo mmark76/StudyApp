@@ -338,9 +338,9 @@ describe("deterministic typewriter controller", () => {
       ASSISTANT_WELCOME_COPY.el,
     );
 
-    expect(englishDuration).toBeGreaterThan(20_000);
+    expect(englishDuration).toBeGreaterThan(17_000);
     expect(englishDuration).toBeLessThan(28_000);
-    expect(greekDuration).toBeGreaterThan(23_000);
+    expect(greekDuration).toBeGreaterThan(20_000);
     expect(greekDuration).toBeLessThan(32_000);
   });
 });

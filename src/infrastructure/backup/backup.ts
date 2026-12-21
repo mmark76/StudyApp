@@ -1,10 +1,6 @@
 import {
   APPEARANCE_SETTINGS_KEY,
-  backgroundToneOptions,
-  colorSchemeOptions,
-  fontChoiceOptions,
-  textSizeOptions,
-  uiDensityOptions,
+  parseAppearanceOverrides,
   type AppearanceSettings,
 } from "../../features/appearance/appearanceSettings";
 import {
@@ -74,13 +70,6 @@ const STUDY_SESSION_KEYS = [
   "correctAnswers",
 ] as const;
 const SETTING_KEYS = ["key", "value"] as const;
-const APPEARANCE_VALUE_KEYS = [
-  "colorScheme",
-  "backgroundTone",
-  "fontChoice",
-  "textSize",
-  "uiDensity",
-] as const;
 const STUDY_MATERIAL_LINK_KEYS = [
   "id",
   "title",
@@ -217,34 +206,12 @@ function readStudySession(value: unknown): StudySession {
   };
 }
 
-function optionIsSupported<T extends string>(
-  value: unknown,
-  options: readonly { value: T }[],
-): value is T {
-  return typeof value === "string" && options.some((option) => option.value === value);
-}
-
-function readAppearanceSettings(value: unknown): AppearanceSettings {
-  if (
-    !isObject(value)
-    || !hasOnlyKeys(value, APPEARANCE_VALUE_KEYS)
-    || Object.keys(value).length !== APPEARANCE_VALUE_KEYS.length
-    || !optionIsSupported(value.colorScheme, colorSchemeOptions)
-    || !optionIsSupported(value.backgroundTone, backgroundToneOptions)
-    || !optionIsSupported(value.fontChoice, fontChoiceOptions)
-    || !optionIsSupported(value.textSize, textSizeOptions)
-    || !optionIsSupported(value.uiDensity, uiDensityOptions)
-  ) {
+function readAppearanceSettings(value: unknown): Partial<AppearanceSettings> {
+  const overrides = parseAppearanceOverrides(value);
+  if (!isObject(value) || Object.keys(overrides).length !== Object.keys(value).length) {
     throw new BackupValidationError("The backup contains unsupported appearance settings.");
   }
-
-  return {
-    colorScheme: value.colorScheme,
-    backgroundTone: value.backgroundTone,
-    fontChoice: value.fontChoice,
-    textSize: value.textSize,
-    uiDensity: value.uiDensity,
-  };
+  return overrides;
 }
 
 function readSettings(values: unknown[]): ValidatedSettings {

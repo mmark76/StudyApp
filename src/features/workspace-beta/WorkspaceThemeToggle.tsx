@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
@@ -32,7 +33,7 @@ function applyThemeToWorkspaceFrames(theme: WorkspaceTheme) {
     .forEach((frame) => applyThemeToFrame(frame, theme));
 }
 
-export function WorkspaceThemeToggle() {
+export function WorkspaceThemeToggle({ icon }: { icon?: ReactNode }) {
   const { text } = useLanguage();
   const [theme, setTheme] = useState<WorkspaceTheme>(readWorkspaceTheme);
 
@@ -77,7 +78,7 @@ export function WorkspaceThemeToggle() {
       title={accessibleLabel}
       type="button"
     >
-      {nextThemeLabel}
+      {icon}{nextThemeLabel}
     </button>
   );
 }

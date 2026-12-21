@@ -28,15 +28,15 @@ export function LocalInstallationGuidePage() {
     {
       title: text("Check the requirements", "Έλεγξε τις προϋποθέσεις"),
       description: text(
-        "Use Windows, Python 3 available to the launcher and a supported web browser. An internet connection and an eligible ChatGPT account are needed only for the optional ChatGPT connection. You do not need Codex or programming experience.",
-        "Χρειάζεσαι Windows, Python 3 διαθέσιμο στον launcher και συμβατό πρόγραμμα περιήγησης. Σύνδεση στο διαδίκτυο και κατάλληλος λογαριασμός ChatGPT απαιτούνται μόνο για την προαιρετική σύνδεση ChatGPT. Δεν χρειάζεσαι Codex ή γνώσεις προγραμματισμού.",
+        "Use Windows, Python 3 and a web browser. For local AI, install Ollama or LM Studio and add a model. Internet access is needed to download the ZIP or models and to use online features such as ChatGPT or web search.",
+        "Χρειάζεσαι Windows, Python 3 και πρόγραμμα περιήγησης. Για τοπικό AI, εγκατάστησε Ollama ή LM Studio και πρόσθεσε μοντέλο. Σύνδεση στο διαδίκτυο χρειάζεται για τη λήψη του ZIP ή μοντέλων και για λειτουργίες όπως το ChatGPT και η αναζήτηση στον ιστό.",
       ),
     },
     {
       title: text("Download the Windows Local ZIP", "Κατέβασε το Windows Local ZIP"),
       description: text(
-        "Use the official Download Beta control beside this guide to download StudyApp-Local-Windows-Stable-vX.Y.Z.zip from the official GitHub Release.",
-        "Χρησιμοποίησε το επίσημο κουμπί Λήψη Beta δίπλα σε αυτές τις οδηγίες για να κατεβάσεις το StudyApp-Local-Windows-Stable-vX.Y.Z.zip από την επίσημη έκδοση στο GitHub.",
+        "Use Download for Windows in the header for the official GitHub release. If you received a separate pilot ZIP, use the ZIP provided to you.",
+        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση στο GitHub. Αν σου δόθηκε ξεχωριστό δοκιμαστικό ZIP, χρησιμοποίησε εκείνο.",
       ),
     },
     {
@@ -47,7 +47,7 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
-      title: text("Install the browser launcher", "Εγκατάστησε τον launcher του browser"),
+      title: text("Enable the Web launch button (optional)", "Ενεργοποίησε την εκκίνηση από τη Web έκδοση (προαιρετικό)"),
       description: text(
         "Run Enable Launch Button.bat from the extracted folder. It registers studyapp-local://open for your Windows user, needs no administrator rights and connects the website's Open StudyApp Local action to this folder. Choose to open StudyApp Local when setup asks.",
         "Εκτέλεσε το Enable Launch Button.bat από τον αποσυμπιεσμένο φάκελο. Καταχωρίζει το studyapp-local://open για τον δικό σου χρήστη Windows, δεν χρειάζεται δικαιώματα διαχειριστή και συνδέει την ενέργεια Άνοιγμα StudyApp Local του ιστοτόπου με αυτόν τον φάκελο. Επίλεξε να ανοίξει το StudyApp Local όταν σε ρωτήσει η εγκατάσταση.",
@@ -63,15 +63,15 @@ export function LocalInstallationGuidePage() {
     {
       title: text("Connect ChatGPT (optional)", "Σύνδεσε το ChatGPT (προαιρετικά)"),
       description: text(
-        "In AI Studio select Connect, complete the browser authorization and check that the connection is shown as connected before starting a conversation.",
-        "Στο AI Studio επίλεξε Σύνδεση, ολοκλήρωσε την εξουσιοδότηση στο πρόγραμμα περιήγησης και έλεγξε ότι η σύνδεση εμφανίζεται ως ενεργή πριν ξεκινήσεις συνομιλία.",
+        "Open ChatGPT in the header, prepare the connection and authorize it in the browser. Once connected, choose ChatGPT in the Talk Bar or select Open Chat.",
+        "Άνοιξε το ChatGPT στο header, προετοίμασε τη σύνδεση και εξουσιοδότησέ την στον browser. Μόλις συνδεθεί, επίλεξε ChatGPT στην Talk Bar ή πάτησε Άνοιγμα συνομιλίας.",
       ),
     },
     {
-      title: text("RAG is under construction", "Το RAG είναι υπό κατασκευή"),
+      title: text("Questions about selected PDFs", "Ερωτήσεις για επιλεγμένα PDF"),
       description: text(
-        "RAG is still under construction and not available. The Local conversation accepts only the direct question you submit, with store: false.",
-        "Το RAG βρίσκεται ακόμη υπό κατασκευή και δεν είναι διαθέσιμο. Η Τοπική συνομιλία δέχεται μόνο την άμεση ερώτηση που υποβάλλεις, με store: false.",
+        "ChatGPT receives only your question, with store: false. To ask about selected PDFs, choose Ollama or LM Studio.",
+        "Το ChatGPT λαμβάνει μόνο την ερώτησή σου, με store: false. Για ερωτήσεις σχετικά με τα επιλεγμένα PDF, διάλεξε Ollama ή LM Studio.",
       ),
     },
   ];
@@ -87,8 +87,8 @@ export function LocalInstallationGuidePage() {
     {
       title: text("Download the latest Windows Local ZIP", "Κατέβασε το πιο πρόσφατο Windows Local ZIP"),
       description: text(
-        "Use the official Download Beta control beside this guide to download the latest StudyApp-Local-Windows-Stable-vX.Y.Z.zip release.",
-        "Χρησιμοποίησε το επίσημο κουμπί Λήψη Beta δίπλα σε αυτές τις οδηγίες για να κατεβάσεις την πιο πρόσφατη έκδοση StudyApp-Local-Windows-Stable-vX.Y.Z.zip.",
+        "Use Download for Windows in the header for the official release, or use the newer pilot ZIP provided to you.",
+        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση ή το νεότερο δοκιμαστικό ZIP που σου δόθηκε.",
       ),
     },
     {
@@ -99,7 +99,7 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
-      title: text("Update the registered launcher", "Ενημέρωσε τον καταχωρισμένο launcher"),
+      title: text("Update the Web launch button (if enabled)", "Ενημέρωσε την εκκίνηση από τη Web έκδοση (αν έχει ενεργοποιηθεί)"),
       description: text(
         "Run Enable Launch Button.bat from the new folder. This updates the registered path to the new package; no administrator rights are required.",
         "Εκτέλεσε το Enable Launch Button.bat από τον νέο φάκελο. Έτσι ενημερώνεται η καταχωρισμένη διαδρομή προς το νέο πακέτο· δεν απαιτούνται δικαιώματα διαχειριστή.",

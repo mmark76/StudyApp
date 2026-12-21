@@ -15,6 +15,9 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
+import studyapp_lm_study
+import studyapp_ollama
+from local_model import LocalModelError, embeddings, lm_studio_reply
 from credential_vault import CredentialVault
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptPlanConnection
@@ -134,7 +137,31 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            body = self._read_json(40_000 if path == "/api/chatgpt-plan/summarize-parts" else 20_000)
+            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path == "/api/chatgpt-plan/summarize-parts" else 20_000))
+            if path == "/api/local-model/ollama/models":
+                self._json(studyapp_ollama.models())
+                return
+            if path == "/api/local-model/ollama/embeddings":
+                self._json(studyapp_ollama.embed(body))
+                return
+            if path == "/api/local-model/ollama/ask":
+                self._json(studyapp_ollama.ask(body))
+                return
+            if path == "/api/local-model/lm-studio/embeddings":
+                self._json(studyapp_lm_study.embed(body))
+                return
+            if path == "/api/local-model/lm-studio/study":
+                self._json(studyapp_lm_study.ask(body))
+                return
+            if path == "/api/local-pdf-search/embeddings":
+                self._json(embeddings(body))
+                return
+            if path == "/api/local-model/lm-studio/models":
+                self._json(studyapp_lm_study.models())
+                return
+            if path == "/api/local-model/lm-studio/ask":
+                self._json(lm_studio_reply(body))
+                return
             if path == "/api/writer/open":
                 if body.get("confirmed") is not True:
                     raise ChatGptConnectionError("Confirm the Writer launch.")
@@ -217,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CONNECTION.summarize_parts(body.get("phase"), body.get("parts"), body.get("model")))
                 return
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+        except LocalModelError as error:
+            self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         except ChatGptConnectionError as error:
             self._connection_error(error)
 

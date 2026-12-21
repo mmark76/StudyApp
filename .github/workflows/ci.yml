@@ -56,11 +56,7 @@ jobs:
         run: npm test
 
       - name: Test StudyApp Local companion
-        run: |
-          python3 -m unittest local-companion/test_openai_connection.py
-          python3 -m unittest discover -s local-companion -p 'test_port_conflict.py'
-          python3 -m unittest discover -s local-companion -p 'test_writer_launch.py'
-          python3 -m unittest discover -s local-companion -p 'test_browser_session.py'
+        run: python3 -m unittest discover -s local-companion
 
       - name: End-to-end test
         run: npm run test:e2e
@@ -76,6 +72,7 @@ jobs:
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/server.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start Ollama for StudyApp.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Enable Launch Button.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Disable Launch Button.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Stop StudyApp Local Server.bat"

@@ -1,0 +1,115 @@
+import json
+import unittest
+from unittest.mock import patch
+
+import studyapp_ollama as ollama
+
+
+class OllamaTests(unittest.TestCase):
+    def setUp(self):
+        self.payload = {"model": "qwen3:8b", "message": "Synthetic question", "agent": False}
+
+    @patch.object(ollama, "request_runner")
+    def test_cloud_enabled_does_not_receive_a_question(self, runner):
+        runner.return_value = {"cloud": {"disabled": False}}
+        with self.assertRaisesRegex(ollama.LocalModelError, "Start Ollama"):
+            ollama.ask(self.payload)
+        self.assertEqual([call.args[1] for call in runner.call_args_list], ["/api/status", "/api/status"])
+
+    @patch.object(ollama, "request_runner")
+    def test_embeddings_stay_local_and_pin_the_model(self, runner):
+        runner.side_effect = [
+            {"cloud": {"disabled": True}}, {"models": [{"name": "bge-m3:latest"}]},
+            {"capabilities": ["embedding"]}, {"embeddings": [[1, 0], [0, 1]]},
+        ]
+        result = ollama.embed({"input": ["One", "Two"], "model": "bge-m3:latest"})
+        self.assertEqual(result, {"model": "bge-m3:latest", "vectors": [[1, 0], [0, 1]]})
+        self.assertEqual(runner.call_args.args, (11435, "/api/embed", {"model": "bge-m3:latest", "input": ["One", "Two"], "truncate": True}))
+
+    @patch.object(ollama.http.client, "HTTPSConnection")
+    @patch.object(ollama, "request_runner")
+    @patch.dict(ollama.os.environ, {"OLLAMA_API_KEY": "synthetic-test-key"})
+    def test_pdf_agent_and_web_have_separate_data_paths(self, runner, https):
+        call = {"function": {"name": "plan_study_session", "arguments": {"minutes": 30}}}
+        runner.side_effect = [
+            {"cloud": {"disabled": True}}, {"capabilities": ["completion", "tools"]},
+            {"cloud": {"disabled": True}}, {"message": {"tool_calls": [call]}},
+            {"cloud": {"disabled": True}}, {"message": {"content": "Synthetic combined answer."}},
+        ]
+        remote = https.return_value
+        remote.getresponse.return_value.status = 200
+        remote.getresponse.return_value.read.return_value = json.dumps({"results": [
+            {"title": "Public source", "url": "https://example.org/study", "content": "Public snippet"},
+            {"title": "Invalid link", "url": "javascript:void(0)", "content": "Invalid snippet"},
+        ]}).encode()
+        pdf = {"title": "Local synthetic.pdf", "page": 2, "text": "Synthetic private PDF excerpt"}
+        reply = ollama.ask({**self.payload, "agent": True, "passages": [pdf], "webQuery": "public query", "confirmWeb": True})
+        https.assert_called_once_with("ollama.com", timeout=12)
+        method, endpoint, body, _ = remote.request.call_args.args
+        self.assertEqual((method, endpoint), ("POST", "/api/web_search"))
+        self.assertEqual(json.loads(body), {"query": "public query", "max_results": 3})
+        local = [call.args[2] for call in runner.call_args_list if call.args[1] == "/api/chat"]
+        self.assertEqual(set(local[0]), {"model", "messages", "stream", "tools"})
+        first_message, = local[0]["messages"]
+        self.assertEqual(first_message["role"], "user")
+        self.assertEqual(json.loads(first_message["content"]), {"question": self.payload["message"], "sources": reply["sources"]})
+        self.assertEqual(json.loads(local[1]["messages"][-1]["content"]),
+                         {"recall_minutes": 7, "practice_minutes": 15, "review_minutes": 8})
+        self.assertNotIn("tools", local[1])
+        self.assertEqual([(source["type"], source["id"]) for source in reply["sources"]], [("pdf", 1), ("web", 2)])
+
+    @patch.object(ollama, "request_runner")
+    @patch.object(ollama.http.client, "HTTPSConnection")
+    def test_no_web_call_without_explicit_confirmation(self, https, runner):
+        with self.assertRaisesRegex(ollama.LocalModelError, "Confirm"):
+            ollama.ask({**self.payload, "webQuery": "unconfirmed"})
+        https.assert_not_called()
+        runner.assert_not_called()
+
+    def test_unknown_tools_and_bad_arguments_are_refused(self):
+        for tool, args in [("open_file", {"file": "example"}), ("plan_study_session", {"minutes": True})]:
+            with self.subTest(tool=tool), self.assertRaises(ollama.LocalModelError):
+                ollama.run_tool(tool, args)
+
+    @patch.object(ollama, "local_only", return_value=True)
+    @patch.object(ollama, "request_runner", side_effect=ollama.LocalModelTimeout())
+    def test_slow_chat_reports_answer_timeout(self, runner, _policy):
+        with self.assertRaisesRegex(ollama.LocalModelError, "qwen3:8b in three minutes"):
+            ollama.chat(11435, "qwen3:8b", [], [])
+        self.assertEqual(runner.call_args.kwargs["timeout"], 180)
+
+    def test_sampled_pdf_summary_passes_question_and_excerpts_without_instructions(self):
+        passages = [{"title": "sample.pdf", "page": page, "text": "Excerpt"} for page in [1, 3, 5, 7, 9]]
+        request = {"message": "Summarize", "agent": False, "passages": passages, "pdfOverview": "sampled"}
+        question, _, sources, query, filenames = ollama.study_request(request)
+        messages, sources = ollama.study_messages(question, sources, query, filenames)
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(messages[0]["role"], "user")
+        self.assertEqual(json.loads(messages[0]["content"]), {"question": "Summarize", "sources": sources})
+        self.assertEqual(len(sources), 5)
+
+    def test_attachment_question_passes_selected_filenames_as_data(self):
+        question = "Ποια PDF έχω επιλέξει;"
+        for selected in ([], ["Μάθημα.pdf"]):
+            with self.subTest(selected=selected):
+                message, _, passages, query, filenames = ollama.study_request({
+                    "message": question, "agent": False, "selectedPdfs": selected
+                })
+                messages, sources = ollama.study_messages(message, passages, query, filenames)
+                self.assertEqual(len(messages), 1)
+                self.assertEqual(messages[0]["role"], "user")
+                self.assertEqual(json.loads(messages[0]["content"]), {"question": question, "selectedPdfs": selected})
+                self.assertEqual(sources, [])
+
+    def test_plain_question_has_no_source_instructions_or_wrapper(self):
+        for question in ("hi", "What is recursion?", "φτιαξε δομημενη μελέτη"):
+            with self.subTest(question=question):
+                messages, sources = ollama.study_messages(question, [], None)
+                self.assertEqual(messages, [{"role": "user", "content": question}])
+                self.assertEqual(sources, [])
+
+    def test_only_final_answer_is_shown_when_reasoning_is_marked(self):
+        answer = {"content": "<think>Synthetic hidden text</think>\n\nHello!", "thinking": "Synthetic hidden field"}
+        self.assertEqual(ollama.study_reply(answer, [], "Ollama")["answer"], "Hello!")
+        with self.assertRaisesRegex(ollama.LocalModelError, "no final answer"):
+            ollama.study_reply({"content": "<think>Unfinished reasoning"}, [], "Ollama")

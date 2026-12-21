@@ -89,12 +89,19 @@ export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limi
   return selected;
 }
 
-export async function extractPdfChunks(files: readonly LocalStudyFile[]): Promise<PdfChunk[]> {
+export async function extractPdfChunks(files: readonly LocalStudyFile[], options: {
+  chunkSize?: number;
+  overlap?: number;
+  maxChunks?: number;
+  signal?: AbortSignal;
+  cleanPage?: (text: string) => string;
+} = {}): Promise<PdfChunk[]> {
   if (files.length < 1 || files.length > MAX_RAG_SELECTED_PDFS) {
     throw new Error(`Select between one and ${MAX_RAG_SELECTED_PDFS} PDFs.`);
   }
   const chunks: PdfChunk[] = [];
   for (const candidate of files) {
+    options.signal?.throwIfAborted();
     const validated = await validateStoredLocalStudyFile(candidate);
     if (validated.format !== "pdf" || !isPdfStudyFile(candidate)) {
       throw new Error("Only selected PDF files can be used.");
@@ -106,10 +113,14 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[]): Promis
         throw new Error(`${candidate.title} has more than ${MAX_RAG_PDF_PAGES} pages. Select a smaller PDF.`);
       }
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+        options.signal?.throwIfAborted();
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
         const pageText = content.items.map((item) => "str" in item && typeof item.str === "string" ? item.str : "").join(" ");
-        for (const text of splitPageIntoChunks(pageText)) {
+        for (const text of splitPageIntoChunks(options.cleanPage?.(pageText) ?? pageText, options.chunkSize, options.overlap)) {
+          if (options.maxChunks && chunks.length >= options.maxChunks) {
+            throw new Error("The selection contains too much text for this search.");
+          }
           chunks.push({
             sourceId: `S${chunks.length + 1}`,
             documentId: candidate.id,

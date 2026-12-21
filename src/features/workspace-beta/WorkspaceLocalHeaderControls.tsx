@@ -1,65 +1,101 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
-import {
-  STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL,
-  STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL,
-} from "../../infrastructure/local-companion/localCompanionClient";
+import { stopStudyAppLocal, STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL, STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
   connection: ReturnType<typeof useLocalChatGptConnection>;
   onRemoved: (revocationUnconfirmed: boolean) => void;
+  onOpenChat?: () => void;
 }
 
-export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved }: Props) {
-  const { text } = useLanguage();
-  const { status } = connection;
-  const serverConfirmed = localEdition && status != null;
-  const stopBlocked = serverConfirmed
-    && (status.connectionState !== "disconnected" || status.approvalState === "pending");
-  const stopLabel = text("Off · Stop server", "Off · Διακοπή server");
-  const serverTitle = text("Local server", "Τοπικός server");
+type HeaderMenu = "local" | "chat";
+const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-  return (
-    <div className="workspace-beta-local-header-controls">
-      <section aria-label={serverTitle} className="workspace-beta-local-header-control">
-        <div className="workspace-beta-local-header-state">
-          <strong>{serverTitle}</strong>
-          <span className="workspace-beta-local-header-status" role="status">
-            {serverConfirmed ? text("On", "Ενεργός (On)") : text("Status unconfirmed", "Η κατάσταση δεν επιβεβαιώθηκε")}
-          </span>
-        </div>
-        <div className="workspace-beta-local-header-actions">
-          {!localEdition ? (
-            <a href={STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL}>{text("On · Start server", "On · Εκκίνηση server")}</a>
-          ) : null}
-          {stopBlocked ? <button type="button" disabled>{stopLabel}</button> : (
-            <a href={STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL}>{stopLabel}</a>
-          )}
-          {localEdition ? (
-            <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">
-              {text("Open Web controls", "Έλεγχοι στη Web έκδοση")}
-            </a>
-          ) : null}
-        </div>
-        {stopBlocked ? <small>{text(
-          "Finish or cancel approval and disconnect ChatGPT before stopping.",
-          "Ολοκλήρωσε ή ακύρωσε την έγκριση και αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.",
-        )}</small> : null}
-        {!localEdition ? <small>{text("Requires the updated Windows launcher.", "Απαιτείται το ενημερωμένο πρόγραμμα εκκίνησης Windows.")}</small> : null}
-      </section>
-      <section aria-label="ChatGPT" className="workspace-beta-local-header-control">
-        <strong>ChatGPT</strong>
-        {localEdition ? (
-          <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
-        ) : (
-          <span>{text(
-            "Connection unconfirmed. If needed, start the server with On. Then use ChatGPT in the StudyApp Local tab.",
-            "Η σύνδεση δεν επιβεβαιώθηκε. Αν χρειάζεται, ξεκίνησε τον server με On. Έπειτα χρησιμοποίησε το ChatGPT στην καρτέλα StudyApp Local.",
-          )}</span>
-        )}
-      </section>
-    </div>
-  );
+export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat }: Props) {
+  const { text } = useLanguage();
+  const { status, busy, refresh } = connection;
+  const [open, setOpen] = useState<HeaderMenu | null>(null);
+  const [stopState, setStopState] = useState<"idle" | "stopping" | "off" | "error">("idle");
+  const root = useRef<HTMLDivElement>(null);
+  const triggers = useRef<Partial<Record<HeaderMenu, HTMLButtonElement | null>>>({});
+  const confirmed = localEdition && status != null;
+  const ready = Boolean(status?.connected && status.planUsageAuthorized);
+  const pending = status?.approvalState === "pending";
+  const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
+
+  useEffect(() => {
+    if (!open) return;
+    const activeMenu = open;
+    function dismiss(event: PointerEvent | KeyboardEvent) {
+      if (event instanceof KeyboardEvent && event.key === "Escape") {
+        setOpen(null);
+        triggers.current[activeMenu]?.focus();
+      } else if (event.type === "pointerdown" && event.target instanceof Node && !root.current?.contains(event.target)) {
+        setOpen(null);
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [open]);
+
+  async function stopServer() {
+    if (stopBlocked || busy || stopState === "stopping" || stopState === "off") return;
+    if (!window.confirm(text("Stop StudyApp Local? Active work may be interrupted.", "Να σταματήσει το StudyApp Local; Μια ενεργή εργασία μπορεί να διακοπεί."))) return;
+    setStopState("stopping");
+    try {
+      await stopStudyAppLocal();
+      setStopState("off");
+    } catch { setStopState("error"); }
+    void refresh();
+  }
+
+  function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
+    return <div className="studyapp-header-disclosure">
+      <button className="studyapp-header-pill" type="button" ref={(node) => { triggers.current[key] = node; }}
+        aria-label={`${label} · ${state}`} aria-expanded={open === key} aria-controls={`studyapp-header-${key}`}
+        onClick={() => setOpen((current) => current === key ? null : key)}>
+        <span className="studyapp-header-dot" data-tone={active ? "on" : "neutral"} aria-hidden="true" />
+        <strong>{label}</strong><span className="studyapp-header-state">{state}</span>
+      </button>
+      <section id={`studyapp-header-${key}`} aria-label={label} hidden={open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}</section>
+    </div>;
+  }
+
+  const serverState = stopState === "off" ? text("Off", "Κλειστός") : stopState === "stopping" ? text("Stopping…", "Διακοπή…")
+    : confirmed ? text("On", "Ενεργός") : localEdition && status === undefined ? text("Checking…", "Έλεγχος…") : text("Unconfirmed", "Ανεπιβεβαίωτο");
+  const chatState = pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
+    : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
+    : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
+
+  return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+  }}>
+    {disclosure("local", text("Local", "Τοπικό"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
+      <strong>{text("Local server", "Τοπικός server")}</strong>
+      {!localEdition && <a href={STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL}>{text("Start server", "Εκκίνηση server")}</a>}
+      {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
+      {confirmed || stopState === "off" || stopState === "stopping"
+        ? <button type="button" disabled={stopBlocked || Boolean(busy) || stopState === "off" || stopState === "stopping"} onClick={stopServer}>{text("Stop server", "Διακοπή server")}</button>
+        : <a href={STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL}>{text("Stop server", "Διακοπή server")}</a>}
+      {stopBlocked && <p>{pending
+        ? text("Finish or cancel ChatGPT approval first.", "Ολοκλήρωσε ή ακύρωσε πρώτα την έγκριση ChatGPT.")
+        : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}
+      {stopState === "error" && <p role="alert">{text("The stop could not be confirmed.", "Η διακοπή δεν επιβεβαιώθηκε.")}</p>}
+      {localEdition ? <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">{text("Open Web controls", "Έλεγχοι στη Web έκδοση")}</a>
+        : <p>{text("Requires the StudyApp Windows launcher.", "Απαιτείται το πρόγραμμα εκκίνησης Windows του StudyApp.")}</p>}
+    </>)}
+    {disclosure("chat", "ChatGPT", chatState, ready, <>
+      {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
+        : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
+      {onOpenChat && <button type="button" onClick={() => { setOpen(null); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
+      <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>
+    </>)}
+  </div>;
 }

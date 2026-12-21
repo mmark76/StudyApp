@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openSources } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace BETA wheel scrolls the active frame under the pointer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -72,3 +72,73 @@ While approval is pending, finish it in the browser. The Local app distinguishes
 denied, expired, and failed approval so you can retry. If the companion does not
 respond, check that the Local server is running. If the saved connection cannot
 be read, remove it using the Local app before connecting again.
+
+## Local Talk Bar
+
+Use the single Talk Bar at the bottom of the Workspace. Ollama is the default.
+Open Chat selects ChatGPT and focuses that field. ChatGPT sends only your
+current question and model after you approve plan use. LM Studio continues to
+run on your computer. Choose the provider and model in the Talk Bar. Use
+**Tools** under **Sources and Material** in the left panel to select PDFs,
+enable the study agent, search the web or open the Tools menu. The Workspace
+shows your messages on the right and replies on the left.
+Each question and each reply has its own **Copy message** button.
+In the Talk Bar, the selected model receives your message without a StudyApp
+system prompt. PDF excerpts, web results and selected filenames are sent as
+data when used.
+
+In the header, select **Local** for server actions or **ChatGPT** for connection
+and **Open Chat**. **Download for Windows** in the header links to the official
+GitHub release. Use the separately supplied ZIP to install this private pilot.
+
+### Ollama setup
+
+1. Install Ollama and a local conversation model. `qwen3:8b` is an example of a
+   model for chat and tool calling. No models are downloaded by StudyApp.
+2. Open `Start Ollama for StudyApp.bat` and leave its window open. The launcher
+   runs Ollama locally on port 11435 with cloud inference disabled for that
+   process. It leaves the normal Ollama instance on port 11434 alone. If your
+   existing server on 11434 already reports cloud disabled, StudyApp can use it
+   without the additional launcher.
+3. Open `Start StudyApp Local.bat`. Choose Ollama in the Talk Bar, then choose a
+   model. Refresh the list after starting Ollama or installing a model.
+
+### LM Studio setup
+
+1. In LM Studio, open **Model Server** (called Developer in some versions) and
+   start its server on loopback port 1234. Load a conversation model. Choose
+   one with tool calling support if you want to use Study agent.
+2. To ask about PDFs, load `text-embedding-nomic-embed-text-v1.5` in LM Studio
+   as well. Choose LM Studio in the Talk Bar and pick your loaded model.
+3. Use models loaded on this device for private material. LM Link can route
+   requests to other connected devices even when the API address is localhost.
+   Keep LM Link disconnected when you want everything processed on this PC.
+
+### Sources and tools for both runners
+
+- **Choose PDFs:** select up to eight text PDFs, 50 MB total. The selected runner
+  embeds the PDF text and retrieves up to three passages. Ollama supports
+  `bge-m3`, `embeddinggemma` or `nomic-embed-text`. The conversation model uses the passages, and the
+  Workspace shows filenames and page numbers. Scanned PDFs require OCR first.
+  The index stays in memory. An experimental similarity threshold is used.
+- **Ask for a summary:** with PDFs selected, a summary request reads the text
+  directly and bypasses the embedding search. Short selections can fit in full.
+  For longer selections, StudyApp includes up to five excerpts distributed
+  across the text and labels the answer as a summary of sampled excerpts.
+- **Ask for structured study:** say “φτιάξε δομημένη μελέτη” or “create a
+  structured study guide”. You can specify sections, key concepts, or
+  self-check questions in your message. The model's draft stays in the chat.
+- **Study agent:** a tool-capable model can use a bounded study-plan tool
+  to divide a session into recall, practice and review. It can run at most two
+  validated tool calls in a single round and has no access to the shell or your
+  filesystem. Use this checkbox only when you want the model to use tools.
+- **Search web:** set `OLLAMA_API_KEY` in the Windows environment and restart
+  StudyApp Local. Use an API key from your Ollama account. Enable Search web and
+  type the separate query you want sent to Ollama's web service. This is the
+  same search service for Ollama and LM Studio. The web service receives only
+  that query. The Workspace lists links and snippets returned by web search.
+  No key is placed in the browser or in the ZIP.
+
+You can ask using PDF sources, web sources or both. Switching modes does not
+send a request. Cancel stops the browser from waiting; the runner may finish an
+already-started inference.

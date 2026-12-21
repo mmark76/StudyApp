@@ -1,47 +1,104 @@
-import { expect, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { expect } from "@playwright/test";
 
-test("Workspace BETA keeps Info open while the pointer crosses into the popover", async ({ page }) => {
+const actionMenus = [
+  [".workspace-beta-dashboard-menu", "Help / Instructions"],
+  [".workspace-beta-phase-sources .workspace-beta-column-menu", "Library"],
+  [".workspace-beta-phase-workspace .workspace-beta-column-menu", "AI Assistant"],
+  [".workspace-beta-tools-menu", "Learning Goals"],
+] as const;
+
+for (const [selector, action] of actionMenus) {
+  test(`Workspace action menu follows the pointer: ${action}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/#/workspace-beta");
+    const menu = page.locator(selector);
+    const trigger = menu.locator(":scope > summary");
+    const contents = menu.getByRole(action === "Help / Instructions" ? "link" : "button", { name: action, exact: true });
+
+    await expect(menu).not.toHaveAttribute("open", "");
+    await trigger.hover();
+    await expect(contents).toBeVisible();
+    await trigger.click();
+    await expect(menu).toHaveAttribute("open", "");
+
+    const triggerBox = (await trigger.boundingBox())!;
+    const contentBox = (await contents.boundingBox())!;
+    // Traverse the gap with actual pointer movement rather than dispatching synthetic events.
+    await page.mouse.move(contentBox.x + contentBox.width / 2, (triggerBox.y + contentBox.y) / 2);
+    await contents.hover();
+    await expect(menu).toHaveAttribute("open", "");
+    await page.mouse.move(5, 490);
+    await expect(menu).not.toHaveAttribute("open", "");
+
+    await trigger.hover();
+    await expect(menu).toHaveAttribute("open", "");
+    await page.mouse.click(5, 490);
+    await expect(menu).not.toHaveAttribute("open", "");
+  });
+}
+
+test("About opens as a nested menu and leaving it keeps the parent open", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-
-  const menu = page.locator(".workspace-beta-info-menu");
-  const summary = menu.locator(":scope > summary");
-  const popover = page.locator(".workspace-beta-info-popover");
-
-  await summary.click();
-  await expect(popover).toBeVisible();
-
-  await page.evaluate(() => {
-    const summaryElement = document.querySelector(".workspace-beta-info-menu > summary");
-    if (!(summaryElement instanceof HTMLElement)) throw new Error("Info summary was not found");
-    summaryElement.dispatchEvent(new MouseEvent("mouseout", {
-      bubbles: true,
-      relatedTarget: document.body,
-    }));
-  });
-
-  await page.waitForTimeout(80);
-  await popover.hover();
-  await page.waitForTimeout(320);
-
-  await expect(popover).toBeVisible();
+  const menu = page.locator(".workspace-beta-dashboard-menu");
+  const about = menu.locator(".workspace-beta-dashboard-about");
+  await menu.locator(":scope > summary").hover();
+  await about.locator(":scope > summary").hover();
+  await about.getByRole("link", { name: "Privacy", exact: true }).hover();
+  await expect(about).toHaveAttribute("open", "");
+  await menu.getByRole("link", { name: "Help / Instructions", exact: true }).hover();
+  await expect(about).not.toHaveAttribute("open", "");
   await expect(menu).toHaveAttribute("open", "");
 });
 
-test("Workspace BETA menu closes with Escape and restores keyboard focus", async ({ page }) => {
+test("keyboard focus keeps a menu open and Escape restores focus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
+  const menu = page.locator(".workspace-beta-dashboard-menu");
+  const trigger = menu.locator(":scope > summary");
+  const help = menu.getByRole("link", { name: "Help / Instructions" });
 
-  const menu = page.locator(".workspace-beta-info-menu");
-  const popover = page.locator(".workspace-beta-info-popover");
-
-  await menu.locator(":scope > summary").click();
-  await expect(popover).toBeVisible();
-
-  await popover.getByRole("link", { name: "Settings" }).focus();
+  await trigger.hover();
+  await trigger.focus();
+  for (let i = 0; i < 10 && !(await help.evaluate((node) => node === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(help).toBeFocused();
+  await page.mouse.move(5, 470);
+  // Allow the close timer to elapse with the keyboard focus inside.
+  await page.waitForTimeout(300);
+  await expect(help).toBeVisible();
   await page.keyboard.press("Escape");
-
-  await expect(popover).toBeHidden();
   await expect(menu).not.toHaveAttribute("open", "");
-  await expect(menu.locator(":scope > summary")).toBeFocused();
+  await expect(trigger).toBeFocused();
+});
+
+test("Priorities content still opens explicitly", async ({ page }) => {
+  await page.goto("/#/workspace-beta");
+  const priorities = page.locator(".workspace-beta-priorities");
+  const summary = priorities.locator(":scope > summary");
+  await summary.hover();
+  await expect(priorities).not.toHaveAttribute("open", "");
+  await summary.click();
+  await page.mouse.move(4, 450);
+  await expect(priorities).toHaveAttribute("open", "");
+  await expect(priorities.getByText("Due date (optional)")).toBeVisible();
+});
+
+test.describe("touch menus", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("header and Tools use tap on their existing controls", async ({ page }) => {
+    await page.goto("/#/workspace-beta");
+    for (const selector of [".workspace-beta-dashboard-menu", ".workspace-beta-tools-menu"]) {
+      const menu = page.locator(selector);
+      const trigger = menu.locator(":scope > summary");
+      await expect(menu).not.toHaveAttribute("open", "");
+      await trigger.tap();
+      await expect(menu).toHaveAttribute("open", "");
+      await trigger.tap();
+      await expect(menu).not.toHaveAttribute("open", "");
+    }
+  });
 });

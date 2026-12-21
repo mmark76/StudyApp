@@ -45,13 +45,7 @@ export function AssistantGuidePage() {
             </section>
             <section className="ai-studio-option">
               <div className="ai-studio-option-heading">
-                <strong>3. ChatGPT App / MCP</strong>
-                <span className="assistant-comparison-status soon">{text("Coming Soon", "Σύντομα")}</span>
-              </div>
-            </section>
-            <section className="ai-studio-option">
-              <div className="ai-studio-option-heading">
-                <strong>4. StudyApp AI / API</strong>
+                <strong>3. StudyApp AI / API</strong>
                 <span className="assistant-comparison-status soon">{text("Coming Soon", "Σύντομα")}</span>
               </div>
             </section>
@@ -118,17 +112,6 @@ export function AssistantGuidePage() {
               )}
             </Link>
           </div>
-        </article>
-
-        <article className="assistant-guide-card">
-          <p className="eyebrow">{text("Coming soon", "Σύντομα")}</p>
-          <h3>ChatGPT App / MCP</h3>
-          <p>
-            {text(
-              "Use StudyApp inside ChatGPT.",
-              "Χρησιμοποίησε το StudyApp μέσα στο ChatGPT.",
-            )}
-          </p>
         </article>
 
         <article className="assistant-guide-card">

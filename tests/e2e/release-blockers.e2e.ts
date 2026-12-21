@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { expect, type Page } from "@playwright/test";
 
 interface StoredStudyState {
   progress: Array<{
@@ -20,13 +21,13 @@ const assistantUrl =
   "https://chatgpt.com/g/g-6a6b687029608191af7b26717f0a2072-studyapp-ai-assistant";
 
 const englishWelcome =
-  "Welcome to the StudyApp AI Assistant. Here you can open our dedicated assistant in ChatGPT to understand difficult learning material, create clear summaries, build effective flashcards, prepare multiple-choice quizzes, or complete a custom study request. More AI options, including ChatGPT App / MCP and StudyApp AI, are planned for future versions. Press Start to begin.";
+  "Welcome to the StudyApp AI Assistant. Here you can open our dedicated assistant in ChatGPT to understand difficult learning material, create clear summaries, build effective flashcards, prepare multiple-choice quizzes, or complete a custom study request. StudyApp AI is planned for a future version. Press Start to begin.";
 
 const englishWelcomeFirstSentence =
   "Welcome to the StudyApp AI Assistant.";
 
 const greekWelcome =
-  "Καλώς ήρθες στον Βοηθό AI του StudyApp. Από εδώ μπορείς να ανοίξεις τον ειδικό βοηθό μας στο ChatGPT, για να κατανοήσεις δύσκολο υλικό, να δημιουργήσεις σαφείς περιλήψεις, αποτελεσματικές κάρτες μελέτης, κουίζ πολλαπλής επιλογής ή να εκτελέσεις ένα προσαρμοσμένο αίτημα μελέτης. Περισσότερες επιλογές AI, όπως το ChatGPT App / MCP και το StudyApp AI, προγραμματίζονται για μελλοντικές εκδόσεις. Πάτησε «Έναρξη» για να ξεκινήσεις.";
+  "Καλώς ήρθες στον Βοηθό AI του StudyApp. Από εδώ μπορείς να ανοίξεις τον ειδικό βοηθό μας στο ChatGPT, για να κατανοήσεις δύσκολο υλικό, να δημιουργήσεις σαφείς περιλήψεις, αποτελεσματικές κάρτες μελέτης, κουίζ πολλαπλής επιλογής ή να εκτελέσεις ένα προσαρμοσμένο αίτημα μελέτης. Το StudyApp AI προγραμματίζεται για μελλοντική έκδοση. Πάτησε «Έναρξη» για να ξεκινήσεις.";
 
 const cards = [
   {
@@ -328,7 +329,8 @@ test("PWA update toast is compact, localized, responsive, and user-controlled", 
   const footerBox = await page.locator(".app-footer").boundingBox();
   expect(desktopBox).not.toBeNull();
   expect(desktopBox?.width).toBeGreaterThanOrEqual(340);
-  expect(desktopBox?.width).toBeLessThanOrEqual(410);
+  const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(desktopBox?.width).toBeLessThanOrEqual(22 * rootSize);
   expect(desktopBox?.width).toBeLessThan(640);
   expect((desktopBox?.x ?? 0) + (desktopBox?.width ?? 0))
     .toBeLessThanOrEqual(1270);
@@ -519,8 +521,11 @@ test("Assistant welcome types accessibly without moving its actions", async ({
 
   await expect(panel.locator(".assistant-typewriter-cursor")).toHaveCount(1);
 
-  const initialActionsBox = await actions.boundingBox();
-  expect(initialActionsBox).not.toBeNull();
+  const actionTop = () => actions.evaluate((element) =>
+    element.getBoundingClientRect().top
+    - element.closest(".assistant-content")!.firstElementChild!.getBoundingClientRect().top,
+  );
+  const initialActionsTop = await actionTop();
 
   await page.waitForFunction(
     ({ selector, expectedText }) =>
@@ -533,8 +538,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   const firstSentenceRenderedAt = await page.evaluate(() => performance.now());
   expect(firstSentenceRenderedAt - typingStartedAt).toBeGreaterThan(1_500);
 
-  const typingActionsBox = await actions.boundingBox();
-  expect(typingActionsBox?.y).toBeCloseTo(initialActionsBox?.y ?? 0, 0);
+  expect(await actionTop()).toBeCloseTo(initialActionsTop, 0);
 
   await page.waitForTimeout(250);
   await expect(visual).toHaveText(englishWelcomeFirstSentence);
@@ -549,8 +553,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   await expect(visual).toHaveText(englishWelcome);
   await expect(englishSkip).toBeDisabled();
   await expect(panel.locator(".assistant-typewriter-cursor")).toHaveCount(0);
-  const completedActionsBox = await actions.boundingBox();
-  expect(completedActionsBox?.y).toBeCloseTo(initialActionsBox?.y ?? 0, 0);
+  expect(await actionTop()).toBeCloseTo(initialActionsTop, 0);
 
   const start = panel.getByRole("link", { name: "Start", exact: true });
   await expect(start).toBeVisible();
@@ -786,16 +789,15 @@ test("Other AI options and Back provide exactly two Assistant screens", async ({
       "Follow guided steps to prepare your study session in ChatGPT.",
     ),
   ).toHaveCount(0);
-  await expect(dialog.getByText("ChatGPT App / MCP")).toBeVisible();
+  await expect(dialog.getByText("ChatGPT App / MCP")).toHaveCount(0);
   await expect(dialog.getByText("StudyApp AI", { exact: true })).toBeVisible();
   await expect(dialog.locator(".assistant-mode-status.available")).toHaveText(
     "Available",
   );
-  await expect(dialog.locator(".assistant-mode-status.soon")).toHaveCount(2);
+  await expect(dialog.locator(".assistant-mode-status.soon")).toHaveCount(1);
   const comingSoonOptions = dialog.locator("button.assistant-mode-card");
-  await expect(comingSoonOptions).toHaveCount(2);
+  await expect(comingSoonOptions).toHaveCount(1);
   await expect(comingSoonOptions.nth(0)).not.toHaveAttribute("href");
-  await expect(comingSoonOptions.nth(1)).not.toHaveAttribute("href");
 
   await dialog
     .getByRole("button", { name: "Back to Study with ChatGPT" })
@@ -984,7 +986,7 @@ test("Assistant provides equivalent English and Greek screens", async ({
     }),
   ).toBeVisible();
   await expect(greekDialog.getByText("Διαθέσιμο")).toBeVisible();
-  await expect(greekDialog.getByText("Σύντομα")).toHaveCount(2);
+  await expect(greekDialog.getByText("Σύντομα")).toHaveCount(1);
   assertNoApplicationErrors();
 });
 
@@ -1374,7 +1376,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
 
   await accent.evaluate((element) => {
     const select = element as HTMLSelectElement;
-    select.value = "blue";
+    select.value = "emerald";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     select.value = "purple";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1395,7 +1397,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
     window.__STUDYAPP_E2E_LOCAL_WRITE__?.releasePending?.();
   });
   await expect(page.getByText("Changes saved on this device.")).toBeVisible();
-  await expect(accent).toHaveValue("blue");
+  await expect(accent).toHaveValue("emerald");
 
   await page.evaluate(() => {
     const control = window.__STUDYAPP_E2E_LOCAL_WRITE__ ??= {};
@@ -1417,7 +1419,7 @@ test("appearance writes expose pending, success, and truthful failure states", a
 
   await page.reload();
   await expect(accent).toBeEnabled();
-  await expect(accent).toHaveValue("blue");
+  await expect(accent).toHaveValue("emerald");
   assertNoApplicationErrors();
 });
 

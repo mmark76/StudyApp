@@ -28,11 +28,13 @@ export function CloudLinkForm({
   existingLinks,
   linksBlocked = false,
   onMessage,
+  onSaved,
 }: {
   destination: MaterialDestination;
   existingLinks: readonly StudyMaterialLink[];
   linksBlocked?: boolean;
   onMessage: (message: string) => void;
+  onSaved?: (link: StudyMaterialLink) => void;
 }) {
   const { language, text } = useLanguage();
   const [url, setUrl] = useState("");
@@ -80,6 +82,7 @@ export function CloudLinkForm({
       setUploadedLink(item);
       clearDraft();
       onMessage(text("Link added.", "Ο σύνδεσμος προστέθηκε."));
+      onSaved?.(item);
     } catch {
       onMessage(text("Enter a valid web link.", "Γράψε έγκυρο σύνδεσμο."));
     } finally {

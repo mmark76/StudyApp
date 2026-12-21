@@ -8,6 +8,9 @@ const requiredCompanionFiles = [
   "openai_connection.py",
   "requirements-chatgpt-plan.txt",
   "server.py",
+  "local_model.py",
+  "studyapp_ollama.py",
+  "studyapp_lm_study.py",
   "install-studyapp-local-launcher.ps1",
   "setup-chatgpt-connection.ps1",
   "stop-studyapp-local.ps1",
@@ -46,6 +49,7 @@ async function requireFile(path) {
 
 await requireFile(join(root, "dist", "index.html"));
 await requireFile(join(root, "Start StudyApp Local.bat"));
+await requireFile(join(root, "Start Ollama for StudyApp.bat"));
 await requireFile(join(root, "Stop StudyApp Local Server.bat"));
 await requireFile(join(root, "Enable Launch Button.bat"));
 await requireFile(join(root, "Disable Launch Button.bat"));
@@ -66,6 +70,7 @@ await cp(join(root, "local-companion"), join(output, "local-companion"), {
   },
 });
 await cp(join(root, "Start StudyApp Local.bat"), join(output, "Start StudyApp Local.bat"));
+await cp(join(root, "Start Ollama for StudyApp.bat"), join(output, "Start Ollama for StudyApp.bat"));
 await cp(join(root, "Stop StudyApp Local Server.bat"), join(output, "Stop StudyApp Local Server.bat"));
 await cp(join(root, "Enable Launch Button.bat"), join(output, "Enable Launch Button.bat"));
 await cp(join(root, "Disable Launch Button.bat"), join(output, "Disable Launch Button.bat"));

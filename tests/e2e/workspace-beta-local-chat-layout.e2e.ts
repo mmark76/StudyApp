@@ -1,4 +1,4 @@
-import { openAgent, openAiOptions } from "./workspace-dashboard";
+import { openLocalChat } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test("Local direct chat keeps RAG unavailable and the composer reachable at 100% zoom", async ({ page }) => {
@@ -20,15 +20,10 @@ test("Local direct chat keeps RAG unavailable and the composer reachable at 100%
     await page.evaluate((theme) => document.documentElement.setAttribute("data-workspace-theme", theme), viewport.theme);
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
 
-    await openAiOptions(page);
-    const studio = page.locator(".workspace-beta-phase-workspace");
-    const localMode = page.getByRole("button", { name: /Sign in with ChatGPT/u });
-    await localMode.click();
-    await openAgent(page);
-    const inputBar = studio.locator(".workspace-local-chat-input-bar");
-    await expect(studio.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
-    await expect(studio.getByText("RAG is still under construction and not available.")).toBeVisible();
-    await expect(inputBar.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
+    await openLocalChat(page);
+    const studio = page.getByRole("region", { name: "Workspace", exact: true });
+    await expect(studio.getByRole("textbox", { name: "Talk Bar" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Choose PDFs", exact: true })).toHaveCount(0);
     await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
   }
 });

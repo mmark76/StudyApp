@@ -1,4 +1,4 @@
-import { openAgent, openAiOptions } from "./workspace-dashboard";
+import { openLocalChat, openLocalChatMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -13,9 +13,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openLocalMode(page: import("@playwright/test").Page) {
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  return page.locator(".workspace-beta-phase-workspace");
+  await openLocalChatMenu(page);
+  return page.getByRole("region", { name: "ChatGPT", exact: true });
 }
 
 test("Local AI Studio connects and disconnects without leaving the workspace", async ({ page }) => {
@@ -48,14 +47,14 @@ test("Local AI Studio connects and disconnects without leaving the workspace", a
   expect(statusBox).not.toBeNull();
   expect(buttonBox).not.toBeNull();
   expect(buttonBox!.x - (statusBox!.x + statusBox!.width)).toBeLessThan(16);
-  await openAgent(page);
-  await expect(studio.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
-  await expect(studio.locator("iframe[name=studyapp-workspace-workspace]")).toHaveCount(0);
+  await openLocalChat(page);
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
+  await expect(page.locator("iframe[name=studyapp-workspace-workspace]")).toHaveCount(0);
+  await openLocalChatMenu(page);
 
   await studio.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(studio.getByRole("button", { name: /Sign in with ChatGPT/u })).toBeVisible();
-  await expect(studio.getByRole("textbox", { name: "Message ChatGPT" })).toHaveCount(0);
-  await expect(studio.locator(".workspace-beta-ai-options")).toBeVisible();
+  await expect(page.getByLabel("AI provider")).toHaveValue("ollama");
+  await expect(page.getByLabel("AI provider").locator('option[value="chatgpt"]')).toBeDisabled();
 });
 
 test("Disconnect reports an unconfirmed remote revocation", async ({ page }) => {
@@ -87,9 +86,9 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   });
 
   await page.goto("/#/workspace-beta");
-  const studio = await openLocalMode(page);
-  await openAgent(page);
-  await expect(studio.getByText("RAG is still under construction and not available.")).toBeVisible();
+  const studio = page.getByRole("region", { name: "Workspace", exact: true });
+  await openLocalChat(page);
+  await expect(page.getByRole("button", { name: "Choose PDFs", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -108,11 +107,9 @@ test("Connected chat sends a text-only question with the same Send button", asyn
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await openAgent(page);
-  await studio.getByRole("textbox", { name: "Message ChatGPT" }).fill("Explain selective attention");
-  await studio.getByRole("button", { name: "Send", exact: true }).click();
+  await openLocalChat(page);
+  await studio.getByRole("textbox", { name: "Talk Bar" }).fill("Explain selective attention");
+  await studio.getByRole("button", { name: "Send to ChatGPT", exact: true }).click();
   await expect(studio.getByText("Attention is selective.")).toBeVisible();
   expect(requestCount).toBe(1);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -138,15 +135,13 @@ test("Connected chat selects a discovered model and refreshes after an account c
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await openAgent(page);
+  await openLocalChat(page);
   const selector = studio.getByRole("combobox", { name: "Model" });
   await expect(selector).toBeEnabled();
-  await expect(selector.locator("option")).toHaveText(["Model A", "Model B"]);
+  await expect(selector.locator('option:not([value=""])')).toHaveText(["Model A", "Model B"]);
   await selector.selectOption("model-b");
-  await studio.getByRole("textbox", { name: "Message ChatGPT" }).fill("Question");
-  await studio.getByRole("button", { name: "Send", exact: true }).click();
+  await studio.getByRole("textbox", { name: "Talk Bar" }).fill("Question");
+  await studio.getByRole("button", { name: "Send to ChatGPT", exact: true }).click();
   await expect(studio.getByText("Answer", { exact: true })).toBeVisible();
   expect(sentModel).toBe("model-b");
 
@@ -154,7 +149,7 @@ test("Connected chat selects a discovered model and refreshes after an account c
   connectionId = "account-two";
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(selector).toHaveValue("model-c");
-  await expect(selector.locator("option")).toHaveText(["Model C"]);
+  await expect(selector.locator('option:not([value=""])')).toHaveText(["Model C"]);
 });
 
 test("Unavailable model keeps the draft and reloads the account catalog", async ({ page }) => {
@@ -172,13 +167,11 @@ test("Unavailable model keeps the draft and reloads the account catalog", async 
 
   await page.goto("/#/workspace-beta");
   const studio = page.locator(".workspace-beta-phase-workspace");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await openAgent(page);
-  const question = studio.getByRole("textbox", { name: "Message ChatGPT" });
+  await openLocalChat(page);
+  const question = studio.getByRole("textbox", { name: "Talk Bar" });
   await expect(studio.getByRole("combobox", { name: "Model" })).toHaveValue("model-a");
   await question.fill("Keep this question");
-  await studio.getByRole("button", { name: "Send", exact: true }).click();
+  await studio.getByRole("button", { name: "Send to ChatGPT", exact: true }).click();
   await expect(studio.getByText("Selected model is no longer available. Choose a model and try again.")).toBeVisible();
   await expect(question).toHaveValue("Keep this question");
   await expect(studio.getByRole("combobox", { name: "Model" })).toHaveValue("model-b");
@@ -241,10 +234,10 @@ for (const [outcome, message] of [
     const studio = await openLocalMode(page);
     const connect = studio.getByRole("button", { name: "Connect", exact: true });
     await connect.click();
-    await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("Finish approval in your browser");
+    await expect(studio.getByRole("status")).toContainText("Finish approval in your browser");
     await expect(connect).toHaveCount(0);
     approvalState = outcome;
-    await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText(message);
+    await expect(studio.getByRole("status")).toContainText(message);
     await expect(connect).toBeEnabled();
   });
 }
@@ -264,14 +257,14 @@ test("unavailable companion and unreadable connection offer different recovery",
 
   await page.goto("/#/workspace-beta");
   let studio = await openLocalMode(page);
-  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("StudyApp Local isn’t responding.");
+  await expect(studio.getByRole("status")).toContainText("StudyApp Local isn’t responding.");
   await expect(studio.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
   available = true;
   await studio.getByRole("button", { name: "Check again", exact: true }).click();
-  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("The saved ChatGPT connection can’t be read.");
+  await expect(studio.getByRole("status")).toContainText("The saved ChatGPT connection can’t be read.");
   await studio.getByRole("button", { name: "Remove saved connection", exact: true }).click();
   studio = await openLocalMode(page);
-  await expect(studio.locator(".workspace-local-connection-controls").getByRole("status")).toContainText("ChatGPT disconnected");
+  await expect(studio.getByRole("status")).toContainText("ChatGPT disconnected");
   await expect(studio.getByRole("button", { name: "Prepare connection", exact: true })).toBeEnabled();
 });
 

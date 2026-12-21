@@ -1,0 +1,268 @@
+"""Ollama inference on verified loopback; web search uses a separate HTTPS request."""
+import http.client
+import json
+import math
+import os
+import re
+from urllib.parse import urlsplit
+
+from local_model import LocalModelError, LocalModelTimeout, request_runner
+
+LOCAL_PORTS = (11435, 11434)
+EMBED_MODELS = ("bge-m3", "embeddinggemma", "nomic-embed-text")
+MAX_WEB_RESPONSE = 512_000
+MODEL_NAME = re.compile(r"[A-Za-z0-9._/-]+(?::[A-Za-z0-9._-]+)?\Z")
+PLAN_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "plan_study_session",
+        "description": "Divide a study session into recall, practice and review, using the available minutes.",
+        "parameters": {
+            "type": "object",
+            "properties": {"minutes": {"type": "integer", "minimum": 10, "maximum": 180}},
+            "required": ["minutes"], "additionalProperties": False,
+        },
+    },
+}
+
+
+def local_only(port: int) -> bool:
+    try:
+        policy = request_runner(port, "/api/status", timeout=2).get("cloud")
+    except LocalModelError:
+        return False
+    return isinstance(policy, dict) and policy.get("disabled") is True
+
+
+def local_port() -> int:
+    for port in LOCAL_PORTS:
+        if local_only(port):
+            return port
+    raise LocalModelError("Open Start Ollama for StudyApp.bat, then refresh models.")
+
+
+def is_local_name(name: object) -> bool:
+    return (isinstance(name, str) and len(name) <= 200 and MODEL_NAME.fullmatch(name) is not None
+            and not name.lower().endswith((":cloud", "-cloud"))
+            and not name.lower().startswith("ollama.com/"))
+
+
+def model_names(port: int) -> list[str]:
+    items = request_runner(port, "/api/tags").get("models")
+    if not isinstance(items, list):
+        raise LocalModelError("Ollama returned an invalid model list.")
+    return sorted({item["name"] for item in items if isinstance(item, dict)
+                   and is_local_name(item.get("name")) and not item.get("remote_host") and not item.get("remote_model")})
+
+
+def models() -> dict:
+    names = [name for name in model_names(local_port()) if name.partition(":")[0] not in EMBED_MODELS]
+    return {"models": names, "webReady": web_ready()}
+
+
+def web_ready() -> bool:
+    return bool(os.environ.get("OLLAMA_API_KEY", "").strip())
+
+
+def check_model(port: int, name: object, capability: str) -> dict:
+    if not is_local_name(name):
+        raise LocalModelError("Choose a local Ollama model.")
+    try:
+        info = request_runner(port, "/api/show", {"model": name})
+    except LocalModelError:
+        raise LocalModelError(f"Install {name} in Ollama, then try again.") from None
+    caps = info.get("capabilities")
+    if (info.get("remote_model") or info.get("remote_host") or not isinstance(caps, list)
+            or capability not in caps):
+        raise LocalModelError(f"Choose a local Ollama model with {capability} support.")
+    return info
+
+
+def embed(body: dict) -> dict:
+    items = body.get("input")
+    if (not isinstance(items, list) or not 1 <= len(items) <= 12
+            or any(not isinstance(item, str) or not 0 < len(item.strip()) <= 1000 or len(item) > 1000
+                   for item in items)):
+        raise LocalModelError("Select a valid batch of PDF excerpts.")
+    port = local_port()
+    installed = model_names(port)
+    preferred = body.get("model")
+    candidates = [name for base in EMBED_MODELS for name in installed if name.partition(":")[0] == base]
+    if preferred is not None and preferred not in candidates:
+        raise LocalModelError("The embedding model changed. Re-select the PDFs and try again.")
+    if not candidates:
+        raise LocalModelError("Install bge-m3, embeddinggemma or nomic-embed-text in Ollama for PDF search.")
+    model = preferred if preferred is not None else candidates[0]
+    check_model(port, model, "embedding")
+    try:
+        vectors = request_runner(port, "/api/embed", {"model": model, "input": items, "truncate": True}, timeout=90).get("embeddings")
+    except LocalModelTimeout:
+        raise LocalModelError(f"Ollama took too long to index the PDF with {model}. Try fewer or smaller PDFs.") from None
+    except LocalModelError:
+        raise LocalModelError(f"Ollama could not index the PDF with {model}. Check the Ollama window and try again.") from None
+    if not isinstance(vectors, list) or len(vectors) != len(items):
+        raise LocalModelError("Ollama returned invalid PDF embeddings.")
+    width = len(vectors[0]) if isinstance(vectors[0], list) else 0
+    if not 1 <= width <= 4096 or any(not isinstance(v, list) or len(v) != width or
+            any(type(n) not in (int, float) or not -1e6 <= n <= 1e6 or not math.isfinite(n) for n in v)
+            or not any(v) for v in vectors):
+        raise LocalModelError("Ollama returned invalid PDF embeddings.")
+    return {"model": model, "vectors": vectors}
+
+
+def search_web(query: str) -> list[dict]:
+    key = os.environ.get("OLLAMA_API_KEY", "").strip()
+    if not key:
+        raise LocalModelError("Set OLLAMA_API_KEY for the StudyApp Local server to use web search.")
+    connection = http.client.HTTPSConnection("ollama.com", timeout=12)
+    try:
+        connection.request("POST", "/api/web_search", json.dumps({"query": query, "max_results": 3}),
+                           {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+        response = connection.getresponse()
+        data = response.read(MAX_WEB_RESPONSE + 1)
+        if response.status != 200 or len(data) > MAX_WEB_RESPONSE:
+            raise LocalModelError("Ollama web search failed. Check the API key, connection and account limits.")
+        result = json.loads(data)
+    except (OSError, ValueError, http.client.HTTPException):
+        raise LocalModelError("Ollama web search could not be completed.") from None
+    finally:
+        connection.close()
+    rows = result.get("results") if isinstance(result, dict) else None
+    if not isinstance(rows, list):
+        raise LocalModelError("Ollama web search returned invalid results.")
+    sources = []
+    for row in rows[:3]:
+        if not isinstance(row, dict):
+            continue
+        title, url, content = (row.get(key) for key in ("title", "url", "content"))
+        if not all(isinstance(value, str) and value.strip() for value in (title, url, content)) or len(url) > 2000:
+            continue
+        try:
+            address = urlsplit(url)
+            if address.scheme not in {"http", "https"} or not address.hostname or address.username is not None:
+                continue
+        except ValueError:
+            continue
+        sources.append({"type": "web", "title": title[:200], "url": url, "text": content[:1200]})
+    return sources
+
+
+def pdf_sources(items: object, overview: str | None = None) -> list[dict]:
+    limit = 5 if overview else 3
+    if not isinstance(items, list) or len(items) > limit:
+        raise LocalModelError(f"Select up to {limit} PDF excerpts.")
+    sources = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise LocalModelError("The PDF excerpt is invalid.")
+        title, page, text = (item.get(key) for key in ("title", "page", "text"))
+        if (not isinstance(title, str) or not 0 < len(title) <= 240 or type(page) is not int or page < 1
+                or not isinstance(text, str) or not text.strip() or len(text) > 1000):
+            raise LocalModelError("The PDF excerpt is invalid.")
+        sources.append({"type": "pdf", "title": title, "page": page, "text": text})
+    return sources
+
+
+def run_tool(name: str, args: dict) -> dict:
+    if name == "plan_study_session" and args.keys() == {"minutes"}:
+        minutes = args["minutes"]
+        if type(minutes) is int and 10 <= minutes <= 180:
+            recall, practice = minutes // 4, minutes // 2
+            return {"recall_minutes": recall, "practice_minutes": practice, "review_minutes": minutes - recall - practice}
+    raise LocalModelError("The model requested an unsupported study tool or invalid arguments.")
+
+
+def chat(port: int, model: str, messages: list[dict], tools: list[dict]) -> dict:
+    if not local_only(port):
+        raise LocalModelError("Ollama is no longer running in local-only mode.")
+    payload = {"model": model, "messages": messages, "stream": False}
+    if tools:
+        payload["tools"] = tools
+    try:
+        message = request_runner(port, "/api/chat", payload, timeout=180).get("message")
+    except LocalModelTimeout:
+        raise LocalModelError(f"Ollama did not finish its answer with {model} in three minutes. Try qwen3:4b or a shorter question.") from None
+    except LocalModelError:
+        raise LocalModelError(f"Ollama could not generate an answer with {model}. Check the Ollama window and try a smaller model.") from None
+    if not isinstance(message, dict):
+        raise LocalModelError("Ollama did not return a usable reply.")
+    return message
+
+
+def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[str] | None]:
+    question, agent = body.get("message"), body.get("agent")
+    if not isinstance(question, str) or not question.strip() or len(question) > 4000 or type(agent) is not bool:
+        raise LocalModelError("Enter a valid study question.")
+    overview = body.get("pdfOverview")
+    if overview not in (None, "complete", "sampled"):
+        raise LocalModelError("The PDF coverage value is invalid.")
+    selected = pdf_sources(body.get("passages", []), overview)
+    if overview and not selected:
+        raise LocalModelError("Select a PDF with readable text to summarize.")
+    web_query = body.get("webQuery")
+    if web_query is not None and (not isinstance(web_query, str) or not web_query.strip()
+                                 or len(web_query) > 300 or body.get("confirmWeb") is not True):
+        raise LocalModelError("Confirm the specific web query before searching.")
+    filenames = body.get("selectedPdfs")
+    if filenames is not None and (not isinstance(filenames, list) or len(filenames) > 8
+                                  or any(not isinstance(name, str) or not 0 < len(name) <= 255 for name in filenames)):
+        raise LocalModelError("The selected PDF list is invalid.")
+    return question, agent, selected, web_query, filenames
+
+
+def study_messages(question: str, selected: list[dict], web_query: str | None,
+                   filenames: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    web = search_web(web_query.strip()) if web_query is not None else []
+    if web_query is not None and not web:
+        raise LocalModelError("No usable web sources were found. Try a more specific search query.")
+    sources = selected + web
+    for index, source in enumerate(sources, start=1):
+        source["id"] = index
+    context = {"question": question}
+    if sources:
+        context["sources"] = sources
+    if filenames is not None:
+        context["selectedPdfs"] = filenames
+    content = json.dumps(context, ensure_ascii=False) if len(context) > 1 else question
+    return [{"role": "user", "content": content}], sources
+
+
+def study_reply(answer: dict, sources: list[dict], provider: str) -> dict:
+    reply = answer.get("content")
+    reply = reply.strip() if isinstance(reply, str) else ""
+    while re.match(r"<think\s*>", reply, re.IGNORECASE):
+        end = re.search(r"</think\s*>", reply, re.IGNORECASE)
+        reply = reply[end.end():].lstrip() if end else ""
+    if not reply:
+        raise LocalModelError(f"{provider} returned no final answer. Try rephrasing the question or choosing another model.")
+    return {"answer": reply[:12000], "sources": sources}
+
+
+def ask(body: dict) -> dict:
+    question, agent, selected, web_query, filenames = study_request(body)
+    model = body.get("model")
+    port = local_port()
+    info = check_model(port, model, "completion")
+    if agent and "tools" not in info["capabilities"]:
+        raise LocalModelError("Choose an Ollama model with tool support, or turn off Study agent.")
+    messages, sources = study_messages(question, selected, web_query, filenames)
+    tools = [PLAN_TOOL] if agent else []
+    answer = chat(port, model, messages, tools)
+    calls = answer.get("tool_calls") or []
+    if calls:
+        if not agent or not isinstance(calls, list) or len(calls) > 2:
+            raise LocalModelError("The model requested too many tools or tools were turned off.")
+        normalized, results = [], []
+        for call in calls:
+            function = call.get("function") if isinstance(call, dict) else None
+            if not isinstance(function, dict) or not isinstance(function.get("arguments"), dict):
+                raise LocalModelError("The model returned an invalid study tool request.")
+            name, args = function.get("name"), function["arguments"]
+            result = run_tool(name, args)
+            normalized.append({"function": {"name": name, "arguments": args}})
+            results.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
+        follow_up = [*messages, {"role": "assistant", "content": "", "tool_calls": normalized}, *results]
+        answer = chat(port, model, follow_up, [])
+        if answer.get("tool_calls"):
+            raise LocalModelError("The study agent reached its tool limit.")
+    return study_reply(answer, sources, "Ollama")

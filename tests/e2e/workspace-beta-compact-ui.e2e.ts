@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("approved knowledge views stay compact and readable in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -153,9 +154,9 @@ test("AI Studio and tool controls remain contained at desktop width", async ({ p
   await page.goto("/#/workspace-beta");
   await openAiOptions(page);
   await openTools(page);
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(4);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
-  await expect(page.locator(".workspace-beta-tools-grid > button").first().locator("small")).toHaveCSS("font-weight", "400");
+  await expect(page.locator(".workspace-beta-tools-grid > button").first()).toHaveAttribute("title", /.+/u);
   const overflow = await page.locator(".workspace-beta-phase-one-grid").evaluate((element) =>
     element.scrollWidth - element.clientWidth,
   );

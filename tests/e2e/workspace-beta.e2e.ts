@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAbout, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace BETA keeps three functional columns and existing routes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -12,7 +13,7 @@ test("Workspace BETA keeps three functional columns and existing routes", async 
 
   await openTools(page);
   const progressTool = page.getByRole("button", { name: "Progress", exact: true });
-  await expect(progressTool).toContainText("View practice results. Backup, restore and archive open separately.");
+  await expect(progressTool).toHaveAttribute("title", "View practice results. Backup, restore and archive open separately.");
   await progressTool.click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute("src", "/#/progress?workspace=beta");
   const progressWorkspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
@@ -26,7 +27,14 @@ test("Workspace BETA keeps three functional columns and existing routes", async 
 });
 
 test("Workspace BETA keeps the release download label compact", async ({ page }) => {
+  const downloadUrl = "https://github.com/mmark76/StudyApp/releases/download/v1.5.24/StudyApp-Local-Windows-Stable-v1.5.24.zip";
+  await page.route("https://api.github.com/repos/mmark76/StudyApp/releases/latest", (route) => route.fulfill({ json: {
+    tag_name: "v1.5.24",
+    assets: [{ name: "StudyApp-Local-Windows-Stable-v1.5.24.zip", browser_download_url: downloadUrl }],
+  } }));
   await page.goto("/#/workspace-beta");
+  await expect(page.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", downloadUrl);
+  await expect(page.locator(".workspace-beta-dashboard-menu .workspace-beta-local-download")).toHaveCount(0);
   await openAppMenu(page);
   const downloads = page.locator(".workspace-beta-header .workspace-beta-local-download");
   await expect(downloads).toHaveCount(1);
@@ -36,7 +44,8 @@ test("Workspace BETA keeps the release download label compact", async ({ page })
       fontSize: parseFloat(getComputedStyle(element).fontSize),
       fontWeight: getComputedStyle(element).fontWeight,
     }));
-    expect(style.fontSize).toBeLessThanOrEqual(12);
+    const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(style.fontSize).toBeLessThanOrEqual(0.67 * rootSize);
     expect(style.fontWeight).toBe("600");
   }
 });

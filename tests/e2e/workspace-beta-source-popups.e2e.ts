@@ -1,5 +1,6 @@
-import { openAgent, openSources, openSourcesMenu, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { openSources, openSourcesMenu, openTools } from "./workspace-dashboard";
+import { expect } from "@playwright/test";
 
 test("Sources actions open their existing workflows in the centered modal", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -38,8 +39,6 @@ test("Workspace tools still open in the upper central Workspace", async ({ page 
   await expect(page.locator(".workspace-beta-info-modal")).toHaveCount(0);
   await expect(page.locator(".workspace-beta-central-content")).toBeVisible();
   await expect(page.locator(".workspace-beta-persistent-agent")).toHaveCount(0);
-  await openAgent(page);
-  await expect(page.locator(".workspace-beta-persistent-agent")).toBeVisible();
 });
 
 
@@ -57,7 +56,8 @@ test("dashboard shortcuts reuse Library, Structured Study and Split PDF routes",
   await openTools(page);
   const splitPdf = page.getByRole("button", { name: "Split PDF Tool", exact: true });
   await splitPdf.click();
+  await expect(splitPdf).toBeHidden();
   await expect(modal.locator("iframe")).toHaveAttribute("src", "/#/tools");
   await modal.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(splitPdf).toBeFocused();
+  await expect(page.locator(".workspace-beta-tools-menu > summary")).toBeFocused();
 });

@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAbout, openAppMenu, openSources } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 const chaptersHeader =
   "Chapter number,Chapter title,What should you learn?,Key points,Important terms";

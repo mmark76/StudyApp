@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("local development shows the informational notice without loading analytics", async ({
   page,

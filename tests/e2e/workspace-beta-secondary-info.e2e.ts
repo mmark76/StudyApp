@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
   await page.goto("/#/workspace-beta");
@@ -10,9 +11,21 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
   await expect(modal).toBeVisible();
   await expect(frame.getByRole("heading", { name: "Compare AI options", exact: true })).toBeVisible();
   await expect(frame.getByRole("columnheader", { name: /1\. Custom GPT \/ Plugin/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader", { name: /2\. Sign in with ChatGPT/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader", { name: /3\. StudyApp AI \/ API/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader")).toHaveCount(4);
+  await expect(frame.getByText(/MCP/u)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/workspace-beta$/u);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(modal).toHaveCount(0);
+  await openAppMenu(page);
+  await page.getByRole("button", { name: "GR", exact: true }).press("Enter");
+  await page.locator(".workspace-beta-dashboard-menu > summary").press("Escape");
+  await openWorkspaceMenu(page);
+  await page.getByRole("button", { name: "Σύγκριση επιλογών AI" }).press("Enter");
+  await expect(frame.getByRole("heading", { name: "Σύγκριση επιλογών AI" })).toBeVisible();
+  await expect(frame.getByRole("columnheader")).toHaveCount(4);
+  await expect(frame.getByText(/MCP/u)).toHaveCount(0);
 });
 
 test("Workspace BETA Settings applies appearance changes without losing active work", async ({ page }) => {
@@ -20,12 +33,14 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
-  await openAppMenu(page);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const settings = page.locator("footer").getByRole("link", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await settings.press("Enter");
   const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
-  await frame.getByLabel("Accent colour").selectOption("blue");
-  await expect.poll(() => page.locator("html").getAttribute("data-color-scheme")).toBe("blue");
+  await frame.getByLabel("Accent colour").selectOption("emerald");
+  await expect.poll(() => page.locator("html").getAttribute("data-color-scheme")).toBe("emerald");
   await page.getByRole("button", { name: "Close" }).click();
+  await expect(settings).toBeFocused();
   await expect(active).toHaveAttribute("src", "/#/core-knowledge?view=goals");
 });
 

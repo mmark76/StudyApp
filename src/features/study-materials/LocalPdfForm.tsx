@@ -34,10 +34,12 @@ export function LocalPdfForm({
   destination,
   files,
   onMessage,
+  onSaved,
 }: {
   destination: MaterialDestination;
   files: readonly LocalStudyFile[];
   onMessage: (message: string) => void;
+  onSaved?: (file: LocalStudyFile) => void;
 }) {
   const { language, text } = useLanguage();
   const [file, setFile] = useState<File | null>(null);
@@ -111,6 +113,7 @@ export function LocalPdfForm({
       setUploadedFile({ id: item.id, title: item.title, fileName: item.fileName });
       clearDraft();
       onMessage(text("File added.", "Το αρχείο προστέθηκε."));
+      onSaved?.(item);
     } catch (error) {
       onMessage(
         language === "en" && error instanceof LocalFilePolicyError
