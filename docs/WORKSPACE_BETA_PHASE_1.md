@@ -64,3 +64,14 @@ unavailable until its separate redesign is approved. This Phase 1 PR does not
 perform or approve that packaged release test.
 
 StudyApp Local can request launch of a separately installed Writer & Translator from a user-configured folder. The Tools control requires confirmation and does not copy or send study material to the Writer. The web edition does not launch local programs.
+
+## Current workspace interaction
+
+Web and Windows Local use the same three-panel layout. The center keeps the
+Talk Bar and conversation mounted while a tool is open. Sources and Tools are
+on the left. Each tool opens a modal; tools with separate creation flows expose
+manual and AI choices in the same modal. The shared Local file selector supplies
+file-backed tools without attaching a document to ordinary ChatGPT messages.
+The existing per-action confirmation remains required before ChatGPT receives
+extracted text. Web keeps browser Library access under Saved materials and does
+not call Windows companion APIs; Local-only actions are identified in the tool.

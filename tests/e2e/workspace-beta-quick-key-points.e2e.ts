@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -34,7 +35,11 @@ test("quick Key Points reuses a selected file and sends ChatGPT excerpts only on
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const keyPoints = page.getByRole("region", { name: "AI key points", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Key Points", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Key Points", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const keyPoints = toolDialog.getByRole("region", { name: "AI key points", exact: true });
   await expect(keyPoints.getByText("Key points source: geometry.txt")).toBeVisible();
   const create = keyPoints.getByRole("button", { name: "Create key points with AI" });
   page.once("dialog", async (dialog) => {
@@ -67,7 +72,7 @@ test("quick Key Points reuses a selected file and sends ChatGPT excerpts only on
   await expect(keyPoints.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Key points: geometry.txt", summary: points })]);
   await keyPoints.getByRole("button", { name: "Open Key Points", exact: true }).click();
-  const player = page.frameLocator("iframe[title='Key Points workspace']");
+  const player = toolDialog.frameLocator("iframe");
   await player.getByRole("button", { name: /Open chapter .* — Key points: geometry\.txt/ }).click();
   const chapter = player.getByRole("dialog");
   for (const point of points) await expect(chapter.getByText(point)).toBeVisible();
@@ -90,7 +95,11 @@ test("quick Ollama Key Points uses only the selected local endpoint", async ({ p
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
-  const keyPoints = page.getByRole("region", { name: "AI key points", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Key Points", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Key Points", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const keyPoints = toolDialog.getByRole("region", { name: "AI key points", exact: true });
   await keyPoints.getByRole("button", { name: "Create key points with AI" }).click();
   await expect(keyPoints.getByText(points[0])).toBeVisible();
   expect(externalCalls).toBe(0);

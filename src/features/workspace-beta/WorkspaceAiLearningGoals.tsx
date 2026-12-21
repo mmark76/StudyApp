@@ -2,40 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanGoals, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseLearningGoals, learningGoalsPrompt, sampleGoalExcerpts, saveGeneratedLearningGoals, type LearningGoalDraft } from "./generatedLearningGoals";
-import { extractLocalStudyChunks, isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
+import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-export function WorkspaceAiLearningGoals({ files, provider, model, connected, connectionId, openGoals }: {
-  files: File[]; provider: StudyProvider; model: string; connected: boolean;
+export function WorkspaceAiLearningGoals({ file, provider, model, connected, connectionId, openGoals }: {
+  file: File | null; provider: StudyProvider; model: string; connected: boolean;
   connectionId?: string | null; openGoals: () => void;
 }) {
   const { text, language } = useLanguage();
-  const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ title: string; goals: LearningGoalDraft[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const previousProvider = useRef(provider);
   const active = useRef<AbortController | null>(null);
   const saveActive = useRef(false);
 
   useEffect(() => {
-    const changed = previousProvider.current !== provider;
-    previousProvider.current = provider;
-    // Keep an explicitly selected source on provider changes. The separate
-    // goals file never enters the ordinary ChatGPT composer.
-    if (!changed || files.length) {
-      if (provider !== "chatgpt") setFile(files.length === 1 ? files[0] : null);
-    }
-  }, [provider, files]);
-  useEffect(() => {
     setPending(false);
     return () => { active.current?.abort(); active.current = null; };
   }, [provider, model, connected, connectionId, file]);
-  useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file]);
+  useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
 
   const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
   const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
@@ -89,21 +78,12 @@ export function WorkspaceAiLearningGoals({ files, provider, model, connected, co
     finally { saveActive.current = false; setSaving(false); }
   }
 
-  if (!file && provider !== "chatgpt" && !saved) return null;
   return <section className="workspace-beta-study-material" aria-label={text("AI learning goals", "Στόχοι μάθησης με AI")}>
-    {!file && provider === "chatgpt" && <label>
-      {text("Choose file for learning goals only", "Επιλογή αρχείου μόνο για στόχους μάθησης")}
-      <input type="file" accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
-        if (event.currentTarget.files?.[0]) setFile(event.currentTarget.files[0]);
-        event.currentTarget.value = "";
-      }} />
-    </label>}
+    {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Learning goals source", "Πηγή στόχων μάθησης")}: {file.name}</p>
       <button type="button" className="button secondary" disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create learning goals with AI", "Δημιούργησε στόχους μάθησης με AI")}</button>
-      {provider === "chatgpt" && <button type="button" className="button secondary" disabled={saving}
-        onClick={() => setFile(null)}>{text("Clear learning goals source", "Αφαίρεση πηγής στόχων μάθησης")}</button>}
       <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama uses up to three sampled excerpts on this computer.", "Το Ollama χρησιμοποιεί έως τρία αποσπάσματα σε αυτόν τον υπολογιστή.")

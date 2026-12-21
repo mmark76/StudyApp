@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -34,7 +35,11 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await tools.locator("input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const summary = page.getByRole("region", { name: "AI summary", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const summary = toolDialog.getByRole("region", { name: "AI summary", exact: true });
   await expect(summary.getByText("Summary source: biology.txt")).toBeVisible();
   const create = summary.getByRole("button", { name: "Create summary with AI" });
   page.once("dialog", async (dialog) => {
@@ -66,9 +71,8 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await summary.getByRole("button", { name: "Save summary", exact: true }).click();
   await expect(summary.getByText("Saved locally in Library → Summaries.")).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Summary: biology.txt", generatedSummary: true })]);
-  await tools.locator(".workspace-beta-tools-menu > summary").click();
-  await tools.getByRole("button", { name: "Summary of Uploaded Material" }).click();
-  await expect(page.locator("iframe[title='Summary of Uploaded Material workspace']")).toHaveAttribute("src", "/#/summary?workspace=beta");
+  await toolDialog.getByRole("button", { name: "Manual", exact: true }).click();
+  await expect(toolDialog.locator("iframe")).toHaveAttribute("src", "/#/summary?workspace=beta");
 });
 
 test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async ({ page }) => {
@@ -88,7 +92,11 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
-  const summary = page.getByRole("region", { name: "AI summary", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const summary = toolDialog.getByRole("region", { name: "AI summary", exact: true });
   await summary.getByRole("button", { name: "Create summary with AI" }).click();
   await expect(summary.getByText("Sampled summary: 1 of 1 readable excerpts, not a full-document summary.")).toBeVisible();
   expect(externalCalls).toBe(0);
