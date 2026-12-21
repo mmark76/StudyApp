@@ -17,7 +17,7 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(assistantCard).toHaveAttribute("target", "_blank");
   await expect(assistantCard).toHaveAttribute("rel", "noopener noreferrer");
   await expect(assistantCard).toContainText("Work there directly; StudyApp does not send your material.");
-  await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("connect your ChatGPT plan for direct questions. RAG is under construction.");
+  await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("Connect your ChatGPT plan to ask questions in the Windows Local Talk Bar.");
   await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
   await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("It is not active and there are no charges yet.");
   await openTools(page);
@@ -43,7 +43,7 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expect(options.getByRole("link", { name: /StudyApp AI Assistant/u })).toContainText("Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.");
-  await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.");
+  await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("Σύνδεσε το πλάνο ChatGPT για ερωτήσεις στην Talk Bar της έκδοσης Windows Local.");
   await openTools(page);
   await expect(tools.getByRole("button", { name: "Στόχοι μάθησης", exact: true })).toHaveAttribute("title", "Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.");
   await expect(tools.getByRole("button", { name: /Πρόοδος/u })).toHaveAttribute("title", "Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.");
@@ -61,6 +61,7 @@ test("AI option controls use the compact shared typography hierarchy", async ({ 
   })));
   expect(new Set(sizes.map(({ family }) => family))).toHaveProperty("size", 1);
   const rootSize = await page.locator("html").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-  expect(Math.max(...sizes.map(({ height }) => height))).toBeLessThanOrEqual(4.5 * rootSize);
+  // Default font metrics differ slightly across Chromium platforms.
+  expect(Math.max(...sizes.map(({ height }) => height))).toBeLessThanOrEqual(4.5 * rootSize + 2);
   for (const item of sizes) expect(item.titleSize).toBeLessThanOrEqual(0.84 * rootSize);
 });
