@@ -48,7 +48,7 @@ export function WorkspaceLocalStudyTools({ talk, tools, status, source, onSource
       {talk.fileError && <span role="alert">{talk.fileError}</span>}
       </>}
     </fieldset>
-    {sourceError && <p role="alert">{sourceError}</p>}
+    {sourceError && (talk.provider === "chatgpt" || !talk.fileError) && <p role="alert">{sourceError}</p>}
     {status && <p role="status">{status}</p>}
   </section>;
 }

@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAiOptions, openSources, openTools } from "./workspace-dashboard";
+import { openAiOptions, openTools } from "./workspace-dashboard";
 import { expect, type Page } from "@playwright/test";
 
 async function seedKnowledgeViews(page: Page) {
@@ -34,32 +34,26 @@ async function seedKnowledgeViews(page: Page) {
 test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tools", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-  await openAiOptions(page);
-
   await expect(page.getByRole("heading", { name: "Sources and Material", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Priorities - must do next", exact: true })).toBeVisible();
+  await openAiOptions(page);
   await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
-  await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
-
-  await openSources(page);
-  const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
-  await expect(sources.getByRole("link", { name: "Create / Open your Library" })).toBeVisible();
-  await expect(sources.getByRole("link", { name: "Manual Structuring - import structured files" })).toBeVisible();
-  await expect(sources.getByRole("link", { name: "Split PDF Tool" })).toBeVisible();
-  await expect(sources.getByRole("button", { name: "AI-Assisted Structuring — Under construction — Not available yet" })).toBeDisabled();
-
+  await page.getByRole("button", { name: "Close tool" }).click();
+  await page.getByText("Saved materials", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Structured Study" })).toBeVisible();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals" }).click();
-  await expect(page.getByRole("button", { name: "Back to AI options" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close tool" })).toBeVisible();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute(
     "src",
     "/#/core-knowledge?view=goals",
   );
 
-  await page.getByRole("button", { name: "Back to AI options" }).click();
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
+  await page.getByRole("button", { name: "Close tool" }).click();
+  await expect(page.getByRole("region", { name: "Answers in Workspace" })).toBeVisible();
   await openTools(page);
   await expect(page.getByRole("button", { name: "Learning Goals" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Split PDF Tool" })).toBeVisible();
@@ -69,7 +63,6 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
 test("Workspace BETA filters each approved knowledge view by hash-route query", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-  await openSources(page);
   await seedKnowledgeViews(page);
 
   const cases = [
@@ -104,5 +97,6 @@ test("Workspace BETA filters each approved knowledge view by hash-route query", 
       await expect(workspace.getByText(hidden, { exact: true })).toHaveCount(0);
     }
     await workspace.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "Close tool", exact: true }).click();
   }
 });

@@ -536,7 +536,9 @@
   outline-offset: -2px;
 }
 
-.workspace-beta-left-work { min-block-size: 0; overflow: auto; }
+.workspace-beta-left-work { display: flex; flex-direction: column; min-block-size: 0; }
+.workspace-beta-left-work > .studyapp-left-tools { max-block-size: none; }
+.workspace-beta-left-work > .workspace-beta-ai-options-trigger { align-self: flex-start; flex-shrink: 0; }
 .workspace-beta-ai-options-trigger { margin: .35rem .65rem; }
 .workspace-beta-tool-dialog {
   box-sizing: border-box;

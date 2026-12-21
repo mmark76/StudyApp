@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAiOptions, openAppMenu, openTools, openWorkspaceMenu } from "./workspace-dashboard";
+import { openAiOptions, openAppMenu, openTools } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 const assistantUrl =
@@ -16,18 +16,18 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(assistantCard).toHaveAttribute("href", assistantUrl);
   await expect(assistantCard).toHaveAttribute("target", "_blank");
   await expect(assistantCard).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(assistantCard).toContainText("Work there directly; StudyApp does not send your material.");
-  await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("Connect your ChatGPT plan to ask questions in the Windows Local Talk Bar.");
+  await expect(assistantCard).toContainText("StudyApp does not send your material.");
+  await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("Available in Windows Local only");
   await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
-  await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("It is not active and there are no charges yet.");
+  await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("Coming soon");
+  await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openTools(page);
   const tools = page.locator(".workspace-beta-tools-grid");
   await expect(tools.getByRole("button", { name: "Learning Goals", exact: true })).toHaveAttribute("title", "View goals in imported practice chapters.");
   await expect(tools.getByRole("button", { name: "Summary of Uploaded Material", exact: true })).toHaveAttribute("title", "Choose Library files or chapters to summarize.");
   await expect(tools.getByRole("button", { name: /Progress/u })).toHaveAttribute("title", "View practice results. Backup, restore and archive open separately.");
 
-  await openWorkspaceMenu(page);
-  await page.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").press("Escape");
+  await openAiOptions(page);
   await assistantCard.evaluate((element) => {
     element.addEventListener("click", (event) => event.preventDefault(), { once: true });
   });
@@ -35,15 +35,18 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(options).toBeVisible();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveCount(0);
 
-  await openWorkspaceMenu(page);
+  await openAiOptions(page);
   await page.getByRole("button", { name: "Compare AI options" }).click();
   await expect(page.locator(".workspace-beta-info-modal")).toBeVisible();
 
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
-  await expect(options.getByRole("link", { name: /StudyApp AI Assistant/u })).toContainText("Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.");
-  await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("Σύνδεσε το πλάνο ChatGPT για ερωτήσεις στην Talk Bar της έκδοσης Windows Local.");
+  await openAiOptions(page);
+  await expect(options.getByRole("link", { name: /StudyApp AI Assistant/u })).toContainText("Το StudyApp δεν στέλνει το υλικό σου.");
+  await expect(options.getByRole("button", { name: /Σύνδεση με ChatGPT/u })).toContainText("Διαθέσιμο μόνο στο Windows Local");
+  await page.getByRole("button", { name: "Κλείσιμο εργαλείου", exact: true }).click();
   await openTools(page);
   await expect(tools.getByRole("button", { name: "Στόχοι μάθησης", exact: true })).toHaveAttribute("title", "Δες στόχους σε εισαγμένα κεφάλαια εξάσκησης.");
   await expect(tools.getByRole("button", { name: /Πρόοδος/u })).toHaveAttribute("title", "Δες αποτελέσματα εξάσκησης. Αντίγραφα, επαναφορά και αρχείο ανοίγουν ξεχωριστά.");

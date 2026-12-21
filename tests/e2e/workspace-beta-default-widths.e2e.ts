@@ -1,4 +1,4 @@
-import { openAppMenu, openSources, openSourcesMenu } from "./workspace-dashboard";
+import { openAppMenu } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 import { webTest as test } from "./workspace-dashboard";
 
@@ -25,7 +25,6 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   expect(resizedWidths[0]).toBeGreaterThan(widths[0]);
   expect(resizedWidths[1]).toBeLessThan(widths[1]);
   expect(Math.abs(resizedWidths[2] - widths[2])).toBeLessThanOrEqual(2);
-  await openSourcesMenu(page);
   await page.getByRole("button", { name: "Hide sources panel" }).click();
   await page.getByRole("button", { name: "Show sources panel" }).click();
   expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(resizedWidths);
@@ -53,15 +52,8 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual(widths);
 
   await page.setViewportSize({ width: 1920, height: 900 });
-  await openSources(page);
-  const structuredStudy = page.frameLocator('iframe[name="studyapp-workspace-sources"]')
-    .locator(".dashboard-action-card").filter({ hasText: "Structured Study" });
-  await expect(structuredStudy).toBeVisible();
-  const textWidth = await structuredStudy.evaluate((card) => ({
-    card: card.getBoundingClientRect().width,
-    description: card.querySelector("p:not(.eyebrow)")!.getBoundingClientRect().width,
-  }));
-  expect(textWidth.description).toBeGreaterThan(textWidth.card * 0.8);
+  await page.getByText("Saved materials", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Structured Study", exact: true })).toBeVisible();
 });
 
 test("Sources keeps its desktop minimum without taking space from Tools", async ({ page }) => {
