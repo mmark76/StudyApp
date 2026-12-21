@@ -53,7 +53,7 @@ type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
 type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/summary" | "/progress";
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
-type WorkspaceView = "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
+type WorkspaceView = "writer" | "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
 
 interface ResizeDragState {
   divider: WorkspaceDivider;
@@ -77,7 +77,7 @@ const panelRoutes: Record<WorkspacePanelId, string> = {
 };
 
 const workspaceTools: ReadonlyArray<{
-  id: Exclude<WorkspaceView, "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
+  id: Exclude<WorkspaceView, "writer" | "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
   english: string;
   greek: string;
   icon: WorkspaceMenuIconName;
@@ -907,10 +907,11 @@ export function WorkspaceBetaPage() {
             selectWorkspaceView("roadmap", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
-          <button disabled={!localEdition || writerLaunching} onClick={(event) => {
-            const trigger = event.currentTarget;
-            void launchWriter().then((launched) => { if (launched) closeWorkspaceMenu(trigger); });
-          }} title={text("Available in StudyApp Local only.", "Διαθέσιμο μόνο στο StudyApp Local.")} type="button"><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>
+          <button type="button" onClick={(event) => {
+            selectWorkspaceView("writer", event.currentTarget);
+            setWriterLaunchMessage("");
+            closeWorkspaceMenu(event.currentTarget);
+          }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>
         </div>
         <div className="workspace-beta-tools-availability">
           <button className="workspace-beta-nav-link" onClick={(event) => {
@@ -1026,7 +1027,7 @@ export function WorkspaceBetaPage() {
               </div>
               {sourcesPanelExpanded && <div className="workspace-beta-sources-body workspace-beta-left-work" id="workspace-beta-sources-content">
                 {localEdition
-                  ? <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage}
+                  ? <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status=""
                       source={toolSource} onSourceChange={setToolSource} />
                   : <section className="studyapp-left-tools" aria-label="Tools">
                     {toolsMenu}
@@ -1101,6 +1102,7 @@ export function WorkspaceBetaPage() {
                   : workspaceView === "roadmap" ? text("Study Roadmaps", "Χάρτες μελέτης")
                   : workspaceView === "pdf-search" ? text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")
                   : workspaceView === "local" ? text("ChatGPT connection", "Σύνδεση ChatGPT")
+                  : workspaceView === "writer" ? "Writer & Translator"
                   : text("Sources and Material", "Πηγές και Υλικό")}
               </h3>
               <button className="button secondary" type="button" onClick={closeTool}>{text("Close tool", "Κλείσιμο εργαλείου")}</button>
@@ -1116,6 +1118,12 @@ export function WorkspaceBetaPage() {
                 <a className="workspace-beta-nav-link" href={STUDYAPP_LOCAL_PROTOCOL_URL}>{text("Open StudyApp Local", "Άνοιγμα StudyApp Local")}</a>
                 <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</button>
               </div>)
+            : workspaceView === "writer" ? <div className="workspace-beta-study-material">
+              <p>{text("Writer & Translator is a separate Windows application. No study material is transferred.", "Ο Writer & Translator είναι ξεχωριστή εφαρμογή Windows. Δεν μεταφέρεται υλικό μελέτης.")}</p>
+              {localEdition ? <button className="button secondary" type="button" disabled={writerLaunching} onClick={() => void launchWriter()}>{text("Open Writer & Translator", "Άνοιγμα Writer & Translator")}</button>
+                : <p>{text("Available in StudyApp Local for Windows.", "Διαθέσιμο στο StudyApp Local για Windows.")}</p>}
+              {writerLaunchMessage && <p role="status">{writerLaunchMessage}</p>}
+            </div>
             : workspaceView === "pdf-search" ? (localEdition ? <WorkspacePdfSearch />
               : <p>{text("This search uses LM Studio in StudyApp Local for Windows.", "Η αναζήτηση χρησιμοποιεί το LM Studio στο StudyApp Local για Windows.")}</p>)
             : workspaceView === "add-material" ? <WorkspaceAddMaterial onSaved={(material) => {
