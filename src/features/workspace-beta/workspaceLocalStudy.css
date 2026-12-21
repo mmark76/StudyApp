@@ -557,3 +557,6 @@
 .workspace-beta-tool-modes [aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
 .workspace-beta-tool-frame { min-inline-size: 0; block-size: min(62dvh, 37rem); }
 .workspace-beta-tool-frame > iframe { inline-size: 100%; block-size: 100%; border: 0; }
+
+.workspace-beta-phase-one .workspace-beta-static-title { padding-block-start: .55rem; }
+.workspace-beta-phase-one .workspace-beta-static-title > h2 { display: inline; margin-block: 0; }

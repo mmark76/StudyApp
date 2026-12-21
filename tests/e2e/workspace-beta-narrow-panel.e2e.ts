@@ -16,6 +16,7 @@ test("narrow Workspace panels wrap in English, Greek, light and dark themes", as
   await expectContained(page);
   await openAiOptions(page);
   await expectContained(page);
+  await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openTools(page);
   await expectContained(page);
   await openAppMenu(page);

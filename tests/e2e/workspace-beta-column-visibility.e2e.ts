@@ -2,7 +2,7 @@ import { webTest as test } from "./workspace-dashboard";
 import { openTools } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
-test("the Sources, Timeline and AI Agent panels collapse without losing active work", async ({ page }) => {
+test("the Sources and Timeline collapse without losing the Talk Bar draft", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
   await openTools(page);
@@ -12,6 +12,8 @@ test("the Sources, Timeline and AI Agent panels collapse without losing active w
   await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
   const sourcesPanel = page.locator(".workspace-beta-phase-sources");
   await page.getByRole("button", { name: "Close tool" }).click();
+  const talk = page.getByRole("textbox", { name: "Talk Bar" });
+  await talk.fill("Unsent draft stays here");
   const sourceControls = sourcesPanel.locator(".studyapp-left-tools");
   const hideSources = page.getByRole("button", { name: "Hide sources panel", exact: true });
   const hideSourcesIcon = hideSources.locator(".workspace-beta-column-symbol");
@@ -31,7 +33,6 @@ test("the Sources, Timeline and AI Agent panels collapse without losing active w
   await expect(sourcesPanel.locator(".workspace-beta-side-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(activeFrame).toHaveCount(0);
   await expect(sourceControls).toBeHidden();
-  await expect(activeFrame).toHaveCount(0);
   const showSources = page.getByRole("button", { name: "Show sources panel", exact: true });
   await expect(showSources.locator(".workspace-beta-column-symbol")).toBeVisible();
   await showSources.click();
@@ -43,7 +44,8 @@ test("the Sources, Timeline and AI Agent panels collapse without losing active w
   await expect(toolsPanel.locator(".workspace-beta-side-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(toolsBody).toBeAttached();
   await expect(toolsBody).toBeHidden();
-  await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
+  await expect(activeFrame).toHaveCount(0);
+  await expect(talk).toHaveValue("Unsent draft stays here");
   const showTools = page.getByRole("button", { name: "Show Timeline panel", exact: true });
   await expect(showTools.locator(".workspace-beta-column-symbol")).toBeVisible();
   await showTools.click();

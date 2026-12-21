@@ -303,7 +303,7 @@ export function WorkspaceBetaPage() {
 
   function handleTalkCommand(destination: TalkDestination, trigger: HTMLElement) {
     if (destination === "library") openInfoModal("/library", trigger);
-    else selectWorkspaceView(destination);
+    else selectWorkspaceView(destination, trigger);
   }
 
   function openAiOptions() {
@@ -898,7 +898,7 @@ export function WorkspaceBetaPage() {
     const toolsBody = (
       <div className="workspace-beta-tools-body">
         <div className="workspace-beta-tools-grid">
-          <button type="button" onClick={(event) => {
+          <button type="button" title={text("Find excerpts in selected PDFs with LM Studio.", "Βρες αποσπάσματα σε επιλεγμένα PDF με LM Studio.")} onClick={(event) => {
             selectWorkspaceView("pdf-search", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="document" /><span>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</span></button>

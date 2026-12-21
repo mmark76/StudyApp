@@ -161,6 +161,8 @@ for (const theme of ["light", "dark"] as const) {
     expect((await elementContrast(goal)).text).toBeGreaterThanOrEqual(4.5);
     await toolsTrigger.focus();
     await page.keyboard.press("Tab");
+    await expect(tools.getByRole("button", { name: "Search selected PDFs", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(goal).toBeFocused();
     const colors = await elementContrast(goal);
     expect(colors.visibleFocus).toBe(true);
