@@ -12,7 +12,6 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
-import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
@@ -37,6 +36,8 @@ import {
   WRITER_FOLDER_KEY,
   STUDYAPP_LOCAL_PROTOCOL_URL,
 } from "../../infrastructure/local-companion/localCompanionClient";
+
+import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
 
 type WorkspacePanelId = "sources" | "knowledge" | "practice" | "ai";
 type WorkspaceDivider = 0 | 1 | 2;
