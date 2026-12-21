@@ -74,7 +74,7 @@ export function LocalChatGptConnectionControls({ connection, buttonClassName, on
         });
       }}>{actionLabel}</button>}
       {setupStarted && status?.preparationRequired !== false && <p role="status">{text(
-        "This optional ChatGPT setup installs a component for this StudyApp folder. Finish it in the Windows setup window, restart from the same folder, then select Prepare connection again.",
+        "This optional ChatGPT setup installs a component for this StudyApp folder. Finish installation in the Windows setup window. Then restart StudyApp Local and select Prepare connection again. Use the same folder.",
         "Η προαιρετική ρύθμιση ChatGPT εγκαθιστά ένα στοιχείο για αυτόν τον φάκελο του StudyApp. Ολοκλήρωσέ τη στο παράθυρο Windows, ξεκίνα ξανά από τον ίδιο φάκελο και πάτησε Προετοιμασία σύνδεσης.",
       )}</p>}
       {status?.revocationUnconfirmed && <p role="alert">{text(
