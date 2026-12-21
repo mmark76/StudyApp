@@ -72,6 +72,10 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   await player.getByRole("button", { name: /Open chapter .* — Learning goals: biology\.txt/ }).click();
   const chapter = player.getByRole("dialog");
   for (const objective of objectives) await expect(chapter.getByText(objective)).toBeVisible();
+  await expect(quiz).toBeHidden();
+  await page.getByRole("button", { name: "Back to Workspace", exact: true }).click();
+  await expect(quiz.getByText(/Saved in a new practice chapter/)).toBeVisible();
+  expect(calls).toHaveLength(1);
 });
 
 test("quick Ollama Learning Goals uses only the selected local endpoint", async ({ page }) => {
