@@ -2,16 +2,7 @@
 
 A bilingual, local-first personal knowledge and learning application.
 
-## Get StudyApp Local
-
-The [public website](https://studyapp.markellosecosystem.com/) is a Windows
-download and setup page, not a hosted StudyApp workspace. Download and extract
-the entire Windows ZIP, then run `Start StudyApp Local.bat` (Python 3 required).
-See the [Windows setup guide](local-companion/README.md). Local/PWA build code
-is retained; publishing the public download page does not migrate or erase
-existing browser data or change the Windows package.
-
-## Historical production checkpoint
+## Current status
 
 StudyApp v1.0.0 is **release verified** in production as of 2026-08-20.
 
