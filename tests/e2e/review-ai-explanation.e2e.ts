@@ -106,7 +106,7 @@ test("Ollama Review stays local with tools disabled", async ({ page }) => {
     route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
   await page.route("**/api/local-model/ollama/ask", (route) => {
     local++;
-    expect(route.request().postDataJSON()).toEqual({ model: "offline-model", agent: false,
+    expect(route.request().postDataJSON()).toEqual({ model: "offline-model", agent: false, passages: [],
       message: expect.stringContaining(JSON.stringify({ question: card.question, answer: card.answer })) });
     return route.fulfill({ json: { answer: explanation } });
   });
