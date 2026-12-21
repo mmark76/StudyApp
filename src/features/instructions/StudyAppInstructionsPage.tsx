@@ -25,7 +25,7 @@ function InstructionSteps({ steps }: { steps: readonly InstructionStep[] }) {
   );
 }
 
-export function StudyAppInstructionsPage() {
+export function StudyAppInstructionsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { text } = useLanguage();
   const completeWorkflowSteps: readonly InstructionStep[] = [
     {
@@ -160,21 +160,21 @@ export function StudyAppInstructionsPage() {
   ];
 
   return (
-    <div className="instructions-page stack-lg">
+    <div className="instructions-page stack-lg" id="study-material-import">
       <header className="content-panel instructions-hero">
         <p className="eyebrow">
           {text("StudyApp instructions", "Οδηγίες StudyApp")}
         </p>
-        <h2>
+        {embedded ? <h3>{text("Study Material Import", "Εισαγωγή υλικού μελέτης")}</h3> : <h2>
           {text(
             "How to add AI-generated study material to StudyApp",
             "Πώς να προσθέσεις στο StudyApp υλικό από τον Βοηθό AI",
           )}
-        </h2>
+        </h2>}
         <p className="instructions-introduction">
           {text(
-            "For structured study in the Workspace, choose a PDF under Tools and ask Ollama or LM Studio in the Talk Bar. If you already have practice CSV files, use the import steps below.",
-            "Για δομημένη μελέτη στο Workspace, επίλεξε PDF από τα Tools και ζήτησέ τη από το Ollama ή το LM Studio στην Talk Bar. Αν έχεις ήδη αρχεία CSV για εξάσκηση, ακολούθησε τα παρακάτω βήματα εισαγωγής.",
+            "For structured study in the Workspace, choose a supported study file under Tools and ask Ollama or LM Studio in the Talk Bar. If you already have practice CSV files, use the import steps below.",
+            "Για δομημένη μελέτη στο Workspace, επίλεξε υποστηριζόμενο αρχείο μελέτης από τα Tools και ζήτησέ τη από το Ollama ή το LM Studio στην Talk Bar. Αν έχεις ήδη αρχεία CSV για εξάσκηση, ακολούθησε τα παρακάτω βήματα εισαγωγής.",
           )}
         </p>
         <aside

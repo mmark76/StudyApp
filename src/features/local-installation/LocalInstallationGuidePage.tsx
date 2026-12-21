@@ -1,5 +1,6 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import "./LocalInstallationGuidePage.css";
+import { LocalPortGuidance } from "./LocalPortNote";
 
 interface GuideStep {
   title: string;
@@ -68,10 +69,10 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
-      title: text("Questions about selected PDFs", "Ερωτήσεις για επιλεγμένα PDF"),
+      title: text("Questions about selected study files", "Ερωτήσεις για επιλεγμένα αρχεία μελέτης"),
       description: text(
-        "ChatGPT receives only your question, with store: false. To ask about selected PDFs, choose Ollama or LM Studio.",
-        "Το ChatGPT λαμβάνει μόνο την ερώτησή σου, με store: false. Για ερωτήσεις σχετικά με τα επιλεγμένα PDF, διάλεξε Ollama ή LM Studio.",
+        "ChatGPT receives only your question, with store: false. To ask about selected PDF, DOCX, PPTX, TXT or Markdown files, choose Ollama or LM Studio.",
+        "Το ChatGPT λαμβάνει μόνο την ερώτησή σου, με store: false. Για ερωτήσεις σχετικά με επιλεγμένα PDF, DOCX, PPTX, TXT ή Markdown, διάλεξε Ollama ή LM Studio.",
       ),
     },
   ];
@@ -161,6 +162,7 @@ export function LocalInstallationGuidePage() {
         <GuideSteps steps={updateSteps} />
       </section>
 
+      <LocalPortGuidance />
     </main>
   );
 }

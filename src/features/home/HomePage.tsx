@@ -218,13 +218,13 @@ export function HomePage() {
           </article>
 
           <article className="home-secondary-card">
-            <h3>{text("Important Info", "Σημαντικές πληροφορίες")}</h3>
+            <h3>{text("User Guide", "Οδηγός χρήσης")}</h3>
             <p>{text(
               "Privacy, backups, limitations and other important StudyApp information.",
               "Απόρρητο, αντίγραφα ασφαλείας, περιορισμοί και άλλες σημαντικές πληροφορίες του StudyApp.",
             )}</p>
             <Link className="button secondary" to="/important-info">
-              {text("Important Info", "Σημαντικές πληροφορίες")}
+              {text("User Guide", "Οδηγός χρήσης")}
             </Link>
           </article>
         </div>

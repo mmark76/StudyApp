@@ -47,16 +47,15 @@ const secondaryNavigation = [
   },
   {
     to: "/important-info",
-    en: "Important Info",
-    el: "Σημαντικές πληροφορίες",
+    en: "User Guide",
+    el: "Οδηγός χρήσης",
     matches: ["/important-info"],
   },
 ] as const;
 
 const footerNavigation = [
   ["/legal/license", "License", "Άδεια"],
-  ["/legal/privacy", "Privacy", "Απόρρητο"],
-  ["/legal/analytics", "Analytics information", "Πληροφορίες analytics"],
+  ["/legal/privacy", "Privacy & Analytics", "Απόρρητο & Analytics"],
   ["/legal/copyright", "Copyright protected", "Πνευματικά δικαιώματα"],
 ] as const;
 

@@ -63,7 +63,7 @@ destination without embedded credentials, a custom port, query parameters or a
 fragment. The link uses `noopener noreferrer`. StudyApp does not access or zoom
 the external cross-origin page.
 
-The Assistant guide links to the permanent bilingual `/instructions` page for
+The User Guide includes the same bilingual manual import instructions; the Assistant guide retains the permanent `/instructions` link for
 the manual generated-file workflow. Files remain in ChatGPT or on the user's
 device until the user downloads them and explicitly uses the existing StudyApp
 controls. StudyApp does not receive files from ChatGPT automatically. For a new

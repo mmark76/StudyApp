@@ -36,7 +36,7 @@ The approved stable top-level model is:
 Home → Sources → Practice → AI Studio
 ```
 
-with `Split PDF Tool` and `Important Info` as secondary navigation.
+with `Split PDF Tool` and `User Guide` as secondary navigation.
 
 The completed stable UI reference is preserved at branch
 `stable/ui-final-2026-08-19`, commit
@@ -49,7 +49,7 @@ Sources             = Library source material + Structured Study
 Practice            = practice content, flashcards, review, quiz and progress
 AI Studio           = StudyApp AI Assistant now; MCP and paid API later
 Split PDF Tool      = local PDF utility
-Important Info      = supporting product, privacy and usage information
+User Guide      = supporting product, privacy and usage information
 ```
 
 Library and Structured Study remain meaningful subareas inside Sources rather

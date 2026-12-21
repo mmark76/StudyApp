@@ -29,7 +29,7 @@ import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
 import { WorkspaceReleaseArchive } from "./WorkspaceReleaseArchive";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
-import { LocalPortNote } from "../local-installation/LocalPortNote";
+import { StopStudyAppLocalLink } from "../local-installation/LocalPortNote";
 import {
   isStudyAppLocalEdition,
   openWriterFromFolder,
@@ -676,9 +676,9 @@ export function WorkspaceBetaPage() {
       : infoModalRoute === "/instructions"
         ? text("StudyApp instructions", "Οδηγίες StudyApp")
         : infoModalRoute === "/local-installation-guide"
-          ? text("Installation Guide", "Οδηγός εγκατάστασης")
+          ? text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")
         : infoModalRoute === "/important-info"
-          ? text("Important Info", "Σημαντικές πληροφορίες")
+          ? text("User Guide", "Οδηγός χρήσης")
           : infoModalRoute === "/library"
             ? text("Library", "Βιβλιοθήκη")
             : infoModalRoute === "/study/theory"
@@ -939,25 +939,23 @@ export function WorkspaceBetaPage() {
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                <LocalPortNote noteIcon={<WorkspaceMenuIcon name="info" />} stopIcon={<WorkspaceMenuIcon name="stop" />} showStop={!localEdition} />
+                {!localEdition && <StopStudyAppLocalLink icon={<WorkspaceMenuIcon name="stop" />} />}
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
-                }} to="/local-installation-guide"><WorkspaceMenuIcon name="book" />{text("Installation Guide", "Οδηγός εγκατάστασης")}</Link>
+                }} to="/local-installation-guide"><WorkspaceMenuIcon name="book" />{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</Link>
                 <div className="workspace-beta-menu-language"><WorkspaceMenuIcon name="language" /><LanguageSwitcher /></div>
                 {!localEdition ? <button className="workspace-beta-release-archive-trigger" onClick={(event) => openReleaseArchive(event.currentTarget)} type="button"><WorkspaceMenuIcon name="archive" />{text("ZIP versions", "Εκδόσεις ZIP")}</button> : null}
                 <a className="workspace-beta-ecosystem-link" href="https://markellosecosystem.com/" rel="noopener noreferrer" target="_blank"><WorkspaceMenuIcon name="external" />{text("Back to markellosecosystem", "Πίσω στο markellosecosystem")}</a>
-                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/instructions", event.currentTarget); }} to="/instructions"><WorkspaceMenuIcon name="help" />{text("Help / Instructions", "Βοήθεια / Οδηγίες")}</Link>
+                <Link onClick={(event) => { event.preventDefault(); openInfoModal("/important-info", event.currentTarget); }} to="/important-info"><WorkspaceMenuIcon name="help" />{text("User Guide", "Οδηγός χρήσης")}</Link>
                 <WorkspaceThemeToggle icon={<WorkspaceMenuIcon name="theme" />} />
                 <WorkspaceHoverMenu className="workspace-beta-dashboard-about">
                   <summary>{text("About", "Σχετικά")}</summary>
                   <div>
-                    <Link onClick={(event) => { event.preventDefault(); openInfoModal("/important-info", event.currentTarget); }} to="/important-info"><WorkspaceMenuIcon name="info" />{text("Important Info", "Σημαντικές πληροφορίες")}</Link>
                     <a href="mailto:markellos.markides@gmail.com?subject=StudyApp%20Feedback"><WorkspaceMenuIcon name="message" />{text("Feedback", "Σχόλια")}</a>
                     <span className="workspace-beta-info-separator" aria-hidden="true" />
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/license"><WorkspaceMenuIcon name="document" />{text("License", "Άδεια")}</Link>
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy"><WorkspaceMenuIcon name="shield" />{text("Privacy", "Απόρρητο")}</Link>
-                    <Link rel="noopener noreferrer" target="_blank" to="/legal/analytics"><WorkspaceMenuIcon name="chart" />{text("Analytics information", "Πληροφορίες analytics")}</Link>
+                    <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy"><WorkspaceMenuIcon name="shield" />{text("Privacy & Analytics", "Απόρρητο & Analytics")}</Link>
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright"><WorkspaceMenuIcon name="copyright" />{text("Copyright protected", "Πνευματικά δικαιώματα")}</Link>
                     <div className="workspace-beta-info-meta">
                       <p>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
@@ -1083,7 +1081,7 @@ export function WorkspaceBetaPage() {
                   <div className="workspace-beta-local-only-actions">
                     <a className="workspace-beta-nav-link" href={STUDYAPP_LOCAL_PROTOCOL_URL} title={text("Open the installed Local app. It safely restarts only its verified local server.", "Άνοιξε την εγκατεστημένη Local εφαρμογή. Επανεκκινεί με ασφάλεια μόνο τον επιβεβαιωμένο τοπικό server της.")}>{text("Open StudyApp Local", "Άνοιγμα StudyApp Local")}</a>
                     <StudyAppLocalWindowsZipLink className="workspace-beta-nav-link" />
-                    <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation Guide", "Οδηγός εγκατάστασης")}</button>
+                    <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</button>
                   </div>
                 </div>
               ) : workspaceView === "local" ? (
@@ -1176,7 +1174,7 @@ export function WorkspaceBetaPage() {
             <span className="workspace-beta-badge">BETA</span>
             <span className="workspace-beta-title">{text("Workspace", "Χώρος εργασίας")}</span>
             <StudyAppLocalWindowsZipLink className="workspace-beta-local-download" compact />
-            <LocalPortNote />
+            <StopStudyAppLocalLink />
             <Link
               className="workspace-beta-installation-guide-link"
               onClick={(event) => {
@@ -1185,7 +1183,7 @@ export function WorkspaceBetaPage() {
               }}
               to="/local-installation-guide"
             >
-              {text("Installation Guide", "Οδηγός εγκατάστασης")}
+              {text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}
             </Link>
           </div>
         </div>
@@ -1202,11 +1200,11 @@ export function WorkspaceBetaPage() {
           <Link
             onClick={(event) => {
               event.preventDefault();
-              openInfoModal("/instructions", event.currentTarget);
+              openInfoModal("/important-info", event.currentTarget);
             }}
-            to="/instructions"
+            to="/important-info"
           >
-            {text("Help / Instructions", "Βοήθεια / Οδηγίες")}
+            {text("User Guide", "Οδηγός χρήσης")}
           </Link>
           <WorkspaceThemeToggle />
           <Link
@@ -1222,15 +1220,6 @@ export function WorkspaceBetaPage() {
             <summary>{text("Info", "Πληροφορίες")}</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("Workspace information", "Πληροφορίες χώρου εργασίας")}>
-                <Link
-                  onClick={(event) => {
-                    event.preventDefault();
-                    openInfoModal("/important-info", event.currentTarget);
-                  }}
-                  to="/important-info"
-                >
-                  {text("Important Info", "Σημαντικές πληροφορίες")}
-                </Link>
                 <a href="mailto:markellos.markides@gmail.com?subject=StudyApp%20Feedback">
                   {text("Feedback", "Σχόλια")}
                 </a>
@@ -1239,10 +1228,7 @@ export function WorkspaceBetaPage() {
                   {text("License", "Άδεια")}
                 </Link>
                 <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy">
-                  {text("Privacy", "Απόρρητο")}
-                </Link>
-                <Link rel="noopener noreferrer" target="_blank" to="/legal/analytics">
-                  {text("Analytics information", "Πληροφορίες analytics")}
+                  {text("Privacy & Analytics", "Απόρρητο & Analytics")}
                 </Link>
                 <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright">
                   {text("Copyright protected", "Πνευματικά δικαιώματα")}

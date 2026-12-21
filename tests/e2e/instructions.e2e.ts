@@ -96,3 +96,11 @@ test("links the Assistant guide to localized responsive instructions", async ({
   }));
   expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth);
 });
+
+test("User Guide includes both import cases and updated study-file formats", async ({ page }) => {
+  await page.goto("/#/important-info");
+  await expect(page.getByRole("heading", { name: "Study Material Import" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "I have a PDF + Chapters CSV + Flashcards CSV" }).getByRole("listitem")).toHaveCount(10);
+  await expect(page.getByRole("region", { name: "I only have a Flashcards CSV" }).getByRole("listitem")).toHaveCount(8);
+  await expect(page.getByRole("cell", { name: "PDF · DOCX · PPTX · TXT · Markdown" })).toBeVisible();
+});

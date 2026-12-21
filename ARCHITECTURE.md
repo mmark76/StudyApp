@@ -13,7 +13,7 @@ The owner-approved stable top-level information architecture is:
 Home → Sources → Practice → AI Studio
 ```
 
-`Split PDF Tool` and `Important Info` are secondary navigation. `Sources` is a
+`Split PDF Tool` and `User Guide` are secondary navigation. `Sources` is a
 hub over the existing Library and Structured Study areas. `Practice` groups
 practice-content management, flashcards, review, quiz and progress. `AI Studio`
 is the current entry point for the available StudyApp AI Assistant, an optional
@@ -155,7 +155,7 @@ Home | Sources | Practice | AI Studio
 Secondary navigation:
 
 ```text
-Split PDF Tool | Important Info
+Split PDF Tool | User Guide
 ```
 
 The lower navigation is intentionally link-like rather than pill-button UI. The
@@ -304,7 +304,7 @@ Current stable routes include:
 - `/flashcards`, `/review`, `/quiz`, `/progress` — practice flows;
 - `/import` — practice-content import;
 - `/tools` — Split PDF Tool;
-- `/important-info` — Important Info;
+- `/important-info` — User Guide;
 - `/appearance` — appearance settings;
 - `/ai-assistant-guide` — AI Studio / AI mode guide;
 - `/ai-assistant-comparison` — bilingual comparison of current and planned AI modes;
