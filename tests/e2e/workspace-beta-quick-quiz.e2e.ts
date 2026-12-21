@@ -74,7 +74,25 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
   await player.getByRole("button", { name: "Mitochondria", exact: true }).click();
   await expect(player.getByText(question.explanation)).toBeVisible();
   await player.getByRole("button", { name: "Finish quiz", exact: true }).click();
-  await expect(player.getByRole("heading", { name: "Result: 1 / 1" })).toBeVisible();
+  const persistedSessions = () => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+    const open = indexedDB.open("generic-study-app");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const request = db.transaction("studySessions", "readonly").objectStore("studySessions").getAll();
+      request.onsuccess = () => { resolve(request.result); db.close(); };
+      request.onerror = () => { reject(request.error); db.close(); };
+    };
+  }));
+  try {
+    await expect.poll(persistedSessions).toEqual([
+      expect.objectContaining({ mode: "quiz", reviewedCards: 1, correctAnswers: 1 }),
+    ]);
+    await expect(player.getByRole("heading", { name: /Result:/ })).toContainText(/1\s*\/\s*1/);
+  } catch (error) {
+    console.error("Quiz iframe after finishing:", await player.locator("body").innerText());
+    throw error;
+  }
 });
 
 test("quick Ollama Quiz uses only the selected local endpoint", async ({ page }) => {
