@@ -145,6 +145,10 @@ export function WorkspaceAiSummary({ file, selectFile, provider, model, connecte
       <p>{draft.label}</p>
       <p>{draft.value.summary}</p>
       <ul>{draft.value.mainPoints.map((point, index) => <li key={index}>{point}</li>)}</ul>
+      <details>
+        <summary>{text("Source references", "Παραπομπές πηγών")}</summary>
+        <ul>{draft.value.sources.map((source) => <li key={source.id}>[{source.id}] {source.title} · {source.location}</li>)}</ul>
+      </details>
       <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>{text("Save summary", "Αποθήκευση περίληψης")}</button>
       <button type="button" className="button secondary" disabled={saving}
         onClick={() => setDraft(null)}>{text("Discard summary", "Απόρριψη περίληψης")}</button>

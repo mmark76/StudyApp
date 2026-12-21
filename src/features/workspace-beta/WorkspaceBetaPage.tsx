@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link } from "react-router-dom";
+import { WorkspaceAiSummary } from "./WorkspaceAiSummary";
 import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
@@ -19,7 +20,6 @@ import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppRel
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
 import { WorkspacePriorities } from "./WorkspacePriorities";
-import { WorkspaceAiSummary } from "./WorkspaceAiSummary";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";

@@ -22,6 +22,21 @@ Ollama's web service when the message is submitted. The browser never receives
 the web service key. The ChatGPT Talk Bar path still sends the typed question
 only. The StudyApp plugin link opens a separate ChatGPT page.
 
+## Windows Local quick summary
+
+The Workspace can prepare a summary from one file already selected in Tools.
+The ordinary Summary and Main Points workflow remains available separately.
+The quick action follows the selected Ollama or ChatGPT provider without
+fallback. Ollama receives up to five bounded excerpts through the existing
+local-only endpoint, with no tool calls or web search. The result is labeled
+sampled. Connected ChatGPT uses the existing complete-document Summary flow,
+including local extraction and validation, per-action confirmation of the
+selected file's extracted text and source metadata, bounded chunking, and
+`store: false`. Incomplete extraction blocks generation. A Summary-only input
+is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
+for review, and saved using the existing local Library summary storage only
+after the user chooses Save.
+
 ### 1. StudyApp AI Assistant — available
 
 The StudyApp AI Assistant is a minimal external handoff:
@@ -250,18 +265,3 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 5. add unit, integration and browser tests;
 6. update all living documentation;
 7. run the complete repository verification gate.
-
-## Windows Local quick summary
-
-The Workspace can prepare a summary from one file already selected in Tools.
-The ordinary Summary and Main Points workflow remains available separately.
-The quick action follows the selected Ollama or ChatGPT provider without
-fallback. Ollama receives up to five bounded excerpts through the existing
-local-only endpoint, with no tool calls or web search. The result is labeled
-sampled. Connected ChatGPT uses the existing complete-document Summary flow,
-including local extraction and validation, per-action confirmation of the
-selected file's extracted text and source metadata, bounded chunking, and
-`store: false`. Incomplete extraction blocks generation. A Summary-only input
-is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
-for review, and saved using the existing local Library summary storage only
-after the user chooses Save.
