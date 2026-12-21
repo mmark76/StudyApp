@@ -20,6 +20,7 @@ import {
   isStructuredStudyType,
 } from "../../features/study-materials/localStudyFiles";
 import { flashcards as builtInFlashcards } from "../../data/flashcards";
+import { parseSavedRoadmaps, STUDY_ROADMAPS_KEY } from "../../features/workspace-beta/studyRoadmap";
 import { units as builtInUnits } from "../../data/units";
 import type {
   AppSetting,
@@ -81,6 +82,7 @@ const STUDY_MATERIAL_LINK_KEYS = [
 const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
   [APPEARANCE_SETTINGS_KEY]: "Appearance",
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
+  [STUDY_ROADMAPS_KEY]: "Saved study roadmaps",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
 };
@@ -246,6 +248,8 @@ function readSettings(values: unknown[]): ValidatedSettings {
     try {
       if (key === APPEARANCE_SETTINGS_KEY) {
         validatedValue = readAppearanceSettings(value.value);
+      } else if (key === STUDY_ROADMAPS_KEY) {
+        validatedValue = parseSavedRoadmaps(value.value);
       } else if (key === IMPORTED_UNITS_SETTING_KEY) {
         if (!Array.isArray(value.value) || value.value.length > MAX_IMPORTED_UNIT_RECORDS) {
           throw new BackupValidationError("The backup contains too many imported chapters.");

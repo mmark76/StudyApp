@@ -60,6 +60,7 @@ export function ProgressPage() {
       Appearance: "Εμφάνιση",
       "Imported chapters": "Εισαγόμενα κεφάλαια",
       "Imported flashcards": "Εισαγόμενες κάρτες",
+      "Saved study roadmaps": "Αποθηκευμένοι χάρτες μελέτης",
       "Saved cloud links": "Αποθηκευμένοι σύνδεσμοι",
     };
     return labels[label] ?? label;

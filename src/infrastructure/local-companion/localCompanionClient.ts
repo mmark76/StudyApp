@@ -177,6 +177,15 @@ export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) 
   return { models: result.models as string[], webReady: result.webReady === true };
 }
 
+export function generateChatGptPlanRoadmap(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-study-roadmap", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
+}
+
 export async function getLocalPdfEmbeddings(runner: LocalRunner | "pdf-search", input: string[], model: string | undefined, signal: AbortSignal) {
   const endpoint = runner === "pdf-search" ? "/api/local-pdf-search/embeddings" : `/api/local-model/${runner}/embeddings`;
   const result = await localPost(endpoint, { input, model }, signal);
