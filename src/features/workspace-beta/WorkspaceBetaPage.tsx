@@ -1009,7 +1009,7 @@ export function WorkspaceBetaPage() {
             <section className={`workspace-beta-panel workspace-beta-phase-sources${sourcesPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-sources-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
                 <div className="workspace-beta-static-title">
-                  <h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2>
+                  <h2 id="workspace-sources-title">{text("Sources & Tools", "Πηγές και εργαλεία")}</h2>
                 </div>
                 <div className="workspace-beta-side-header-actions">
                   <button
