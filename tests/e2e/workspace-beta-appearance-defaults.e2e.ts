@@ -22,15 +22,14 @@ for (const [theme, background] of [["light", "sky"], ["dark", "paper"]]) {
     expect(await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))).toEqual([320, 320, 320]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
-    const add = page.getByRole("button", { name: "Add material", exact: true });
+    const add = page.getByRole("button", { name: "Choose files", exact: true });
     await expect(add).toBeVisible();
-    await expect(add).toHaveAttribute("title", "Add material");
-    await expect(add.locator("svg")).toHaveAttribute("width", "20");
     await page.getByRole("button", { name: "Hide sources panel" }).press("Space");
     const restore = page.getByRole("button", { name: "Show sources panel" });
     await expect(restore).toBeFocused();
-    await expect(add).toBeVisible();
+    await expect(add).toBeHidden();
     await restore.press("Enter");
+    await expect(add).toBeVisible();
     await expect(page.getByRole("button", { name: "Calendar", exact: true })).toBeVisible();
 
     await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
