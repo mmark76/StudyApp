@@ -4,6 +4,16 @@ _Last updated: 2026-08-16_
 
 ## Current security model
 
+In the Windows Local Talk Bar, selected PDF excerpts go to the chosen local
+runner. Ollama must report cloud inference disabled and the companion checks the
+model capabilities before inference. LM Studio can use remote models through
+LM Link, so disconnect LM Link when study material must stay on the PC. The
+study tool accepts only a validated duration and returns a study schedule.
+For Web search the companion sends the separately confirmed query to Ollama
+and reads the API key from its process environment. The PDF text, private
+question and API key are excluded from the web query payload. The Talk Bar
+renders model replies as text and accepts only HTTP(S) source links.
+
 StudyApp is a bilingual, local-first browser application. Core study content,
 files, links, progress, sessions and settings remain in the current browser.
 
@@ -42,8 +52,7 @@ The browser/PWA cannot use this protocol to inspect Local connection status,
 credentials, study data, or arbitrary local files. The loopback Host/Origin
 checks remain unchanged.
 
-When that local connection is ready, the Workspace AI Studio panel may show a
-transient conversation surface in place of its informational local iframe. This
+When the local connection is ready, ChatGPT is available in the Local Talk Bar. This
 surface exists only at the StudyApp Local loopback origin, keeps messages in the
 active React page state, renders answers as plain text, and uses the same
 explicit-question, `store: false` companion request. It is not available in the
@@ -51,13 +60,10 @@ browser/PWA edition and cannot access study data automatically.
 The model picker receives only the signed-in account's displayable model names
 and slugs from the companion. OAuth credentials remain in protected Windows
 storage. The companion rejects a selected model missing from the account's
-current catalog before sending the question or approved passages to OpenAI.
-RAG retrieval is temporarily unavailable while it is being redesigned. The
-active Local composer accepts only an explicitly submitted direct question; it
-does not expose file attachment or passage-selection controls. The companion
-rejects the former `ask-with-sources` route, so it cannot send excerpts from a
-legacy client while RAG is unavailable. Direct requests continue to use
-`store: false` and the answer remains in the active page state.
+current catalog before sending the question to OpenAI. The ChatGPT composer
+accepts explicitly submitted questions. The companion rejects the former
+`ask-with-sources` route. Direct requests use `store: false` and the answer
+remains in the active page state.
 
 The bilingual AI options comparison page is static local presentation. It
 compares the current and planned modes but does not activate a remote mode,

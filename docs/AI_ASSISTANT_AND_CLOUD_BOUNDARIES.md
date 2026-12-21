@@ -10,6 +10,18 @@ Local edition has one additional, explicit local connection described below.
 
 ## Current modes
 
+### StudyApp Local model runners
+
+The Windows Local Talk Bar defaults to Ollama and also offers LM Studio and
+connected ChatGPT. For local models, StudyApp sends the question and selected
+source data as one user message. The reply is held in the active Workspace
+session. There is no saved index or automatic file scan. The model may call
+the bounded study session planner only when Study agent is enabled. Selecting
+Search web and entering a separate query authorizes sending that query to
+Ollama's web service when the message is submitted. The browser never receives
+the web service key. The ChatGPT Talk Bar path still sends the typed question
+only. The StudyApp plugin link opens a separate ChatGPT page.
+
 ### 1. StudyApp AI Assistant — available
 
 The StudyApp AI Assistant is a minimal external handoff:
@@ -95,9 +107,9 @@ reload the picker. Public-distribution questions are recorded in
 The basic chat composer sends only a question the user types and explicitly submits.
 This composer does not scan, read, select, upload, or automatically include Library,
 IndexedDB, progress, or study history. Answers use `store: false`, are shown
-only in the active Local page session, and are not added to StudyApp data. Once
-the connection is ready, StudyApp Local's Workspace may use the full AI Studio
-panel as a conversation surface with a bottom composer and transient history.
+only in the active Local page session and are not added to StudyApp data.
+Once the connection is ready, ChatGPT is available in the shared Talk Bar,
+with replies in the Workspace.
 It is a Local-only presentation of this same explicit-question flow; the
 browser/PWA keeps its external-link and informational presentation. Disconnect
 deletes the protected local connection record.
@@ -108,13 +120,9 @@ session at OpenAI; if it cannot confirm revocation, a warning remains for the
 next Local connection screen. This does not sign the user out of ChatGPT, and
 requests already submitted cannot be unsent. Study data remains in browser storage.
 
-RAG retrieval is currently under construction and unavailable. Workspace BETA
-does not show attachment, passage-selection, or source-review controls, and the
-Local companion rejects the former `ask-with-sources` route. The direct Local
-conversation sends only the question the user explicitly submits, uses
-`store: false`, and keeps the answer in the active page session. No API key, web
-search, external vector store, persistent index, or automatic Library scan is
-used.
+The ChatGPT Talk Bar path rejects the former `ask-with-sources` route and sends
+the submitted question with `store: false`. Use the separate Ollama or LM Studio
+path for PDF excerpts and optional web search.
 
 The separately installed, per-user Windows launcher can register
 `studyapp-local://open`. The browser/PWA can offer this as an opening action,

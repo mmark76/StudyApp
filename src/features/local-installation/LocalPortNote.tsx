@@ -2,7 +2,7 @@ import { type ReactNode, useId, useRef } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { STUDYAPP_LOCAL_STOP_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
 
-export function LocalPortNote({ noteIcon, stopIcon }: { noteIcon?: ReactNode; stopIcon?: ReactNode }) {
+export function LocalPortNote({ noteIcon, stopIcon, showStop = true }: { noteIcon?: ReactNode; stopIcon?: ReactNode; showStop?: boolean }) {
   const { text } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -12,9 +12,9 @@ export function LocalPortNote({ noteIcon, stopIcon }: { noteIcon?: ReactNode; st
       <button className="workspace-local-port-note-trigger" onClick={() => dialog.current?.showModal()} type="button">
         {noteIcon}{text("IMPORTANT NOTE", "ΣΗΜΑΝΤΙΚΗ ΣΗΜΕΙΩΣΗ")}
       </button>
-      <a className="workspace-local-port-note-trigger" href={STUDYAPP_LOCAL_STOP_PROTOCOL_URL}>
+      {showStop && <a className="workspace-local-port-note-trigger" href={STUDYAPP_LOCAL_STOP_PROTOCOL_URL}>
         {stopIcon}{text("Stop StudyApp Local", "Διακοπή StudyApp Local")}
-      </a>
+      </a>}
       <dialog aria-labelledby={titleId} className="workspace-local-port-note-dialog" ref={dialog}>
         <h2 id={titleId}>{text("Starting StudyApp Local", "Εκκίνηση του StudyApp Local")}</h2>
         <p>{text(
@@ -30,8 +30,8 @@ export function LocalPortNote({ noteIcon, stopIcon }: { noteIcon?: ReactNode; st
           "Χρησιμοποίησε τη Διακοπή StudyApp Local για να σταματήσεις τον επιβεβαιωμένο server, ακόμη κι αν το παράθυρό του είναι κρυφό. Αν μια αναγνωρισμένη εφαρμογή κρατά τη θύρα, η Διακοπή μπορεί να προτείνει το κλείσιμό της μόνο μετά την επιβεβαίωσή σου. Μη αποθηκευμένη εργασία μπορεί να χαθεί.",
         )}</p>
         <p>{text(
-          "The Stop button requires the latest Windows Local ZIP and Enable Launch Button.bat to be run from that folder.",
-          "Το κουμπί Διακοπή απαιτεί το νέο Windows Local ZIP και την εκτέλεση του Enable Launch Button.bat από τον φάκελό του.",
+          "In StudyApp Local, use Stop server under Local in the header after disconnecting ChatGPT. Run Enable Launch Button.bat only if you want to use the start and stop controls from the Web version.",
+          "Στο StudyApp Local, αποσύνδεσε το ChatGPT και πάτησε Διακοπή server από το Τοπικό στο header. Εκτέλεσε το Enable Launch Button.bat μόνο αν θέλεις να χρησιμοποιείς τα κουμπιά εκκίνησης και διακοπής από τη Web έκδοση.",
         )}</p>
         <button autoFocus onClick={() => dialog.current?.close()} type="button">{text("Close", "Κλείσιμο")}</button>
       </dialog>

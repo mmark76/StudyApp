@@ -49,9 +49,11 @@ export function WorkspacePriorityCalendar({ items, failed }: { items: WorkspaceP
         title={calendarLabel}
         type="button"
       >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-          <rect x="3" y="4" width="14" height="13" rx="2" />
-          <path d="M3 8h14M7 2.5v3M13 2.5v3m-6 6.5h2m2 0h2" />
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21.8 5.7V22H8.5v-2m12-7.9V20H4.4l1.5-2.1" />
+          <path d="M5.5 5.7h16.3c-.9 4.7-2.7 8.6-5.5 12.2H2c2.6-3.4 3.8-7.4 3.5-12.2Z" />
+          <path d="M9.6 3.2c-.4-1.6-2.3-1.3-2.3.8 0 1.6.4 2.8 1.3 2.8m5-3.6c-.4-1.6-2.3-1.3-2.3.8 0 1.6.4 2.8 1.3 2.8m5-3.6c-.4-1.6-2.3-1.3-2.3.8 0 1.6.4 2.8 1.3 2.8" />
+          <path fill="currentColor" stroke="none" d="M8.2 9h2.1l-.5 1.3H7.7zm3.8 0h2.1l-.5 1.3h-2.1zm3.8 0h2.1l-.5 1.3h-2.1zM7.1 12h2.1l-.6 1.3H6.5zm3.8 0H13l-.6 1.3h-2.1zm3.8 0h2.1l-.6 1.3h-2.1zM5.7 15h2.1l-.6 1.3H5.1zm3.8 0h2.1l-.6 1.3H8.9zm3.8 0h2.1l-.6 1.3h-2.1z" />
         </svg>
       </button>
       <dialog aria-labelledby={titleId} className="workspace-beta-priority-calendar" ref={dialog}>

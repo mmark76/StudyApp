@@ -20,6 +20,9 @@ import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
+import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
+import { useLocalStudyTalk } from "./useLocalStudyTalk";
+import "./workspaceLocalStudy.css";
 import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
 import type { MaterialPanel } from "./workspaceMaterialService";
 import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
@@ -42,7 +45,7 @@ type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
 type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/summary" | "/progress";
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
-type WorkspaceView = "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress";
+type WorkspaceView = "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress";
 
 interface ResizeDragState {
   divider: WorkspaceDivider;
@@ -58,12 +61,6 @@ interface PhaseOneResizeDragState {
   startWidths: PhaseOnePanelWidths;
 }
 
-interface AgentResizeDragState {
-  pointerId: number;
-  startY: number;
-  startHeights: [number, number];
-}
-
 const panelRoutes: Record<WorkspacePanelId, string> = {
   sources: "/#/sources",
   knowledge: "/#/core-knowledge",
@@ -72,7 +69,7 @@ const panelRoutes: Record<WorkspacePanelId, string> = {
 };
 
 const workspaceTools: ReadonlyArray<{
-  id: Exclude<WorkspaceView, "empty" | "add-material" | "material" | "local">;
+  id: Exclude<WorkspaceView, "pdf-search" | "empty" | "add-material" | "material" | "local">;
   english: string;
   greek: string;
   icon: WorkspaceMenuIconName;
@@ -111,7 +108,6 @@ const phaseOneMinimumPanelWidths: PhaseOnePanelWidths = [180, 260, 180];
 const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [21, 50.25, 28.75];
 const defaultPhaseOnePanelWeightsWithSourcesCollapsed: PhaseOnePanelWidths = [0, 4, 3];
 const phaseOneDividerWidth = 10;
-const agentMinimumPanelHeights: [number, number] = [160, 44];
 const disconnectedAgentPanelWeights: [number, number] = [90, 10];
 const connectedAgentPanelWeights: [number, number] = [50, 50];
 const keyboardResizeStep = 32;
@@ -201,18 +197,6 @@ function resizePhaseOneAdjacentPanels(
   return next;
 }
 
-function resizeAgentPanels(
-  heights: [number, number],
-  delta: number,
-): [number, number] {
-  const combinedHeight = heights[0] + heights[1];
-  const upperHeight = clamp(
-    heights[0] + delta,
-    agentMinimumPanelHeights[0],
-    combinedHeight - agentMinimumPanelHeights[1],
-  );
-  return [upperHeight, combinedHeight - upperHeight];
-}
 
 export function WorkspaceBetaPage() {
   useAppearanceSettings();
@@ -251,12 +235,8 @@ export function WorkspaceBetaPage() {
   const [sourcesPanelExpanded, setSourcesPanelExpanded] = useState(true);
   const [toolsPanelExpanded, setToolsPanelExpanded] = useState(true);
   const [sourcesOpened, setSourcesOpened] = useState(false);
-  const [agentBarVisible, setAgentBarVisible] = useState<boolean | null>(null);
-  const [agentPanelExpanded, setAgentPanelExpanded] = useState(false);
   const [phaseOnePanelWeights, setPhaseOnePanelWeights] = useState<PhaseOnePanelWidths | null>(null);
-  const [agentPanelWeights, setAgentPanelWeights] = useState<[number, number] | null>(null);
   const [activePhaseOneDivider, setActivePhaseOneDivider] = useState<PhaseOneDivider | null>(null);
-  const [agentDividerActive, setAgentDividerActive] = useState(false);
   const [activeDivider, setActiveDivider] = useState<WorkspaceDivider | null>(null);
   const [infoModalRoute, setInfoModalRoute] = useState<WorkspaceModalRoute | null>(null);
   const [releaseArchiveOpen, setReleaseArchiveOpen] = useState(false);
@@ -265,8 +245,6 @@ export function WorkspaceBetaPage() {
   const resizeDragRef = useRef<ResizeDragState | null>(null);
   const phaseOneGridRef = useRef<HTMLDivElement>(null);
   const phaseOneResizeDragRef = useRef<PhaseOneResizeDragState | null>(null);
-  const agentSplitRef = useRef<HTMLDivElement>(null);
-  const agentResizeDragRef = useRef<AgentResizeDragState | null>(null);
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
   const modalCloseButtonRef = useRef<HTMLButtonElement>(null);
   const modalFrameRef = useRef<HTMLIFrameElement>(null);
@@ -280,15 +258,13 @@ export function WorkspaceBetaPage() {
   const localChatReady = localEdition
     && chatGptPlanConnection?.connected
     && chatGptPlanConnection.planUsageAuthorized;
-  const defaultAgentPanelWeights = localChatReady
-    ? connectedAgentPanelWeights
-    : disconnectedAgentPanelWeights;
+  const talk = useLocalStudyTalk(localEdition, Boolean(localChatReady), chatGptPlanConnection?.connectionId);
 
-  useEffect(() => {
-    // Connection transitions get a fresh default; drag adjustments remain intact
-    // during the periodic connection-status refreshes.
-    setAgentPanelWeights(null);
-  }, [localChatReady]);
+  function openLocalChat() {
+    talk.select("chatgpt");
+    selectWorkspaceView("empty");
+    requestAnimationFrame(() => talk.composer.current?.focus());
+  }
 
   function selectWorkspaceView(view: WorkspaceView) {
     setWorkspaceView(view);
@@ -863,88 +839,9 @@ export function WorkspaceBetaPage() {
     );
   }
 
-  function resetAgentPanelHeights() {
-    agentResizeDragRef.current = null;
-    setAgentDividerActive(false);
-    setAgentPanelWeights(null);
-  }
-
-  function readAgentPanelHeights(): [number, number] | null {
-    const upper = agentSplitRef.current?.querySelector<HTMLElement>(
-      ":scope > .workspace-beta-central-content",
-    );
-    const lower = agentSplitRef.current?.querySelector<HTMLElement>(
-      ":scope > .workspace-beta-persistent-agent",
-    );
-    if (!upper || !lower) return null;
-    return [
-      upper.getBoundingClientRect().height,
-      lower.getBoundingClientRect().height,
-    ];
-  }
-
-  function beginAgentResize(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!agentPanelExpanded || event.button !== 0) return;
-    const heights = readAgentPanelHeights();
-    if (!heights) return;
-    agentResizeDragRef.current = {
-      pointerId: event.pointerId,
-      startY: event.clientY,
-      startHeights: heights,
-    };
-    setAgentDividerActive(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  }
-
-  function continueAgentResize(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = agentResizeDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    setAgentPanelWeights(resizeAgentPanels(
-      drag.startHeights,
-      event.clientY - drag.startY,
-    ));
-  }
-
-  function finishAgentResize(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = agentResizeDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    agentResizeDragRef.current = null;
-    setAgentDividerActive(false);
-  }
-
-  function resizeAgentWithKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (!agentPanelExpanded) return;
-    if (event.key === "Home") {
-      event.preventDefault();
-      resetAgentPanelHeights();
-      return;
-    }
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    const heights = readAgentPanelHeights();
-    if (!heights) return;
-    event.preventDefault();
-    setAgentPanelWeights(resizeAgentPanels(
-      heights,
-      keyboardResizeStep * (event.key === "ArrowDown" ? 1 : -1),
-    ));
-  }
-
-  function agentDividerValue(): number {
-    const weights = agentPanelWeights ?? defaultAgentPanelWeights;
-    return Math.round((weights[0] / (weights[0] + weights[1])) * 100);
-  }
-
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
     const isSelectedMode = workspaceView !== "empty";
-    const showAgentBar = localEdition && agentBarVisible === true;
-    const agentStatus = localChatReady
-      ? text("Available", "Διαθέσιμο")
-      : text("Not available", "Μη διαθέσιμο");
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
     const availableWidth = `(100% - ${phaseOneDividerWidth * 2}px)`;
@@ -967,16 +864,13 @@ export function WorkspaceBetaPage() {
           toolsPanelExpanded ? panelTrack(2) : "3rem",
         ];
     const phaseOneGridStyle = { gridTemplateColumns: phaseOneTracks.join(" ") } satisfies CSSProperties;
-    const agentWeights = agentPanelWeights ?? defaultAgentPanelWeights;
-    const agentSplitStyle = {
-      gridTemplateRows: agentPanelExpanded
-        ? `minmax(0, ${agentWeights[0]}fr) 10px minmax(${agentMinimumPanelHeights[1]}px, ${agentWeights[1]}fr)`
-        : "minmax(0, 1fr) 10px auto",
-    } satisfies CSSProperties;
-
     const toolsBody = (
       <div className="workspace-beta-tools-body">
         <div className="workspace-beta-tools-grid">
+          {localEdition && <button type="button" onClick={(event) => {
+            selectWorkspaceView("pdf-search");
+            closeWorkspaceMenu(event.currentTarget);
+          }}><WorkspaceMenuIcon name="document" /><span>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</span></button>}
           {workspaceTools.map((tool) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><WorkspaceMenuIcon name={tool.icon} /><span>{text(tool.english, tool.greek)}</span></button>)}
           <button disabled={!localEdition || writerLaunching} onClick={(event) => {
             const trigger = event.currentTarget;
@@ -999,9 +893,22 @@ export function WorkspaceBetaPage() {
       </div>
     );
 
+    const toolsMenu = (
+      <WorkspaceHoverMenu className="workspace-beta-tools-menu">
+                  <summary aria-label={localEdition ? "Tools" : text("Tools", "Εργαλεία")}>
+                    {localEdition && <strong>Tools</strong>}
+                    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" viewBox="0 0 24 24" width="20">
+                      <path d="m14 9-9 9a1.8 1.8 0 0 0 2.5 2.5l9-9a5 5 0 0 0 5.2-6.4l-3 3-2.5-2.5 3-3A5 5 0 0 0 14 9Z" />
+                      <path d="m4 4 5.5 5.5M3 5l2-2m9 10.7 1.7 1.7m-.9.8 1.9-1.9 4.1 4.1a1.4 1.4 0 0 1-2 2Z" />
+                    </svg>
+                  </summary>
+                  {toolsBody}
+                </WorkspaceHoverMenu>
+    );
+
     return (
       <div
-        className={`workspace-beta-shell workspace-beta-functional-shell workspace-beta-phase-one${agentPanelExpanded ? "" : " is-agent-collapsed"}${activePhaseOneDivider !== null ? " is-resizing" : ""}${agentDividerActive ? " is-resizing-agent" : ""}`}
+        className={`workspace-beta-shell workspace-beta-functional-shell workspace-beta-phase-one${localEdition ? " studyapp-local-workspace" : ""}${activePhaseOneDivider !== null ? " is-resizing" : ""}`}
         ref={shellRef}
       >
         <a
@@ -1024,7 +931,7 @@ export function WorkspaceBetaPage() {
             </svg>
             StudyApp
           </strong>
-          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel />
@@ -1032,7 +939,7 @@ export function WorkspaceBetaPage() {
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                <LocalPortNote noteIcon={<WorkspaceMenuIcon name="info" />} stopIcon={<WorkspaceMenuIcon name="stop" />} />
+                <LocalPortNote noteIcon={<WorkspaceMenuIcon name="info" />} stopIcon={<WorkspaceMenuIcon name="stop" />} showStop={!localEdition} />
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
@@ -1067,7 +974,9 @@ export function WorkspaceBetaPage() {
           <div aria-label={text("Workspace panels", "Πάνελ χώρου εργασίας")} className="workspace-beta-phase-one-grid" ref={phaseOneGridRef} style={phaseOneGridStyle}>
             <section className={`workspace-beta-panel workspace-beta-phase-sources${sourcesOpened ? " has-view" : ""}${sourcesPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-sources-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <div className="workspace-beta-panel-heading workspace-beta-source-heading">
+                {localEdition ? <div className="workspace-beta-static-title">
+                  <h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2>
+                </div> : <div className="workspace-beta-panel-heading workspace-beta-source-heading">
                   <WorkspaceHoverMenu className="workspace-beta-column-menu">
                     <summary><h2 id="workspace-sources-title">{text("Sources and Material", "Πηγές και Υλικό")}</h2></summary>
                     <div className="workspace-beta-column-choices">
@@ -1091,7 +1000,7 @@ export function WorkspaceBetaPage() {
                       <path d="M10 3v14M3 10h14" />
                     </svg>
                   </button>
-                </div>
+                </div>}
                 <div className="workspace-beta-side-header-actions">
                   <button
                     aria-controls={sourcesOpened ? "workspace-beta-sources-content" : undefined}
@@ -1106,12 +1015,15 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
+              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} />}
+              {!localEdition && sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
-            <section className={`workspace-beta-panel workspace-beta-phase-workspace workspace-beta-view-${workspaceView}${isSelectedMode || aiOptionsVisible || showAgentBar ? " has-view" : ""}`} aria-labelledby="workspace-studio-title">
+            <section className={`workspace-beta-panel workspace-beta-phase-workspace workspace-beta-view-${workspaceView}${isSelectedMode || aiOptionsVisible ? " has-view" : ""}`} aria-labelledby="workspace-studio-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <WorkspaceHoverMenu className="workspace-beta-column-menu">
+                {localEdition ? <div className="workspace-beta-static-title">
+                  <h2 id="workspace-studio-title">{text("Workspace", "Χώρος εργασίας")}</h2>
+                </div> : <WorkspaceHoverMenu className="workspace-beta-column-menu">
                   <summary><h2 id="workspace-studio-title">{text("Workspace", "Χώρος εργασίας")}</h2></summary>
                   <div className="workspace-beta-column-choices">
                     {selectedMaterial ? <button onClick={(event) => {
@@ -1125,34 +1037,28 @@ export function WorkspaceBetaPage() {
                       ref={aiOptionsTriggerRef}
                       type="button"
                     ><WorkspaceMenuIcon name="spark" />{text("AI Assistant", "Βοηθός AI")}</button>
-                    {localEdition ? <button
-                      aria-controls={agentBarVisible === null ? undefined : "workspace-beta-agent-content"}
-                      aria-expanded={showAgentBar}
-                      onClick={() => {
-                        setAgentBarVisible(!showAgentBar);
-                        if (!showAgentBar) setAgentPanelExpanded(true);
-                      }}
-                      type="button"
-                    ><WorkspaceMenuIcon name="terminal" />{text("AI Agent bar", "Μπάρα AI Agent")}</button> : null}
                     <button onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)} type="button"><WorkspaceMenuIcon name="compare" />{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
                   </div>
-                </WorkspaceHoverMenu>
+                </WorkspaceHoverMenu>}
               </div>
               <div className="workspace-beta-workspace-body">
-              <div className="workspace-beta-agent-split" ref={agentSplitRef} style={showAgentBar ? agentSplitStyle : undefined}>
+              <div className="workspace-beta-agent-split">
                 <div className="workspace-beta-central-content">
                   <div id="workspace-beta-ai-options" hidden={!aiOptionsVisible}>
                     {aiOptionsVisible ? <div className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
                   <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. Work there directly; StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό StudyApp στο ChatGPT. Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.")}</p><span className="workspace-beta-availability is-available">{text("Available", "Διαθέσιμο")}</span></a>
                   <button className="workspace-beta-ai-option" onClick={() => {
-                    if (localEdition) setAgentBarVisible(true);
                     selectWorkspaceView("local");
                   }} type="button"><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{text("Windows Local: connect your ChatGPT plan for direct questions. RAG is under construction.", "Windows Local: σύνδεσε το πλάνο ChatGPT για άμεσες ερωτήσεις. Το RAG είναι υπό κατασκευή.")}{!localEdition && <> {text("The AI Agent bar is available in Windows Local only.", "Η μπάρα AI Agent διατίθεται μόνο στο Windows Local.")}</>}</p><span className="workspace-beta-availability is-available">{localEdition ? text("Available", "Διαθέσιμο") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</span></button>
                   <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Planned automatic help with selected material. It is not active and there are no charges yet.", "Μελλοντική αυτόματη βοήθεια με επιλεγμένο υλικό. Δεν είναι ενεργό και δεν γίνεται χρέωση ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
                     </div> : null}
                   </div>
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
-                  {workspaceView === "empty" ? (
+                  {workspaceView === "empty" && localEdition ? (
+                    <WorkspaceStudyConversation talk={talk} />
+                  ) : workspaceView === "pdf-search" && localEdition ? (
+                    <WorkspacePdfSearch />
+                  ) : workspaceView === "empty" ? (
                     <div className="workspace-beta-study-material">
                       <h3>{text("Study material", "Υλικό μελέτης")}</h3>
                       <p>{text("Use + to add a source or open your Library.", "Χρησιμοποίησε το + για να προσθέσεις πηγή ή άνοιξε τη Βιβλιοθήκη.")}</p>
@@ -1192,62 +1098,18 @@ export function WorkspaceBetaPage() {
                   <div className="workspace-beta-workspace-upper"><div className="workspace-beta-frame-wrap"><iframe key={`workspace-${workspaceView}-${frameVersions.ai}`} className="workspace-beta-frame" name="studyapp-workspace-workspace" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={selectedTool?.route ?? "/#/ai-assistant-guide"} title={selectedTool ? text(`${selectedTool.english} workspace`, `${selectedTool.greek} χώρος εργασίας`) : text("StudyApp AI Assistant", "Βοηθός AI του StudyApp")} /></div></div>
                 </div>
                   )}
-                  {workspaceView === "local" || selectedTool ? <div className="workspace-beta-return-actions"><button className="workspace-beta-nav-link" onClick={openAiOptions} type="button">{text("Back to AI options", "Πίσω στις επιλογές AI")}</button></div> : null}
+                  {workspaceView === "local" || selectedTool || workspaceView === "pdf-search" ? <div className="workspace-beta-return-actions">
+                    <button className="workspace-beta-nav-link" onClick={() => {
+                      if (localEdition) { selectWorkspaceView("empty"); requestAnimationFrame(() => talk.composer.current?.focus()); }
+                      else openAiOptions();
+                    }} type="button">{localEdition ? text("Back to Workspace", "Πίσω στον χώρο εργασίας") : text("Back to AI options", "Πίσω στις επιλογές AI")}</button>
+                  </div> : null}
                   </div>
                 </div>
-                {localEdition && agentBarVisible !== null ? <>
-                <div
-                  aria-disabled={!agentPanelExpanded}
-                  aria-label={text("Resize Workspace and AI Agent", "Αλλαγή ύψους Χώρου εργασίας και Agent AI")}
-                  aria-orientation="horizontal"
-                  aria-valuenow={agentDividerValue()}
-                  className={`workspace-beta-resizer workspace-beta-agent-resizer${agentDividerActive ? " is-active" : ""}${agentPanelExpanded ? "" : " is-locked"}`}
-                  hidden={!showAgentBar}
-                  onDoubleClick={() => { if (agentPanelExpanded) resetAgentPanelHeights(); }}
-                  onKeyDown={resizeAgentWithKeyboard}
-                  onPointerCancel={finishAgentResize}
-                  onPointerDown={beginAgentResize}
-                  onPointerMove={continueAgentResize}
-                  onPointerUp={finishAgentResize}
-                  role="separator"
-                  tabIndex={agentPanelExpanded ? 0 : -1}
-                  title={text(
-                    `Drag to resize. Use Up/Down arrow keys. Double-click to reset to ${localChatReady ? "50/50" : "90/10"}.`,
-                    `Σύρε για αλλαγή ύψους. Χρησιμοποίησε τα βέλη Πάνω/Κάτω. Διπλό κλικ για επαναφορά σε ${localChatReady ? "50/50" : "90/10"}.`,
-                  )}
-                />
-                <div className={`workspace-beta-persistent-agent${localChatReady ? " has-chat" : ""}`} id="workspace-beta-agent-content" hidden={!showAgentBar}>
-                  <div className="workspace-beta-agent-bar">
-                    <div className="workspace-beta-agent-bar-title">
-                      <strong>{text("AI Agent bar — Available only in Local version", "Μπάρα AI Agent — Διαθέσιμη μόνο στην έκδοση Local")}</strong>
-                    </div>
-                    <span className={`workspace-beta-availability ${localChatReady ? "is-available" : "is-unavailable"}`} role="status">{agentStatus}</span>
-                    <button
-                      aria-expanded={agentPanelExpanded}
-                      aria-label={text(agentPanelExpanded ? "Hide AI Agent panel" : "Show AI Agent panel", agentPanelExpanded ? "Απόκρυψη πάνελ Agent AI" : "Εμφάνιση πάνελ Agent AI")}
-                      className="workspace-beta-column-toggle workspace-beta-agent-toggle"
-                      onClick={() => setAgentPanelExpanded((expanded) => !expanded)}
-                      title={text(agentPanelExpanded ? "Hide AI Agent panel" : "Show AI Agent panel", agentPanelExpanded ? "Απόκρυψη πάνελ Agent AI" : "Εμφάνιση πάνελ Agent AI")}
-                      type="button"
-                    >
-                      <span aria-hidden="true" className="workspace-beta-agent-toggle-symbol" />
-                    </button>
-                  </div>
-                  {localChatReady ? <WorkspaceLocalChat key={chatGptPlanConnection?.connectionId ?? "existing-connection"} /> : null}
-                </div>
-                </> : null}
               </div>
-              <WorkspaceTalkBar onNavigate={handleTalkCommand} toolsStatus={writerLaunchMessage} tools={
-                <WorkspaceHoverMenu className="workspace-beta-tools-menu">
-                  <summary aria-label={text("Tools", "Εργαλεία")} title={text("Tools", "Εργαλεία")}>
-                    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" viewBox="0 0 24 24" width="20">
-                      <path d="m14 9-9 9a1.8 1.8 0 0 0 2.5 2.5l9-9a5 5 0 0 0 5.2-6.4l-3 3-2.5-2.5 3-3A5 5 0 0 0 14 9Z" />
-                      <path d="m4 4 5.5 5.5M3 5l2-2m9 10.7 1.7 1.7m-.9.8 1.9-1.9 4.1 4.1a1.4 1.4 0 0 1-2 2Z" />
-                    </svg>
-                  </summary>
-                  {toolsBody}
-                </WorkspaceHoverMenu>
-              } />
+              <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined}
+                showAnswers={() => selectWorkspaceView("empty")}
+                tools={localEdition ? undefined : toolsMenu} toolsStatus={localEdition ? undefined : writerLaunchMessage} />
               </div>
             </section>
             {renderPhaseOneDivider(1, "Resize Workspace and Timeline", "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}

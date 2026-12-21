@@ -36,10 +36,10 @@ export function StudyAppInstructionsPage() {
       ),
     },
     {
-      title: text("Add the PDF to StudyApp", "Πρόσθεσε το PDF στο StudyApp"),
+      title: text("Choose the PDF under Tools", "Επίλεξε το PDF από τα Tools"),
       description: text(
-        "Open Library. In Add material, find Local file, choose a Library type and the PDF under Choose local file, then select Add file.",
-        "Άνοιξε τη Βιβλιοθήκη. Στην Προσθήκη υλικού, βρες το Τοπικό αρχείο, επίλεξε Τύπο Βιβλιοθήκης και το PDF στην Επιλογή τοπικού αρχείου και μετά επίλεξε Προσθήκη αρχείου.",
+        "In StudyApp Local, choose Ollama or LM Studio, then choose the PDF under Tools. Ask for structured study in the Talk Bar.",
+        "Στο StudyApp Local, διάλεξε Ollama ή LM Studio και επίλεξε το PDF από τα Tools. Στην Talk Bar ζήτησε δομημένη μελέτη.",
       ),
     },
     {
@@ -173,8 +173,8 @@ export function StudyAppInstructionsPage() {
         </h2>
         <p className="instructions-introduction">
           {text(
-            "Files created by the StudyApp AI Assistant are downloaded to your device first. You then add or import them manually into StudyApp.",
-            "Τα αρχεία που δημιουργεί ο Βοηθός AI του StudyApp κατεβαίνουν πρώτα στη συσκευή σου. Στη συνέχεια τα προσθέτεις ή τα εισάγεις χειροκίνητα στο StudyApp.",
+            "For structured study in the Workspace, choose a PDF under Tools and ask Ollama or LM Studio in the Talk Bar. If you already have practice CSV files, use the import steps below.",
+            "Για δομημένη μελέτη στο Workspace, επίλεξε PDF από τα Tools και ζήτησέ τη από το Ollama ή το LM Studio στην Talk Bar. Αν έχεις ήδη αρχεία CSV για εξάσκηση, ακολούθησε τα παρακάτω βήματα εισαγωγής.",
           )}
         </p>
         <aside

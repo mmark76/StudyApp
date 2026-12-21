@@ -44,6 +44,7 @@ function VersionedReleaseZipLink({
   unavailableLabel,
   className,
   releaseApi = latestStudyAppReleaseApi,
+  fallbackUrl,
 }: {
   findAsset: (value: unknown) => ReleaseZip | null;
   onClick?: () => void;
@@ -51,6 +52,7 @@ function VersionedReleaseZipLink({
   unavailableLabel: string;
   className?: string;
   releaseApi?: string;
+  fallbackUrl?: string;
 }) {
   const { text } = useLanguage();
   const [release, setRelease] = useState<ReleaseZip | null>(null);
@@ -85,6 +87,11 @@ function VersionedReleaseZipLink({
         {label(release.tag)}
       </a>
     );
+  }
+
+  if (fallbackUrl) {
+    return <a className={className} href={fallbackUrl} onClick={onClick} rel="noopener noreferrer" target="_blank"
+      title={text("Open StudyApp releases on GitHub", "Άνοιγμα εκδόσεων StudyApp στο GitHub")}>{label("")}</a>;
   }
 
   return (
@@ -143,6 +150,7 @@ export function StudyAppLocalWindowsZipLink({
       findAsset={findStudyAppLocalWindowsZip}
       onClick={onClick}
       className={className}
+      fallbackUrl={windowsLabel ? "https://github.com/mmark76/StudyApp/releases" : undefined}
       label={(tag) => windowsLabel
         ? text("Download for Windows", "Λήψη για Windows")
         : compact

@@ -65,6 +65,16 @@ the existing database.
 
 ## AI Assistant
 
+In **StudyApp Local**, the Workspace Talk Bar starts with Ollama. Choose an
+installed model, or select LM Studio or a connected ChatGPT plan. Replies appear
+in the Workspace. Use **Tools → Choose PDFs** with Ollama or LM Studio, then ask
+for an answer, a summary or structured study. The Web search toggle sends the
+separately confirmed search query to Ollama's web service.
+
+The **ChatGPT** header menu also links to the StudyApp plugin in ChatGPT. This
+opens an external page. **Download for Windows** in the header links to the
+official GitHub release.
+
 The browser/PWA edition presents three clearly separated options. StudyApp Local
 adds a fourth, separate optional connection without changing those browser
 boundaries.
@@ -114,13 +124,10 @@ The connected Workspace chat loads the current account's available models and
 lets the user choose one for the session. The companion verifies that choice
 again before each request; a changed connection reloads the list. See
 `docs/LOCAL_MODEL_SELECTOR.md` for the pending public-distribution review.
-RAG is under construction and currently unavailable in the Local AI Studio
-conversation. The Local composer accepts direct questions only and clearly says
-that no RAG attachments or passage retrieval are available. The companion also
-rejects the former passage endpoint while this work is paused.
-When connected, its Workspace AI Studio panel becomes a transient conversation
-surface with a bottom composer; the browser/PWA package does not include that
-in-app conversation. Disconnect removes the protected local connection record.
+The ChatGPT provider in the Local Talk Bar accepts direct questions and rejects
+the former passage endpoint. Use Ollama or LM Studio for selected PDFs.
+When connected, ChatGPT replies appear in the Workspace. Disconnect removes the
+protected local connection record.
 The single Local tab also maintains the local server session. On tab closure,
 the companion clears its local connection and stops after a short refresh grace
 period; a missing heartbeat also ends the session. StudyApp attempts to revoke
@@ -139,8 +146,8 @@ Each compatible release provides two separate downloads:
   Local.bat` to start it directly. It opens the bundled app at
   `http://127.0.0.1:8767`; Python 3 is required. Keep the visible server
   window open while using StudyApp Local. Closing it stops the Local app;
-  startup errors remain visible in that window. The AI Studio column has
-  Connect and Disconnect controls for the optional ChatGPT connection. The
+  startup errors remain visible in that window. The ChatGPT menu in the header
+  has controls for the optional connection. The
   Python environment starts without installing packages; optional connection
   setup is always initiated explicitly by the user. When using the
   direct Start file and an earlier StudyApp Local server still owns that

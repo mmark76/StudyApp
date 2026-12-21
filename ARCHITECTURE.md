@@ -55,6 +55,13 @@ No PWA production AI request, real credit operation or payment is enabled.
 
 ## Workspace BETA boundary
 
+StudyApp Local has one Talk Bar for Ollama, LM Studio and the optional ChatGPT
+plan connection. The composer and conversation share in-memory state, and
+provider or connection changes cancel active requests. The browser extracts PDF
+text and ranks selected passages. It calls the Local companion for model
+discovery, embeddings, inference and the optional web query. The three desktop
+panels lay out their contents independently.
+
 Workspace BETA is the only user-facing application. The root URL opens BETA,
 and normal builds redirect legacy Standard routes to it. The former Standard
 shell remains in the repository as historical reference and is available only
@@ -67,30 +74,14 @@ Phase 1 of the approved Workspace BETA refactor presents three persistent deskto
 Sources & Materials | AI Studio - Workspace | AI-Assisted Tools
 ```
 
-Their initial desktop width ratio is **20% / 60% / 20%**. Users can resize the
-columns independently of the internal Workspace/AI Agent height split; buttons
-and card text reflow within the available column width.
-The central height split defaults to 90% Workspace / 10% AI Agent while
-disconnected (including Web/PWA). Once an approved Local ChatGPT connection is
-active, it defaults to 50% / 50%; connecting or disconnecting resets the split
-to its corresponding default. Users can still drag or keyboard-resize it and
-double-click the divider to reset it for the current connection state.
-
-Sources retains Library and Structured Study. Structured Study exposes Manual
-Import (including the existing local Split PDF Tool) and an explicitly inactive
-AI-Assisted Structuring path. The central Workspace starts with four connection
-cards and replaces those cards with the selected existing mode or study tool;
-it does not clear stored data or Local ChatGPT session state when views change.
-The right-side tools grid selects Learning Goals, Key Points, Important Terms,
-Summary & Main Points, Flashcards, Review, Quiz or Progress for the central
-upper Workspace. That region presents results and empty states rather than
-setup machinery. Summary creation and Progress backup, restore and archive
-remain available through focused Workspace modals and retain their existing
-data and validation behavior.
-When the Windows Local connection is available, a selected study/practice tool
-uses a visually separate lower conversation region; browser/PWA builds do not
-mount an in-app conversation surface. On narrow/mobile viewports below 760px,
-the responsive shell activates Sources, Workspace or Tools one at a time.
+Users can resize the columns horizontally. In the Local edition, **Tools** in
+the Sources panel opens PDF search and practice views in the central Workspace.
+Priorities and the calendar occupy the right panel. The Talk Bar remains at
+the bottom of the Workspace, with model controls centered below the input.
+Returning from a tool restores the conversation and focuses the composer.
+The Web/PWA edition continues to use its existing sources and practice views.
+Summary creation and Progress backup, restore and archive retain their
+existing data and validation behavior.
 
 The beta reuses existing StudyApp capabilities and local state, but it does not
 introduce a new IndexedDB schema, automatic source transfer between panels,

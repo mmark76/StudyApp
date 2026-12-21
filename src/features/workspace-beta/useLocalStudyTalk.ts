@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../../i18n/LanguageContext";
+import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
+  type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
+  wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
+
+export type StudyProvider = LocalRunner | "chatgpt";
+type Stage = "read" | "index" | "web" | "answer";
+type Turn = {
+  question: string;
+  answer: string;
+  sources: LocalStudySource[];
+  sampled: boolean;
+  structured: boolean;
+};
+
+export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "lm-studio": "LM Studio" };
+
+export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null) {
+  const { text } = useLanguage();
+  const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
+  const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
+  const [models, setModels] = useState<ChatGptPlanModel[]>([]);
+  const [model, setModel] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [webReady, setWebReady] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState("");
+  const [stage, setStage] = useState<Stage>("answer");
+  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "lm-studio": [] });
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState("");
+  const [agent, setAgent] = useState(false);
+  const [web, setWeb] = useState(false);
+  const [webQuery, setWebQuery] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const activeScope = useRef("");
+  const cache: PdfIndexRef = useRef(null);
+  const scope = `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}`;
+  activeScope.current = scope;
+
+  function cancel() {
+    request.current?.abort();
+    request.current = null;
+    setPending("");
+  }
+
+  function select(next: StudyProvider) {
+    if (next === provider || (next === "chatgpt" && !chatReady)) return;
+    cancel();
+    setProvider(next);
+    setModels([]);
+    setModel("");
+    setFiles([]);
+    setFileError("");
+    cache.current = null;
+    setAgent(false);
+    setWeb(false);
+    setWebQuery("");
+  }
+
+  useEffect(() => {
+    if (!chatReady) setProvider((current) => current === "chatgpt" ? "ollama" : current);
+    setHistory((previous) => ({ ...previous, chatgpt: [] }));
+  }, [chatReady, connectionId]);
+
+  useEffect(() => {
+    setPending("");
+    return () => { request.current?.abort(); request.current = null; };
+  }, [scope, enabled]);
+
+  useEffect(() => {
+    setModels([]);
+    setModel("");
+    setError("");
+    setWebReady(false);
+    if (!enabled) return;
+    setLoading(true);
+    const controller = new AbortController();
+    const result = provider === "chatgpt"
+      ? getChatGptPlanModels().then((items) => ({ items, webReady: false }))
+      : getLocalModels(provider, controller.signal).then(({ models, webReady }) => ({
+        items: models.map((name) => ({ slug: name, displayName: name })), webReady,
+      }));
+    void result.then(({ items, webReady }) => {
+      if (controller.signal.aborted) return;
+      setModels(items);
+      setWebReady(webReady);
+      if (provider === "chatgpt") setModel(items[0]?.slug ?? "");
+      if (!items.length) setError(text("No conversation models available.", "Δεν υπάρχουν διαθέσιμα μοντέλα συνομιλίας."));
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setError(provider === "ollama"
+        ? text("Start Ollama for StudyApp and refresh models.", "Εκκίνησε το Ollama για το StudyApp και ανανέωσε τα μοντέλα.")
+        : text(`Check that ${providerNames[provider]} is connected.`, `Έλεγξε τη σύνδεση του ${providerNames[provider]}.`));
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [enabled, provider, refresh, scope, text]);
+
+  function clearPdfs() {
+    cache.current = null;
+    setFiles([]);
+    setFileError("");
+  }
+
+  function choosePdfs(selected: File[]) {
+    if (!selected.length) return;
+    if (selected.length > MAX_STUDY_PDFS || selected.some((file) => !/\.pdf$/i.test(file.name)) ||
+        selected.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
+      setFileError(text("Choose up to eight PDFs, 50 MB total.", "Επίλεξε έως οκτώ PDF, 50 MB συνολικά."));
+      return;
+    }
+    cache.current = null;
+    setFiles(selected);
+    setFileError("");
+  }
+
+  const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && (!webReady || !webQuery.trim())));
+  async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
+    if (request.current || loading || sourceBlocked || !model || !question) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(question);
+    setStage("answer");
+    setError("");
+    onAccepted();
+    try {
+      let turn: Turn;
+      if (provider === "chatgpt") {
+        const result = await askChatGptPlan(question, model, controller.signal);
+        turn = { question, answer: result.answer, sources: [], sampled: false, structured: false };
+      } else {
+        const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
+        const pdf = selectedPdfs ? { passages: [], overview: undefined } : await prepareLocalPdfStudy(
+          provider, files, question, controller.signal, cache, setStage,
+        );
+        controller.signal.throwIfAborted();
+        if (files.length && !selectedPdfs && !pdf.passages.length) {
+          throw new Error(text("No relevant text in the selected PDFs. Try a more specific question.",
+            "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα PDF. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
+        }
+        setStage(web ? "web" : "answer");
+        const result = await askLocalModel(provider, {
+          model, message: question, agent, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
+          ...(web ? { webQuery: webQuery.trim(), confirmWeb: true } : {}),
+        }, controller.signal);
+        turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question) };
+      }
+      if (request.current !== controller || activeScope.current !== scope) return;
+      setHistory((previous) => ({ ...previous, [provider]: [...previous[provider], turn] }));
+      setWeb(false);
+      setWebQuery("");
+    } catch (failure) {
+      if (request.current !== controller || activeScope.current !== scope) return;
+      onFailed();
+      if (failure instanceof LocalCompanionError && failure.code === "model_unavailable") {
+        setRefresh((value) => value + 1);
+      } else {
+        setError(failure instanceof Error ? failure.message : text("Could not complete the request.", "Το αίτημα δεν ολοκληρώθηκε."));
+      }
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setPending("");
+      }
+    }
+  }
+
+  return {
+    provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
+    messages: history[provider], refreshModels: () => setRefresh((value) => value + 1),
+    chatReady, files, fileError, choosePdfs, clearPdfs, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+  };
+}
+
+export type LocalStudyTalk = ReturnType<typeof useLocalStudyTalk>;

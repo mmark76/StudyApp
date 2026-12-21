@@ -135,11 +135,71 @@ export function removeChatGptPlanConnection(): Promise<ChatGptPlanConnectionStat
   });
 }
 
-export function askChatGptPlan(question: string, model?: string): Promise<ChatGptPlanAnswer> {
+export function askChatGptPlan(question: string, model?: string, signal?: AbortSignal): Promise<ChatGptPlanAnswer> {
   return request("/api/chatgpt-plan/ask", {
-    method: "POST",
+    method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, question, ...(model ? { model } : {}) }),
   });
+}
+
+export type LocalRunner = "ollama" | "lm-studio";
+export type LocalPdfExcerpt = { title: string; page: number; text: string };
+export type LocalStudySource = (LocalPdfExcerpt & { type: "pdf" }) | { type: "web"; title: string; url: string; text: string };
+export interface LocalStudyQuestion {
+  model: string;
+  message: string;
+  agent: boolean;
+  passages: LocalPdfExcerpt[];
+  pdfOverview?: "complete" | "sampled";
+  selectedPdfs?: string[];
+  webQuery?: string;
+  confirmWeb?: true;
+}
+
+function localPost(path: string, body: object, signal?: AbortSignal) {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local to use a local model.");
+  return request<Record<string, unknown>>(path, { method: "POST", body: JSON.stringify(body), signal });
+}
+
+export async function stopStudyAppLocal() {
+  const result = await localPost("/api/local-session", { state: "stop-server" }, AbortSignal.timeout(5000));
+  if (result.ok !== true) throw new LocalCompanionError("The stop could not be confirmed.");
+}
+
+export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) {
+  const result = await localPost(`/api/local-model/${runner}/models`, {}, signal);
+  if (!Array.isArray(result.models) || !result.models.every((model: unknown) => typeof model === "string")) {
+    throw new LocalCompanionError("Invalid local model list.");
+  }
+  return { models: result.models as string[], webReady: result.webReady === true };
+}
+
+export async function getLocalPdfEmbeddings(runner: LocalRunner | "pdf-search", input: string[], model: string | undefined, signal: AbortSignal) {
+  const endpoint = runner === "pdf-search" ? "/api/local-pdf-search/embeddings" : `/api/local-model/${runner}/embeddings`;
+  const result = await localPost(endpoint, { input, model }, signal);
+  const vectors: unknown = result.vectors;
+  if (!Array.isArray(vectors) || vectors.length !== input.length ||
+    !vectors.every((vector: unknown) => Array.isArray(vector) && vector.length > 0 &&
+      vector.length <= 4096 && vector.every((value: unknown) => typeof value === "number" && Number.isFinite(value)))) {
+    throw new LocalCompanionError("The provider returned invalid PDF vectors.");
+  }
+  return { model: typeof result.model === "string" ? result.model : undefined, vectors: vectors as number[][] };
+}
+
+function isStudySource(value: unknown): value is LocalStudySource {
+  if (!value || typeof value !== "object" || !("title" in value) || typeof value.title !== "string" ||
+    !("text" in value) || typeof value.text !== "string" || !("type" in value)) return false;
+  return value.type === "pdf"
+    ? "page" in value && typeof value.page === "number" && Number.isInteger(value.page) && value.page > 0
+    : value.type === "web" && "url" in value && typeof value.url === "string";
+}
+
+export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestion, signal: AbortSignal) {
+  const direct = runner === "lm-studio" && !body.agent && !body.passages.length && !body.webQuery && !body.selectedPdfs;
+  const endpoint = `/api/local-model/${runner}/${runner === "ollama" || direct ? "ask" : "study"}`;
+  const result = await localPost(endpoint, direct ? { model: body.model, message: body.message } : body, signal);
+  if (typeof result.answer !== "string" || !result.answer.trim()) throw new LocalCompanionError("The model returned no answer.");
+  return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
 
 export function askChatGptPlanWithPdfPassages(

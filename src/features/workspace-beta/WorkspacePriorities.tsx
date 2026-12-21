@@ -85,7 +85,7 @@ export function WorkspacePriorities() {
     <div className="workspace-beta-panel-heading workspace-beta-priorities-heading">
       <details className="workspace-beta-column-menu workspace-beta-priorities">
         <summary>
-          <h2 id="workspace-timeline-title">{text("Must do next", "Τι πρέπει να γίνει μετά")}</h2>
+          <h2 id="workspace-timeline-title">{text("Priorities - must do next", "Προτεραιότητες - Τι πρέπει να γίνει μετά")}</h2>
           <span className="workspace-beta-next-priority">{result?.failed
             ? text("Could not load priorities.", "Δεν φορτώθηκαν οι προτεραιότητες.")
             : next?.title ?? (result ? text("Nothing pending", "Καμία εκκρεμότητα") : text("Loading…", "Φόρτωση…"))}</span>

@@ -24,6 +24,7 @@ import { UnitsPage } from "../features/units/UnitsPage";
 import { CoreKnowledgePage } from "../features/workspace-beta/CoreKnowledgePage";
 import { WorkspaceBetaResponsivePage } from "../features/workspace-beta/WorkspaceBetaResponsivePage";
 import { AppLayout } from "../shared/components/AppLayout";
+import { isStudyAppLocalEdition } from "../infrastructure/local-companion/localCompanionClient";
 import { createE2EStudyFailureInjectors } from "./e2eStudyFailureInjection";
 import { createE2ELocalWriteFailureInjector } from "./e2eLocalWriteFailureInjection";
 
@@ -33,6 +34,8 @@ const e2eLocalWriteFailureInjector =
   import.meta.env.MODE === "e2e"
     ? createE2ELocalWriteFailureInjector()
     : undefined;
+const hideLegacyStudyRoutes = import.meta.env.MODE !== "e2e" && isStudyAppLocalEdition();
+const workspaceRedirect = <Navigate replace to="/workspace-beta" />;
 
 export const router = createHashRouter([
   {
@@ -64,16 +67,16 @@ export const router = createHashRouter([
       },
       { path: "instructions", element: <StudyAppInstructionsPage /> },
       { path: "local-installation-guide", element: <LocalInstallationGuidePage /> },
-      { path: "sources", element: <SourcesPage /> },
+      { path: "sources", element: hideLegacyStudyRoutes ? workspaceRedirect : <SourcesPage /> },
       { path: "summary", element: <SummaryPage /> },
       { path: "core-knowledge", element: <CoreKnowledgePage /> },
-      { path: "study", element: <StudyLearnPage /> },
-      { path: "study/theory", element: <StudyTheoryPage /> },
+      { path: "study", element: hideLegacyStudyRoutes ? workspaceRedirect : <StudyLearnPage /> },
+      { path: "study/theory", element: hideLegacyStudyRoutes ? workspaceRedirect : <StudyTheoryPage /> },
       {
         path: "learn",
         element: <LearnPage failureInjector={e2eLocalWriteFailureInjector} />,
       },
-      { path: "library", element: <LibraryPage /> },
+      { path: "library", element: hideLegacyStudyRoutes ? workspaceRedirect : <LibraryPage /> },
       { path: "units", element: <UnitsPage /> },
       {
         path: "flashcards",

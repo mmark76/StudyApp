@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLanguage } from "../../i18n/LanguageContext";
+import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
+import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
+
+export function WorkspaceLocalStudyTools({ talk, tools, status }: { talk: LocalStudyTalk; tools: ReactNode; status: string }) {
+  const { text } = useLanguage();
+  const fileInput = useRef<HTMLInputElement>(null);
+  return <section className="studyapp-left-tools" aria-label="Tools">
+    {tools}
+    {talk.provider !== "chatgpt" && <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and tools", "Πηγές και εργαλεία")}>
+      <input ref={fileInput} hidden type="file" multiple accept=".pdf,application/pdf" onChange={(event) => {
+        talk.choosePdfs(Array.from(event.currentTarget.files ?? []));
+        event.currentTarget.value = "";
+      }} />
+      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose PDFs", "Επιλογή PDF")}</button>
+      {(Boolean(talk.files.length) || talk.fileError) && <button type="button" className="button secondary" onClick={talk.clearPdfs}>{text("Clear PDFs", "Αφαίρεση PDF")}</button>}
+      {Boolean(talk.files.length) && <span className="studyapp-talk-files" title={talk.files.map((file) => file.name).join("\n")}>{talk.files.map((file) => file.name).join(", ")}</span>}
+      <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study agent", "Βοηθός μελέτης")}</label>
+      <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
+        <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
+        {text("Search web", "Αναζήτηση στον ιστό")}
+      </label>
+      {talk.web && talk.webReady && <label className="studyapp-talk-web-query">
+        {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
+        <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
+      </label>}
+      {talk.fileError && <span role="alert">{talk.fileError}</span>}
+    </fieldset>}
+    {status && <p role="status">{status}</p>}
+  </section>;
+}
+
+function CopyMessage({ message }: { message: string }) {
+  const { text } = useLanguage();
+  const [status, setStatus] = useState("");
+  return <div className="studyapp-chat-copy">
+    <button type="button" onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(message);
+        setStatus(text("Copied", "Αντιγράφηκε"));
+      } catch {
+        setStatus(text("Could not copy", "Η αντιγραφή απέτυχε"));
+      }
+    }}>{text("Copy message", "Αντιγραφή μηνύματος")}</button>
+    {status && <small role="status">{status}</small>}
+  </div>;
+}
+
+function sourceUrl(source: LocalStudySource) {
+  if (source.type !== "web") return null;
+  try {
+    const url = new URL(source.url);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
+  const { text } = useLanguage();
+  const scroll = useRef<HTMLDivElement>(null);
+  const provider = providerNames[talk.provider];
+  const stage = {
+    read: text("Reading the selected PDFs…", "Ανάγνωση των επιλεγμένων PDF…"),
+    index: text("Finding relevant PDF excerpts…", "Αναζήτηση σχετικών αποσπασμάτων PDF…"),
+    web: text("Searching the web and preparing the answer…", "Αναζήτηση στον ιστό και προετοιμασία απάντησης…"),
+    answer: text(`Waiting for ${provider} to answer…`, `Αναμονή απάντησης από ${provider}…`),
+  }[talk.stage];
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [talk.messages, talk.pending, talk.stage]);
+
+  function userMessage(question: string, pending = false) {
+    return <div className="studyapp-chat-user-row">
+      <article className="studyapp-chat-user" aria-label={text("Your message", "Το μήνυμά σου")}><p>{question}</p></article>
+      {!pending && <CopyMessage message={question} />}
+    </div>;
+  }
+
+  return <section className="studyapp-talk-answers" aria-label={text("Answers in Workspace", "Απαντήσεις στον χώρο εργασίας")}>
+    <div className="studyapp-talk-conversation" role="log" aria-label={text("Conversation", "Συνομιλία")} ref={scroll}>
+      {talk.messages.map((turn, index) => <div className="studyapp-chat-turn" key={index}>
+        {userMessage(turn.question)}
+        <article className="studyapp-chat-assistant" aria-label={text(`Answer from ${provider}`, `Απάντηση από ${provider}`)}>
+          {turn.structured && <strong>{text("Structured study draft", "Προσχέδιο δομημένης μελέτης")}</strong>}
+          <p className="studyapp-chat-answer">{turn.answer}</p>
+          {turn.sampled && <p role="note">{turn.structured
+            ? text("This draft covers sampled excerpts from the selected PDFs.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα PDF.")
+            : text("This summary covers sampled excerpts from the selected PDFs.", "Η περίληψη καλύπτει επιλεγμένα αποσπάσματα από τα PDF.")}</p>}
+          {Boolean(turn.sources.length) && <details open>
+            <summary>{text("Sources", "Πηγές")}</summary>
+            <ol>{turn.sources.map((source, position) => {
+              const url = sourceUrl(source);
+              return <li key={position}>
+                {url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                  : <strong>{source.type === "pdf" ? `${source.title} · ${text("Page", "Σελίδα")} ${source.page}` : source.title}</strong>}
+                <p>{source.text}</p>
+              </li>;
+            })}</ol>
+          </details>}
+          <CopyMessage message={turn.answer} />
+        </article>
+      </div>)}
+      {talk.pending && <div className="studyapp-chat-turn">
+        {userMessage(talk.pending, true)}
+        <p className="studyapp-chat-pending" role="status">{stage}</p>
+      </div>}
+    </div>
+  </section>;
+}
+
+export function WorkspacePdfSearch() {
+  const { text } = useLanguage();
+  const [files, setFiles] = useState<File[]>([]);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<LocalPdfExcerpt[] | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const cache: PdfIndexRef = useRef(null);
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current || !query.trim() || !files.length || files.length > MAX_STUDY_PDFS) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(true);
+    setResults(null);
+    setError("");
+    try {
+      const { passages } = await prepareLocalPdfStudy("pdf-search", files, query.trim(), controller.signal, cache, () => {});
+      if (!controller.signal.aborted) setResults(passages);
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : text("The search failed.", "Η αναζήτηση απέτυχε."));
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        if (!controller.signal.aborted) setPending(false);
+      }
+    }
+  }
+
+  return <section className="workspace-beta-study-material studyapp-pdf-search" aria-label={text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}>
+    <h3>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</h3>
+    <p>{text("Search locally with LM Studio to see matching excerpts and page numbers.", "Αναζήτησε τοπικά με το LM Studio για να δεις σχετικά αποσπάσματα και τις σελίδες τους.")}</p>
+    <form onSubmit={search}>
+      <label className="field-label">{text("Choose PDFs", "Επιλογή PDF")}
+        <input type="file" accept=".pdf,application/pdf" multiple disabled={pending} onChange={(event) => {
+          const next = Array.from(event.currentTarget.files ?? []);
+          cache.current = null;
+          setFiles(next);
+          setResults(null);
+          setError(next.length > MAX_STUDY_PDFS ? text("Choose up to eight PDFs.", "Επίλεξε έως οκτώ PDF.") : "");
+        }} />
+      </label>
+      <label className="field-label">{text("Search query", "Ερώτημα αναζήτησης")}
+        <input type="search" value={query} required maxLength={500} disabled={pending} onChange={(event) => {
+          setQuery(event.currentTarget.value);
+          setResults(null);
+        }} />
+      </label>
+      <div className="button-row">
+        <button className="button secondary" type="submit" disabled={pending || !query.trim() || !files.length || files.length > MAX_STUDY_PDFS}>{text("Search PDFs", "Αναζήτηση στα PDF")}</button>
+        {pending && <button className="button secondary" type="button" onClick={() => {
+          active.current?.abort();
+          active.current = null;
+          setPending(false);
+        }}>{text("Cancel search", "Ακύρωση αναζήτησης")}</button>}
+      </div>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {pending && <p role="status">{text("Searching locally…", "Τοπική αναζήτηση…")}</p>}
+    {results?.length === 0 && <p role="status">{text("No relevant passages found.", "Δεν βρέθηκαν σχετικά αποσπάσματα.")}</p>}
+    {results && results.length > 0 && <ol aria-label={text("Search results", "Αποτελέσματα αναζήτησης")}>
+      {results.map((result, index) => <li key={index}><strong>{result.title} · {text("Page", "Σελίδα")} {result.page}</strong><blockquote>{result.text}</blockquote></li>)}
+    </ol>}
+  </section>;
+}
