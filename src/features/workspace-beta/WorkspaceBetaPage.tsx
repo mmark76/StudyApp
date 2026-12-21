@@ -23,6 +23,7 @@ import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
 import "./workspaceLocalStudy.css";
+import { WorkspaceAiKeyPoints } from "./WorkspaceAiKeyPoints";
 import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
 import type { MaterialPanel } from "./workspaceMaterialService";
 import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
@@ -1052,6 +1053,9 @@ export function WorkspaceBetaPage() {
                     </div> : null}
                   </div>
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
+                  {localEdition && !aiOptionsVisible && <WorkspaceAiKeyPoints files={talk.files} provider={talk.provider}
+                    model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                    openKeyPoints={() => selectWorkspaceView("key-points")} />}
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
                   ) : workspaceView === "pdf-search" && localEdition ? (
