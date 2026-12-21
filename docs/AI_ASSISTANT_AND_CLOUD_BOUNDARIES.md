@@ -250,3 +250,7 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 5. add unit, integration and browser tests;
 6. update all living documentation;
 7. run the complete repository verification gate.
+
+### Windows Local Important Terms
+
+Windows Local Important Terms is a separately confirmed action for one selected file, not a Talk Bar attachment workflow. Ollama stays local. Connected ChatGPT receives up to three bounded excerpts with title and source locations only after explicit confirmation; excerpts can include all the readable text of a short file. No web, tool use or provider fallback is enabled.

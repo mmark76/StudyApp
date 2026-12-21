@@ -12,6 +12,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
+import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
@@ -1052,6 +1053,9 @@ export function WorkspaceBetaPage() {
                     </div> : null}
                   </div>
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
+                  {localEdition && !aiOptionsVisible && <WorkspaceAiImportantTerms files={talk.files} provider={talk.provider}
+                    model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                    openImportantTerms={() => selectWorkspaceView("important-terms")} />}
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
                   ) : workspaceView === "pdf-search" && localEdition ? (

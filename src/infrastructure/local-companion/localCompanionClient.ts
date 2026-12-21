@@ -237,6 +237,15 @@ export function summarizeCompleteDocumentParts(
   });
 }
 
+export function generateChatGptPlanImportantTerms(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-important-terms", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
+}
+
 export const WRITER_FOLDER_KEY = "studyapp-writer-folder";
 
 export function openWriterFromFolder(folder: string): Promise<{ state: "START_REQUESTED" }> {
