@@ -1053,9 +1053,6 @@ export function WorkspaceBetaPage() {
                     </div> : null}
                   </div>
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
-                  {localEdition && !aiOptionsVisible && <WorkspaceAiKeyPoints files={talk.files} provider={talk.provider}
-                    model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
-                    openKeyPoints={() => selectWorkspaceView("key-points")} />}
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
                   ) : workspaceView === "pdf-search" && localEdition ? (
@@ -1100,6 +1097,9 @@ export function WorkspaceBetaPage() {
                   <div className="workspace-beta-workspace-upper"><div className="workspace-beta-frame-wrap"><iframe key={`workspace-${workspaceView}-${frameVersions.ai}`} className="workspace-beta-frame" name="studyapp-workspace-workspace" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={selectedTool?.route ?? "/#/ai-assistant-guide"} title={selectedTool ? text(`${selectedTool.english} workspace`, `${selectedTool.greek} χώρος εργασίας`) : text("StudyApp AI Assistant", "Βοηθός AI του StudyApp")} /></div></div>
                 </div>
                   )}
+                  {localEdition && !aiOptionsVisible && <WorkspaceAiKeyPoints files={talk.files} provider={talk.provider}
+                    model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                    openKeyPoints={() => selectWorkspaceView("key-points")} />}
                   {workspaceView === "local" || selectedTool || workspaceView === "pdf-search" ? <div className="workspace-beta-return-actions">
                     <button className="workspace-beta-nav-link" onClick={() => {
                       if (localEdition) { selectWorkspaceView("empty"); requestAnimationFrame(() => talk.composer.current?.focus()); }
