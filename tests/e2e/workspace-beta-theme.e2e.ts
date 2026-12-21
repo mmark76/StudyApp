@@ -232,8 +232,8 @@ for (const theme of ["light", "dark"] as const) {
       checked.add(name);
       if (name === "About" && await about.getAttribute("open") === null) await page.keyboard.press("Enter");
     }
-    expect(checked.has("Help / Instructions")).toBe(true);
-    expect(checked.has("Privacy")).toBe(true);
+    expect(checked.has("User Guide")).toBe(true);
+    expect(checked.has("Privacy & Analytics")).toBe(true);
 
     const tools = page.locator(".workspace-beta-tools-menu");
     const toolsTrigger = tools.locator(":scope > summary");

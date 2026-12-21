@@ -6,8 +6,8 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
   await page.goto("/#/workspace-beta");
 
   await openAppMenu(page);
-  await page.getByRole("link", { name: "Installation Guide", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Installation Guide" });
+  await page.getByRole("link", { name: "Installation & Update Guide", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Installation & Update Guide" });
   await expect(dialog).toBeVisible();
   const guide = page.frameLocator("iframe.workspace-beta-info-modal-frame");
   await expect(guide.getByRole("heading", { name: "First-time installation" })).toBeVisible();
@@ -18,8 +18,8 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
   await dialog.getByRole("button", { name: "Close" }).click();
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
-  await page.getByRole("link", { name: "Οδηγός εγκατάστασης", exact: true }).click();
-  const greekDialog = page.getByRole("dialog", { name: "Οδηγός εγκατάστασης" });
+  await page.getByRole("link", { name: "Οδηγός εγκατάστασης και ενημέρωσης", exact: true }).click();
+  const greekDialog = page.getByRole("dialog", { name: "Οδηγός εγκατάστασης και ενημέρωσης" });
   const greekGuide = page.frameLocator("iframe.workspace-beta-info-modal-frame");
   await expect(greekDialog).toBeVisible();
   await expect(greekGuide.getByRole("heading", { name: "Πρώτη εγκατάσταση" })).toBeVisible();
@@ -32,6 +32,17 @@ test("mobile Workspace menu includes the Local installation guide", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   await openAppMenu(page);
-  await page.getByRole("link", { name: "Installation Guide", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Installation Guide" })).toBeVisible();
+  await page.getByRole("link", { name: "Installation & Update Guide", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Installation & Update Guide" })).toBeVisible();
+});
+
+test("mobile User Guide has a working import jump link", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
+  await page.getByRole("link", { name: "User Guide", exact: true }).click();
+  const guide = page.frameLocator("iframe.workspace-beta-info-modal-frame");
+  await guide.getByRole("link", { name: "Study Material Import", exact: true }).click();
+  await expect(guide.getByRole("heading", { name: "Study Material Import", exact: true })).toBeInViewport();
+  await expect(guide.locator("#study-material-import")).toBeFocused();
 });

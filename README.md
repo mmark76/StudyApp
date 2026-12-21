@@ -21,7 +21,7 @@ The stable top-level navigation is:
 
 **Home · Sources · Practice · AI Studio**
 
-with **Split PDF Tool** and **Important Info** as secondary navigation.
+with **Split PDF Tool** and **User Guide** as secondary navigation.
 
 The core study workflow is available:
 
@@ -192,7 +192,7 @@ See [`docs/AI_ASSISTANT_AND_CLOUD_BOUNDARIES.md`](docs/AI_ASSISTANT_AND_CLOUD_BO
 2. **Practice** — practice-content management, flashcards, due review, quizzes and progress.
 3. **AI Studio** — StudyApp AI Assistant now; optional Local ChatGPT plan connection in StudyApp Local; ChatGPT App/MCP and paid StudyApp AI later.
 4. **Split PDF Tool** — secondary local PDF splitting and download utility.
-5. **Important Info** — secondary product, usage, privacy and supporting information.
+5. **User Guide** — secondary product, usage, privacy and supporting information.
 
 ## Local-first storage and privacy
 
@@ -318,3 +318,5 @@ must never contain secrets.
 ## Writer & Translator in StudyApp Local
 
 The Tools panel includes an optional link to a separate local Writer & Translator application. In Settings, enter and save the absolute path of the trusted Writer folder containing `Start Local Writer.bat` and `app/server.py`. The Tools button asks for confirmation and asks the local companion to start that application; it reports a start request rather than guaranteeing that a browser opened. The Writer and its Python environment must already be available. This control is disabled in the web edition. No study material is automatically sent or copied to the Writer; the user chooses any text to transfer.
+
+The Workspace menu consolidates supporting information into Installation & Update Guide, User Guide, and Privacy & Analytics. The existing guide and legal routes remain available; the manual import instructions and analytics disclosure also appear in their respective combined guides. Server stop and ZIP release actions remain separate controls.

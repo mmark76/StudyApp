@@ -61,3 +61,12 @@ test("Workspace BETA does not duplicate the notice or analytics script in its pa
     await expect(frame.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
   }
 });
+
+test("Privacy & Analytics retains both disclosures without changing collection", async ({ page }) => {
+  await page.goto("/#/legal/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy & Analytics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Local data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Analytics", exact: true })).toBeVisible();
+  await expect(page.getByText("The collector records only aggregate visit counts by UTC hour, domain and country.")).toBeVisible();
+  await expect(page.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
+});

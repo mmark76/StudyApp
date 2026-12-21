@@ -85,7 +85,7 @@ test("the narrow desktop Workspace header and menu contain wider text", async ({
   await page.addStyleTag({ content: ":root { --app-font-family: DejaVu Sans, sans-serif; --app-font-size: 20px; }" });
 
   await openAppMenu(page);
-  await expect(header.getByRole("link", { name: "Installation Guide" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Installation & Update Guide" })).toBeVisible();
   await expect(header.getByText("About", { exact: true })).toBeVisible();
   const dimensions = await header.evaluate((element) => ({
     pageWidth: document.documentElement.scrollWidth,

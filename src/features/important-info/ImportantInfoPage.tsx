@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { MAX_SPREADSHEET_FILE_SIZE } from "../content-import/spreadsheetImport";
 import { MAX_LOCAL_FILE_SIZE } from "../study-materials/localStudyFiles";
 import "./ImportantInfoPage.css";
+import { StudyAppInstructionsPage } from "../instructions/StudyAppInstructionsPage";
 
 function formatMegabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`;
@@ -10,13 +12,25 @@ function formatMegabytes(bytes: number): string {
 
 export function ImportantInfoPage() {
   const { text } = useLanguage();
+  const { hash } = useLocation();
+
+  // The Workspace iframe does not use AppLayout's outer-page fragment scrolling.
+  useEffect(() => {
+    if (!hash || !window.name.startsWith("studyapp-workspace-")) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    }
+  }, [hash]);
   const localFileLimit = formatMegabytes(MAX_LOCAL_FILE_SIZE);
   const practiceCsvLimit = formatMegabytes(MAX_SPREADSHEET_FILE_SIZE);
 
   return (
     <div className="important-info-page stack-lg">
       <header className="content-panel important-info-hero">
-        <p className="eyebrow">{text("Important Info", "Σημαντικές πληροφορίες")}</p>
+        <p className="eyebrow">{text("User Guide", "Οδηγός χρήσης")}</p>
         <h2>{text("Complete StudyApp guide", "Πλήρης οδηγός StudyApp")}</h2>
         <p>
           {text(
@@ -38,6 +52,7 @@ export function ImportantInfoPage() {
       <nav className="important-info-jump-links" aria-label={text("Guide sections", "Ενότητες οδηγού")}>
         <Link to="/important-info#important-info-workflow">{text("Workflow", "Ροή εργασίας")}</Link>
         <Link to="/important-info#important-info-areas">{text("App areas", "Ενότητες εφαρμογής")}</Link>
+        <Link to="/important-info#study-material-import">{text("Study Material Import", "Εισαγωγή υλικού μελέτης")}</Link>
         <Link to="/important-info#important-info-files">{text("Files & limits", "Αρχεία & όρια")}</Link>
         <Link to="/important-info#important-info-ai">{text("AI Assistant", "Βοηθός AI")}</Link>
         <Link to="/important-info#important-info-data">{text("Data & backup", "Δεδομένα & backup")}</Link>
@@ -51,8 +66,8 @@ export function ImportantInfoPage() {
           <li>
             <strong>{text("Add your source material.", "Πρόσθεσε το αρχικό υλικό.")}</strong>{" "}
             {text(
-              "In StudyApp Local, select PDFs under Tools and ask Ollama or LM Studio in the Talk Bar. You can ask for structured study in the same conversation.",
-              "Στο StudyApp Local, επίλεξε PDF από τα Tools και ρώτησε το Ollama ή το LM Studio στην Talk Bar. Μπορείς να ζητήσεις δομημένη μελέτη στην ίδια συνομιλία.",
+              "In StudyApp Local, select study files under Tools and ask Ollama or LM Studio in the Talk Bar. You can ask for structured study in the same conversation.",
+              "Στο StudyApp Local, επίλεξε αρχεία μελέτης από τα Tools και ρώτησε το Ollama ή το LM Studio στην Talk Bar. Μπορείς να ζητήσεις δομημένη μελέτη στην ίδια συνομιλία.",
             )}
           </li>
           <li>
@@ -102,11 +117,11 @@ export function ImportantInfoPage() {
         <div className="important-info-card-grid">
           <article className="important-info-card">
             <h4>{text("Tools", "Tools")}</h4>
-            <p>{text("Choose PDFs for a local model, find excerpts, or open the practice tools.", "Επίλεξε PDF για τοπικό μοντέλο, αναζήτησε αποσπάσματα ή άνοιξε τα εργαλεία εξάσκησης.")}</p>
+            <p>{text("Choose study files for a local model, find excerpts, or open the practice tools.", "Επίλεξε αρχεία μελέτης για τοπικό μοντέλο, αναζήτησε αποσπάσματα ή άνοιξε τα εργαλεία εξάσκησης.")}</p>
           </article>
           <article className="important-info-card">
             <h4>{text("Structured study with the assistant", "Δομημένη μελέτη με τον βοηθό")}</h4>
-            <p>{text("Choose a PDF under Tools and ask for structured study in the Talk Bar.", "Διάλεξε PDF από τα Tools και ζήτησε δομημένη μελέτη στην Talk Bar.")}</p>
+            <p>{text("Choose a study file under Tools and ask for structured study in the Talk Bar.", "Διάλεξε αρχείο μελέτης από τα Tools και ζήτησε δομημένη μελέτη στην Talk Bar.")}</p>
           </article>
           <article className="important-info-card">
             <h4>{text("Learn & Practice", "Μάθηση & Εξάσκηση")}</h4>
@@ -131,6 +146,8 @@ export function ImportantInfoPage() {
         </div>
       </section>
 
+      <StudyAppInstructionsPage embedded />
+
       <section className="content-panel important-info-section" id="important-info-files">
         <p className="eyebrow">{text("Files and limits", "Αρχεία και όρια")}</p>
         <h3>{text("What StudyApp accepts locally", "Τι δέχεται το StudyApp τοπικά")}</h3>
@@ -146,9 +163,9 @@ export function ImportantInfoPage() {
             </thead>
             <tbody>
               <tr>
-                <td>{text("Tools · Choose PDFs", "Tools · Επιλογή PDF")}</td>
-                <td>PDF</td>
-                <td>{text("Up to 8 PDFs, 50 MB total", "Έως 8 PDF, 50 MB συνολικά")}</td>
+                <td>{text("Tools · Choose study files", "Tools · Επιλογή αρχείων μελέτης")}</td>
+                <td>PDF · DOCX · PPTX · TXT · Markdown</td>
+                <td>{text("Up to 8 files, 50 MB total", "Έως 8 αρχεία, 50 MB συνολικά")}</td>
                 <td>{text("Scanned PDFs need OCR before the text can be used.", "Τα σαρωμένα PDF χρειάζονται αναγνώριση κειμένου πριν χρησιμοποιηθούν.")}</td>
               </tr>
               <tr>
@@ -185,9 +202,11 @@ export function ImportantInfoPage() {
           <div>
             <h4>{text("Available now", "Διαθέσιμο τώρα")}</h4>
             <ul>
+              <li>{text("The StudyApp AI Assistant is available as an external ChatGPT link (also listed as a Plugin in ChatGPT).", "Ο Βοηθός AI του StudyApp είναι διαθέσιμος μέσω εξωτερικού συνδέσμου στο ChatGPT (εμφανίζεται και ως Plugin στο ChatGPT).")}</li>
               <li>{text("StudyApp Local offers Ollama, LM Studio and ChatGPT in one Talk Bar.", "Το StudyApp Local προσφέρει Ollama, LM Studio και ChatGPT στην ίδια Talk Bar.")}</li>
-              <li>{text("Choose PDFs under Tools for Ollama or LM Studio.", "Επίλεξε PDF από τα Tools για Ollama ή LM Studio.")}</li>
-              <li>{text("In the Talk Bar, ChatGPT receives the question you submit. Selected PDFs are available through Ollama or LM Studio.", "Στην Talk Bar, το ChatGPT λαμβάνει την ερώτηση που στέλνεις. Τα επιλεγμένα PDF είναι διαθέσιμα μέσω Ollama ή LM Studio.")}</li>
+              <li>{text("Choose PDF, DOCX, PPTX, TXT or Markdown files under Tools for Ollama or LM Studio.", "Επίλεξε PDF, DOCX, PPTX, TXT ή Markdown από τα Tools για Ollama ή LM Studio.")}</li>
+              <li>{text("In the Talk Bar, ChatGPT receives the question you submit. Selected study files are available through Ollama or LM Studio.", "Στην Talk Bar, το ChatGPT λαμβάνει την ερώτηση που στέλνεις. Τα επιλεγμένα αρχεία μελέτης είναι διαθέσιμα μέσω Ollama ή LM Studio.")}</li>
+              <li>{text("Summary and Main Points in StudyApp Local may send all readable text of selected documents to ChatGPT only after coverage review and explicit approval. This is separate from the Talk Bar.", "Η Περίληψη και βασικά σημεία στο StudyApp Local μπορεί να στείλει όλο το αναγνώσιμο κείμενο επιλεγμένων εγγράφων στο ChatGPT μόνο μετά από έλεγχο κάλυψης και ρητή έγκριση. Είναι ξεχωριστή λειτουργία από την Talk Bar.")}</li>
               <li>{text("Generated files must be downloaded and then added/imported manually into StudyApp.", "Τα αρχεία που δημιουργούνται πρέπει να κατέβουν και μετά να προστεθούν/εισαχθούν χειροκίνητα στο StudyApp.")}</li>
               <li>{text("For large PDFs, use Split PDF Tool first when a smaller focused section is sufficient.", "Για μεγάλα PDF, χρησιμοποίησε πρώτα τον Διαχωρισμό PDF όταν αρκεί μια μικρότερη στοχευμένη ενότητα.")}</li>
             </ul>
@@ -195,7 +214,7 @@ export function ImportantInfoPage() {
           <div>
             <h4>{text("Not active yet", "Δεν είναι ενεργό ακόμη")}</h4>
             <ul>
-              <li>{text("ChatGPT App / MCP is a future option and is currently inactive.", "Το ChatGPT App / MCP είναι μελλοντική επιλογή και σήμερα είναι ανενεργό.")}</li>
+              <li>{text("ChatGPT App / MCP is not part of the current AI options.", "Το ChatGPT App / MCP δεν ανήκει στις τρέχουσες επιλογές AI.")}</li>
               <li>{text("Import of AI-generated practice files is manual.", "Η εισαγωγή αρχείων εξάσκησης που δημιουργεί το AI γίνεται χειροκίνητα.")}</li>
               <li>{text("There are currently no StudyApp AI charges, credit purchases or automatic paid AI requests.", "Σήμερα δεν υπάρχουν χρεώσεις StudyApp AI, αγορές credits ή αυτόματα επί πληρωμή AI requests.")}</li>
             </ul>
@@ -203,7 +222,7 @@ export function ImportantInfoPage() {
         </div>
         <div className="button-row important-info-actions">
           <Link className="button primary" to="/ai-assistant-guide">{text("AI Assistant guide", "Οδηγός Βοηθού AI")}</Link>
-          <Link className="button secondary" to="/instructions">{text("AI files → StudyApp instructions", "Οδηγίες αρχείων AI → StudyApp")}</Link>
+          <Link className="button secondary" to="/important-info#study-material-import">{text("AI files → StudyApp instructions", "Οδηγίες αρχείων AI → StudyApp")}</Link>
         </div>
       </section>
 
@@ -235,7 +254,7 @@ export function ImportantInfoPage() {
           <li>{text("External study links open separately. Only save links you trust.", "Οι εξωτερικοί σύνδεσμοι μελέτης ανοίγουν ξεχωριστά. Αποθήκευε μόνο συνδέσμους που εμπιστεύεσαι.")}</li>
           <li>{text("The current AI Assistant handoff does not automatically transmit StudyApp content. ChatGPT remains a separate service with its own account, plan, privacy and usage rules.", "Η σημερινή μεταφορά προς τον Βοηθό AI δεν μεταδίδει αυτόματα περιεχόμενο του StudyApp. Το ChatGPT παραμένει ξεχωριστή υπηρεσία με δικούς του κανόνες λογαριασμού, πλάνου, απορρήτου και χρήσης.")}</li>
         </ul>
-        <Link className="text-link" to="/legal/privacy">{text("Read StudyApp Privacy", "Διάβασε το Απόρρητο του StudyApp")}</Link>
+        <Link className="text-link" to="/legal/privacy">{text("Read Privacy & Analytics", "Διάβασε το Απόρρητο & Analytics")}</Link>
       </section>
 
       <section className="content-panel important-info-section">
@@ -275,13 +294,13 @@ export function ImportantInfoPage() {
           </article>
           <article className="important-info-card">
             <h4>{text("Need the exact AI import steps", "Χρειάζεσαι τα ακριβή βήματα εισαγωγής AI")}</h4>
-            <p>{text("Use the dedicated bilingual instructions page for PDF + Chapters CSV + Flashcards CSV workflows.", "Χρησιμοποίησε την ειδική δίγλωσση σελίδα οδηγιών για ροές PDF + Chapters CSV + Flashcards CSV.")}</p>
-            <Link className="text-link" to="/instructions">{text("Open instructions", "Άνοιγμα οδηγιών")}</Link>
+            <p>{text("Use the Study Material Import section for PDF + Chapters CSV + Flashcards CSV workflows.", "Χρησιμοποίησε την ενότητα εισαγωγής υλικού μελέτης για ροές PDF + Chapters CSV + Flashcards CSV.")}</p>
+            <Link className="text-link" to="/important-info#study-material-import">{text("Open instructions", "Άνοιγμα οδηγιών")}</Link>
           </article>
         </div>
       </section>
 
-      <nav className="content-panel important-info-footer-actions" aria-label={text("Important Info actions", "Ενέργειες Σημαντικών πληροφοριών")}>
+      <nav className="content-panel important-info-footer-actions" aria-label={text("User Guide actions", "Ενέργειες οδηγού χρήσης")}>
         <div>
           <p className="eyebrow">{text("Ready to continue", "Συνέχισε από εδώ")}</p>
           <h3>{text("Choose your next StudyApp area", "Επίλεξε την επόμενη ενότητα του StudyApp")}</h3>

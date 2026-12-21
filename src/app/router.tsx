@@ -11,7 +11,7 @@ import { StudyAppInstructionsPage } from "../features/instructions/StudyAppInstr
 import { LocalInstallationGuidePage } from "../features/local-installation/LocalInstallationGuidePage";
 import { LearnPage } from "../features/learn/LearnPage";
 import { LegalPage } from "../features/legal/LegalPage";
-import { legalPages } from "../features/legal/legalPages";
+import { legalPages, privacyAndAnalytics } from "../features/legal/legalPages";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { ProgressPage } from "../features/progress/ProgressPage";
 import { QuizPage } from "../features/quiz/QuizPage";
@@ -107,7 +107,7 @@ export const router = createHashRouter([
         },
       },
       { path: "legal/license", element: <LegalPage content={legalPages.license} /> },
-      { path: "legal/privacy", element: <LegalPage content={legalPages.privacy} /> },
+      { path: "legal/privacy", element: <LegalPage content={privacyAndAnalytics} /> },
       { path: "legal/analytics", element: <AnalyticsChoicesPage /> },
       { path: "legal/copyright", element: <LegalPage content={legalPages.copyright} /> }
     ]

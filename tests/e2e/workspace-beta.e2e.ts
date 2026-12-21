@@ -60,7 +60,7 @@ test("Workspace BETA keeps legal, feedback and version information accessible", 
   await page.goto("/#/workspace-beta");
   const info = page.locator(".workspace-beta-info-menu");
   await openAbout(page);
-  await expect(info.getByRole("link", { name: "Important Info" })).toBeVisible();
+  await expect(info.getByRole("link", { name: "User Guide" })).toBeVisible();
   await expect(info.getByRole("link", { name: "Feedback" })).toHaveAttribute("href", /^mailto:/u);
   await expect(info.getByRole("link", { name: "License" })).toBeVisible();
   await expect(info).toContainText("© 2026 Markellos Markides. All rights reserved.");

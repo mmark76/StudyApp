@@ -2,7 +2,7 @@ import { webTest as test } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 const actionMenus = [
-  [".workspace-beta-dashboard-menu", "Help / Instructions"],
+  [".workspace-beta-dashboard-menu", "User Guide"],
   [".workspace-beta-phase-sources .workspace-beta-column-menu", "Library"],
   [".workspace-beta-phase-workspace .workspace-beta-column-menu", "AI Assistant"],
   [".workspace-beta-tools-menu", "Learning Goals"],
@@ -14,7 +14,7 @@ for (const [selector, action] of actionMenus) {
     await page.goto("/#/workspace-beta");
     const menu = page.locator(selector);
     const trigger = menu.locator(":scope > summary");
-    const contents = menu.getByRole(action === "Help / Instructions" ? "link" : "button", { name: action, exact: true });
+    const contents = menu.getByRole(action === "User Guide" ? "link" : "button", { name: action, exact: true });
 
     await expect(menu).not.toHaveAttribute("open", "");
     await trigger.hover();
@@ -45,9 +45,9 @@ test("About opens as a nested menu and leaving it keeps the parent open", async 
   const about = menu.locator(".workspace-beta-dashboard-about");
   await menu.locator(":scope > summary").hover();
   await about.locator(":scope > summary").hover();
-  await about.getByRole("link", { name: "Privacy", exact: true }).hover();
+  await about.getByRole("link", { name: "Privacy & Analytics", exact: true }).hover();
   await expect(about).toHaveAttribute("open", "");
-  await menu.getByRole("link", { name: "Help / Instructions", exact: true }).hover();
+  await menu.getByRole("link", { name: "User Guide", exact: true }).hover();
   await expect(about).not.toHaveAttribute("open", "");
   await expect(menu).toHaveAttribute("open", "");
 });
@@ -57,7 +57,7 @@ test("keyboard focus keeps a menu open and Escape restores focus", async ({ page
   await page.goto("/#/workspace-beta");
   const menu = page.locator(".workspace-beta-dashboard-menu");
   const trigger = menu.locator(":scope > summary");
-  const help = menu.getByRole("link", { name: "Help / Instructions" });
+  const help = menu.getByRole("link", { name: "User Guide" });
 
   await trigger.hover();
   await trigger.focus();

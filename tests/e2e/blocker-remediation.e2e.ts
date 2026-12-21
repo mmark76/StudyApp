@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAbout, openAppMenu, openSources } from "./workspace-dashboard";
+import { openAppMenu, openSources } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 const chaptersHeader =
@@ -207,10 +207,10 @@ test("WB-01 traps modal focus, isolates a late PWA toast, and restores the invok
   await toast.getByRole("button", { name: "Later" }).click();
 
   const infoMenu = page.locator(".workspace-beta-info-menu");
-  await openAbout(page);
-  const importantInfo = page.getByRole("link", { name: "Important Info" });
+  await openAppMenu(page);
+  const importantInfo = page.getByRole("link", { name: "User Guide" });
   await importantInfo.click();
-  await expect(page.getByRole("heading", { name: "Important Info", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "User Guide", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(importantInfo).toBeFocused();
   await expect(infoMenu).toHaveAttribute("open", "");
