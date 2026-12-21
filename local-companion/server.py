@@ -137,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path == "/api/chatgpt-plan/summarize-parts" else 20_000))
+            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
             if path == "/api/local-model/ollama/models":
                 self._json(studyapp_ollama.models())
                 return
@@ -159,8 +159,18 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/local-model/lm-studio/models":
                 self._json(studyapp_lm_study.models())
                 return
+            if path == "/api/chatgpt-plan/explain-review-card":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending this card before requesting an explanation.")
+                self._json(CONNECTION.explain_review_card(body.get("card"), body.get("language"), body.get("model")))
+                return
             if path == "/api/local-model/lm-studio/ask":
                 self._json(lm_studio_reply(body))
+                return
+            if path == "/api/chatgpt-plan/create-important-terms":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating important terms.")
+                self._json(CONNECTION.create_important_terms(body.get("passages"), body.get("language"), body.get("model")))
                 return
             if path == "/api/writer/open":
                 if body.get("confirmed") is not True:
@@ -205,6 +215,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("The local session request is invalid.")
                 self._json({"ok": True})
                 return
+            if path == "/api/chatgpt-plan/create-key-points":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating key points.")
+                self._json(CONNECTION.create_key_points(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/connection":
                 if body.get("confirmConnection") is not True:
                     raise ChatGptConnectionError("Confirm the ChatGPT connection request.")
@@ -236,6 +251,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("The Windows setup window could not be opened.") from error
                 self._json({"state": "SETUP_STARTED"})
                 return
+            if path == "/api/chatgpt-plan/create-learning-goals":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating learning goals.")
+                self._json(CONNECTION.create_learning_goals(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/ask":
                 if body.get("confirmExternalRequest") is not True:
                     raise ChatGptConnectionError("Confirm the ChatGPT question.")
@@ -243,10 +263,20 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/chatgpt-plan/ask-with-sources":
                 raise ChatGptConnectionError("RAG is still under construction and is not available.")
+            if path == "/api/chatgpt-plan/create-flashcards":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating flashcards.")
+                self._json(CONNECTION.create_flashcards(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/summarize-parts":
                 if body.get("confirmExternalRequest") is not True:
                     raise ChatGptConnectionError("Confirm sending all selected document chunks to ChatGPT.")
                 self._json(CONNECTION.summarize_parts(body.get("phase"), body.get("parts"), body.get("model")))
+                return
+            if path == "/api/chatgpt-plan/create-quiz":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating a quiz.")
+                self._json(CONNECTION.create_quiz(body.get("passages"), body.get("language"), body.get("model")))
                 return
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
         except LocalModelError as error:

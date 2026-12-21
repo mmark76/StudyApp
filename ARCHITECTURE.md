@@ -341,6 +341,10 @@ Internal `studyOperations` records are not exported. Restore clears them inside
 the same replacement transaction so restored progress and sessions cannot be
 matched to stale operation IDs.
 
+### Windows Local Review explanations
+
+The Review iframe uses its own explicit model selection and existing same-origin Local companion; it does not share the parent Talk Bar's transient state. A saved explanation is stored as a separate validated backup setting linked to the card ID and text revision, without schema or scheduling changes.
+
 ### Study-operation flow
 
 ```text
@@ -508,3 +512,7 @@ Firefox, WebKit and manual screen-reader verification remain follow-up gaps.
 Future MCP and paid API work requires separate integration and browser tests.
 
 The optional Writer & Translator Tools button is available only in StudyApp Local. Its folder is selected explicitly in local settings; the local companion checks the folder structure and starts the separate application's `app/server.py --open` using Python without a shell. The UI confirms the trusted folder before each launch. The endpoint returns a start request, not a readiness guarantee. The apps remain separate and no library content is transferred automatically.
+
+### Windows Local Important Terms
+
+The Windows Local Important Terms action uses the selected file and sends up to three bounded excerpts to its explicitly chosen provider. Reviewed term/definition strings are stored in a new practice chapter via existing imported-unit settings; the Core Knowledge Terms view and storage model are unchanged.

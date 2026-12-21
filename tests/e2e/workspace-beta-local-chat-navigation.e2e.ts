@@ -27,6 +27,15 @@ test("connected Local conversation survives switching Workspace views", async ({
   const input = workspace.getByRole("textbox", { name: "Talk Bar" });
   await openLocalChat(page);
   await expect(chat).toBeVisible();
+  const quickTools = workspace.getByRole("region", { name: "Quick study tools" });
+  await expect(quickTools).toBeVisible();
+  expect(await quickTools.locator(":scope > section").count()).toBeGreaterThanOrEqual(4);
+  await expect.poll(() => quickTools.evaluate((region) => region.scrollHeight - region.clientHeight)).toBeGreaterThan(0);
+  await quickTools.focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => quickTools.evaluate((region) => region.scrollTop)).toBeGreaterThan(0);
+  await expect(chat).toBeVisible();
+
   await input.fill("Keep this conversation");
   await workspace.getByRole("button", { name: "Send to ChatGPT", exact: true }).click();
   await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
@@ -37,12 +46,16 @@ test("connected Local conversation survives switching Workspace views", async ({
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const activeTool = page.locator('iframe[name="studyapp-workspace-workspace"]');
   await expect(activeTool).toBeVisible();
+  await expect(quickTools).toBeHidden();
   await expect(chat).toHaveCount(0);
   await expect(input).toHaveValue("Draft kept across navigation");
   await workspace.getByRole("button", { name: "Back to Workspace", exact: true }).click();
   await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
   await expect(input).toHaveValue("Draft kept across navigation");
   await expect(input).toBeFocused();
+  await page.setViewportSize({ width: 700, height: 600 });
+  await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
+  await expect(quickTools).toBeVisible();
   expect(chatRequests).toBe(1);
   expect(connectionChanges).toBe(0);
 });

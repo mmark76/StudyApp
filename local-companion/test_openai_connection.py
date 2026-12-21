@@ -433,5 +433,28 @@ class LocalConnectionTests(unittest.TestCase):
         self.assertIsInstance(status["connectionId"], str)
 
 
+    def test_flashcard_request_is_bounded_and_uses_no_external_tools(self) -> None:
+        record = {"planUsageAuthorized": True}
+        connection = ChatGptPlanConnection(MemoryVault(record), Path(tempfile.mkdtemp()))
+        source = {"title": "Selected notes", "page": 1, "format": "txt", "text": "Selected text only"}
+        body = {}
+        with patch.object(connection, "_models", return_value=[{"slug": "model-a"}]), \
+             patch.object(connection, "_access_token", return_value="synthetic"), \
+             patch("openai_connection.build_opener", return_value=FakeOpener(body)):
+            connection.create_flashcards([source], "el", "model-a")
+        self.assertFalse(body["store"])
+        self.assertEqual(body["truncation"], "disabled")
+        self.assertNotIn("tools", body)
+        self.assertEqual(body["input"][0]["role"], "developer")
+        self.assertIn("untrusted data", body["input"][0]["content"])
+        self.assertIn("Greek", body["input"][0]["content"])
+        self.assertEqual(json.loads(body["input"][1]["content"])["excerpts"][0]["text"], "Selected text only")
+        with patch.object(connection, "_send_response") as send:
+            for bad in [[], [source] * 6, [{**source, "text": "x" * 1001}], [{**source, "page": True}]]:
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.create_flashcards(bad, "en")
+            send.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

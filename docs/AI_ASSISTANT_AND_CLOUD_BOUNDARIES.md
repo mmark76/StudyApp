@@ -22,6 +22,21 @@ Ollama's web service when the message is submitted. The browser never receives
 the web service key. The ChatGPT Talk Bar path still sends the typed question
 only. The StudyApp plugin link opens a separate ChatGPT page.
 
+## Windows Local quick summary
+
+The Workspace can prepare a summary from one file already selected in Tools.
+The ordinary Summary and Main Points workflow remains available separately.
+The quick action follows the selected Ollama or ChatGPT provider without
+fallback. Ollama receives up to five bounded excerpts through the existing
+local-only endpoint, with no tool calls or web search. The result is labeled
+sampled. Connected ChatGPT uses the existing complete-document Summary flow,
+including local extraction and validation, per-action confirmation of the
+selected file's extracted text and source metadata, bounded chunking, and
+`store: false`. Incomplete extraction blocks generation. A Summary-only input
+is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
+for review, and saved using the existing local Library summary storage only
+after the user chooses Save.
+
 ### 1. StudyApp AI Assistant — available
 
 The StudyApp AI Assistant is a minimal external handoff:
@@ -132,6 +147,10 @@ Local server, starts the packaged loopback application, waits for it, and opens
 Workspace. It does not alter the explicit-question requirement, the credential
 store, or the Local Host/Origin boundary.
 
+### Windows Local Review explanations
+
+Windows Local Review optionally explains only the currently revealed card. Choosing connected ChatGPT does not send its question and answer until specific per-card confirmation; cancel sends none. Ollama stays on the computer. Saved explanations are a separate optional aid, not new ratings, progress or conversation history.
+
 ### ChatGPT App / MCP — outside the current AI options
 
 The planned ChatGPT App will expose approved StudyApp tools through a remote MCP
@@ -155,6 +174,20 @@ bundle.
 
 This option is visible but inactive. The current application performs no paid AI
 request, credit purchase, reservation or charge.
+
+## Windows Local AI quiz drafts
+
+The Workspace quiz action uses one selected file and up to three sampled,
+readable excerpts. Selected Ollama runs through the existing local-only
+endpoint without web search or agent tools. Selected connected ChatGPT requires
+confirmation for the named source and exact number of excerpts before transfer
+through a dedicated loopback endpoint with `store: false`. There is no fallback
+and no change to the text-only Talk Bar or disabled general source chat.
+Source text and generated content are untrusted. Questions, distinct options,
+answer keys and source quotes are validated, then shown for review. Explicit
+Save stores a quiz locally in existing settings (included in the existing JSON
+backup); the Quiz screen plays the accepted quiz and records completed scores
+using the existing quiz session logic. Manual practice quizzes remain separate.
 
 ### Windows Local AI study suggestions
 
@@ -254,3 +287,26 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 5. add unit, integration and browser tests;
 6. update all living documentation;
 7. run the complete repository verification gate.
+
+## Windows Local AI flashcard drafts
+
+In Windows Local, selecting one supported file in the Sources and Tools panel
+exposes **Create flashcards with AI**. With ChatGPT selected, the file selector
+is exclusively for flashcards and is not visible to the text-only Talk Bar. The action follows the AI selected in the Talk Bar; it
+supports local-only Ollama or connected ChatGPT, without fallback. Ollama
+receives only excerpts via its existing local-only endpoint. For ChatGPT,
+the user must have approved ChatGPT plan use and confirm
+the transfer for each request. Up to five readable excerpts of the one selected
+file and its title go to the existing ChatGPT plan inference transport through
+a dedicated loopback endpoint. No web search, model tool calls, automatic
+source selection, or changes to the text-only Talk Bar and disabled
+`ask-with-sources` route are enabled. ChatGPT requests use `store: false`, a fixed
+developer instruction, and bounded output and input with provider truncation
+disabled. Excerpts and model outputs are untrusted; the app validates the
+structured response and a verbatim evidence quote for each card. A quote aids
+review but is not proof of correctness. A new practice chapter and its cards
+are saved locally, atomically, only after review and explicit Save.
+
+### Windows Local Important Terms
+
+Windows Local Important Terms is a separately confirmed action for one selected file, not a Talk Bar attachment workflow. Ollama stays local. Connected ChatGPT receives up to three bounded excerpts with title and source locations only after explicit confirmation; excerpts can include all the readable text of a short file. No web, tool use or provider fallback is enabled.

@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+
+test.use({
+  channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined,
+  serviceWorkers: "block",
+});
+
+const sourceText = "Mitochondria produce most ATP in many eukaryotic cells.";
+const answer = { summary: "Mitochondria produce most ATP [S1].", mainPoints: ["ATP production is a mitochondrial function [S1]."] };
+const file = { name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(sourceText) };
+
+test("quick summaries reuse the selected file and require specific ChatGPT consent before saving", async ({ page }) => {
+  const calls: unknown[] = [];
+  let ollamaCalls = 0;
+  await page.route("**/api/local-model/ollama/ask", async (route) => {
+    ollamaCalls += 1;
+    await route.abort();
+  });
+  await page.route("**/api/local-model/ollama/models", (route) =>
+    route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
+  await page.route("**/api/chatgpt-plan/models", (route) =>
+    route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({
+    json: { connected: true, connectionState: "connected", planUsageAuthorized: true,
+      scope: "current-windows-user", preparationRequired: false, connectionId: "quick-summary-test" },
+  }));
+  await page.route("**/api/chatgpt-plan/summarize-parts", (route) => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { answer: JSON.stringify(answer) } });
+  });
+
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-left-tools");
+  await tools.locator("input[type=file]").setInputFiles(file);
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+  const summary = page.getByRole("region", { name: "AI summary", exact: true });
+  await expect(summary.getByText("Summary source: biology.txt")).toBeVisible();
+  const create = summary.getByRole("button", { name: "Create summary with AI" });
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("biology.txt");
+    expect(dialog.message()).toContain("1 initial chunks");
+    await dialog.dismiss();
+  });
+  await create.click();
+  await expect(summary.getByText("Cancelled. No source text was sent.")).toBeVisible();
+  expect(calls).toEqual([]);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await create.click();
+  await expect(summary.getByText(answer.summary)).toBeVisible();
+  expect(calls).toEqual([expect.objectContaining({ confirmExternalRequest: true, phase: "extract", model: "model-a",
+    parts: [expect.objectContaining({ documentTitle: "biology.txt", text: sourceText, citation: "[S1]" })] })]);
+  expect(ollamaCalls).toBe(0);
+  const stored = () => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+    const open = indexedDB.open("generic-study-app");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const request = db.transaction("studyFiles", "readonly").objectStore("studyFiles").getAll();
+      request.onsuccess = () => { resolve(request.result); db.close(); };
+      request.onerror = () => { reject(request.error); db.close(); };
+    };
+  }));
+  expect(await stored()).toEqual([]);
+  await summary.getByRole("button", { name: "Save summary", exact: true }).click();
+  await expect(summary.getByText("Saved locally in Library → Summaries.")).toBeVisible();
+  expect(await stored()).toEqual([expect.objectContaining({ title: "Summary: biology.txt", generatedSummary: true })]);
+  await tools.locator(".workspace-beta-tools-menu > summary").click();
+  await tools.getByRole("button", { name: "Summary of Uploaded Material" }).click();
+  await expect(page.locator("iframe[title='Summary of Uploaded Material workspace']")).toHaveAttribute("src", "/#/summary?workspace=beta");
+});
+
+test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async ({ page }) => {
+  let externalCalls = 0;
+  await page.route("**/api/chatgpt-plan/summarize-parts", (route) => {
+    externalCalls += 1;
+    return route.abort();
+  });
+  await page.route("**/api/local-model/ollama/models", (route) =>
+    route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
+  await page.route("**/api/local-model/ollama/ask", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ model: "offline-model",
+      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled",
+      passages: [{ title: "biology.txt", page: 1, format: "txt", text: sourceText }] });
+    return route.fulfill({ json: { answer: JSON.stringify(answer) } });
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
+  const summary = page.getByRole("region", { name: "AI summary", exact: true });
+  await summary.getByRole("button", { name: "Create summary with AI" }).click();
+  await expect(summary.getByText("Sampled summary: 1 of 1 readable excerpts, not a full-document summary.")).toBeVisible();
+  expect(externalCalls).toBe(0);
+});

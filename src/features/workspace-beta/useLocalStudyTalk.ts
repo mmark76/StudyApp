@@ -32,6 +32,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [stage, setStage] = useState<Stage>("answer");
   const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "lm-studio": [] });
   const [files, setFiles] = useState<File[]>([]);
+  // Dedicated Summary input: it never flows into the general ChatGPT composer.
+  const [summaryFile, setSummaryFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
   const [agent, setAgent] = useState(false);
   const [web, setWeb] = useState(false);
@@ -104,6 +106,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   function clearFiles() {
     cache.current = null;
     setFiles([]);
+    setSummaryFile(null);
     setFileError("");
   }
 
@@ -116,6 +119,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     }
     cache.current = null;
     setFiles(selected);
+    setSummaryFile(selected.length === 1 ? selected[0] : null);
     setFileError("");
   }
 
@@ -175,7 +179,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, files, fileError, chooseFiles, clearFiles, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+    chatReady, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }
 
