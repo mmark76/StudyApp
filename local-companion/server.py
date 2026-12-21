@@ -231,6 +231,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("The Windows setup window could not be opened.") from error
                 self._json({"state": "SETUP_STARTED"})
                 return
+            if path == "/api/chatgpt-plan/create-learning-goals":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating learning goals.")
+                self._json(CONNECTION.create_learning_goals(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/ask":
                 if body.get("confirmExternalRequest") is not True:
                     raise ChatGptConnectionError("Confirm the ChatGPT question.")
