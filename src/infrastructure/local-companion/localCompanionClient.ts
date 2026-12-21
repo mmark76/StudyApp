@@ -164,6 +164,15 @@ function localPost(path: string, body: object, signal?: AbortSignal) {
   return request<Record<string, unknown>>(path, { method: "POST", body: JSON.stringify(body), signal });
 }
 
+export function generateChatGptPlanGoals(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-learning-goals", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
+}
+
 export async function stopStudyAppLocal() {
   const result = await localPost("/api/local-session", { state: "stop-server" }, AbortSignal.timeout(5000));
   if (result.ok !== true) throw new LocalCompanionError("The stop could not be confirmed.");
