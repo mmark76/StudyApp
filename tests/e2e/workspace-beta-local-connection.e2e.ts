@@ -185,38 +185,37 @@ const disconnectedStatus = {
   approvalState: "idle",
 };
 
-test("first setup requires restart and a prepared session before Connect", async ({ page }) => {
+test("after optional setup and restart, Connect appears without a second Prepare", async ({ page }) => {
   let prepared = false;
-  let installed = false;
-  await page.route("**/api/chatgpt-plan/connection", (route) =>
-    route.fulfill({ json: { ...disconnectedStatus, preparationRequired: !prepared } }));
+  let setupRequests = 0;
+  let approvalRequests = 0;
+  await page.route("**/api/chatgpt-plan/connection", (route) => {
+    if (route.request().method() === "POST") approvalRequests++;
+    return route.fulfill({ json: { ...disconnectedStatus, preparationRequired: !prepared,
+      approvalState: approvalRequests ? "pending" : "idle" } });
+  });
   await page.route("**/api/chatgpt-plan/setup", async (route) => {
-    if (!installed) {
-      installed = true;
-      await route.fulfill({ json: { state: "SETUP_STARTED" } });
-    } else {
-      prepared = true;
-      await route.fulfill({ json: { state: "READY" } });
-    }
+    setupRequests++;
+    await route.fulfill({ json: { state: "SETUP_STARTED" } });
   });
 
   await page.goto("/#/workspace-beta");
   let studio = await openLocalMode(page);
-  const connect = studio.getByRole("button", { name: "Connect", exact: true });
-  const prepare = studio.getByRole("button", { name: "Prepare connection", exact: true });
-  await expect(prepare).toBeEnabled();
-  await expect(connect).toHaveCount(0);
-  await prepare.click();
-  await expect(studio.getByText(/restart StudyApp Local and select Prepare connection again/)).toBeVisible();
-  await expect(connect).toHaveCount(0);
-
-  // A reload represents the browser opening after a server restart.
-  await page.reload();
-  studio = await openLocalMode(page);
   await expect(studio.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
   await studio.getByRole("button", { name: "Prepare connection", exact: true }).click();
-  await expect(studio.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
+  await expect(studio.getByText(/restart StudyApp Local from the same folder and select Connect/)).toBeVisible();
+
+  // The restarted companion reports that the optional verifier is installed.
+  prepared = true;
+  await page.reload();
+  studio = await openLocalMode(page);
+  const connect = studio.getByRole("button", { name: "Connect", exact: true });
+  await expect(connect).toBeEnabled();
   await expect(studio.getByRole("button", { name: "Prepare connection", exact: true })).toHaveCount(0);
+  expect(setupRequests).toBeGreaterThan(0);
+  expect(approvalRequests).toBe(0);
+  await connect.click();
+  await expect(studio.getByRole("status")).toContainText("Finish approval in your browser");
 });
 
 for (const [outcome, message] of [

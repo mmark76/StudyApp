@@ -190,7 +190,29 @@ class LocalConnectionTests(unittest.TestCase):
             self.assertTrue(result["revocationUnconfirmed"])
             self.assertTrue(ChatGptPlanConnection(vault, Path(temporary)).status()["revocationUnconfirmed"])
 
-    def test_late_oauth_callback_cannot_restore_closed_session(self) -> None:
+    def test_close_cancels_pending_approval_but_preserves_connection_across_restart(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            vault = MemoryVault({"subject": "existing", "refreshToken": "synthetic",
+                                 "clientId": "oaiapp_synthetic", "connectionId": "existing"})
+            connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda _url: True)
+            with patch.object(connection, "_require_crypto"), patch.object(connection, "_exchange_tokens") as exchange:
+                connection.prepare_session()
+                connection.start("http://127.0.0.1:8767/auth/callback")
+                state = connection._attempt["state"]
+                connection.close_session()
+                self.assertEqual(connection.status()["approvalState"], "idle")
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.complete({"state": state, "code": "synthetic"})
+                exchange.assert_not_called()
+            restarted = ChatGptPlanConnection(vault, Path(temporary))
+            self.assertTrue(restarted.status()["connected"])
+            self.assertEqual(restarted.status()["connectionId"], "existing")
+            with patch.object(restarted, "_revoke_tokens", return_value=True) as revoke:
+                self.assertFalse(restarted.remove()["connected"])
+                revoke.assert_called_once_with("synthetic", "oaiapp_synthetic")
+            self.assertFalse(ChatGptPlanConnection(vault, Path(temporary)).status()["connected"])
+
+    def test_close_waits_for_inflight_approval_and_preserves_completed_connection(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             vault = MemoryVault()
             connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda _url: True)
@@ -222,16 +244,15 @@ class LocalConnectionTests(unittest.TestCase):
                 closer.join(2)
             self.assertFalse(worker.is_alive())
             self.assertFalse(closer.is_alive())
-            self.assertIsNone(vault.record)
+            self.assertEqual(json.loads(vault.load())["subject"], "synthetic")
             self.assertEqual(errors, [])
-            revoke.assert_called_once_with("synthetic", "oaiapp_synthetic")
+            revoke.assert_not_called()
 
-    def test_server_session_requires_prepare_and_fresh_approval(self) -> None:
+    def test_first_connection_requires_prepare_and_approval(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            vault = MemoryVault({"subject": "old", "refreshToken": "synthetic"})
+            vault = MemoryVault()
             opened = []
             connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda url: opened.append(url) or True)
-            connection.reset_on_server_start()
             self.assertFalse(connection.status()["connected"])
             self.assertIsNone(vault.record)
             with patch.object(connection, "_require_crypto"):
@@ -241,17 +262,6 @@ class LocalConnectionTests(unittest.TestCase):
                 connection.prepare_session()
                 connection.start("http://127.0.0.1:8767/auth/callback")
             self.assertEqual(len(opened), 1)
-
-    def test_failed_reset_blocks_server_session(self) -> None:
-        class RefusingVault(MemoryVault):
-            def remove(self):
-                raise CredentialVaultError("denied")
-        with tempfile.TemporaryDirectory() as temporary:
-            connection = ChatGptPlanConnection(RefusingVault({"subject": "old"}), Path(temporary))
-            with self.assertRaisesRegex(ChatGptConnectionError, "could not be cleared"):
-                connection.reset_on_server_start()
-            with self.assertRaisesRegex(ChatGptConnectionError, "Prepare"):
-                connection.start("http://127.0.0.1:8767/auth/callback")
 
     def test_missing_record_is_explicitly_disconnected(self) -> None:
         connection = ChatGptPlanConnection(MissingVault(), Path(tempfile.mkdtemp()))

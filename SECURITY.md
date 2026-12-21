@@ -30,13 +30,13 @@ with DPAPI and sends only an explicitly submitted question. It neither receives
 nor automatically reads Library/IndexedDB material. No PWA real AI request,
 credit purchase or charge is enabled.
 
-The single Local tab sends a same-origin heartbeat to its companion. On closure
-or heartbeat expiry, the companion clears its protected connection and stops
-its listener; a short grace period allows refresh. The loopback Host/Origin
-checks apply to lifecycle requests. The companion attempts provider-side refresh
-token revocation, clears local credentials even if revocation fails, and records
-a non-secret warning when it cannot confirm revocation. Already-submitted
-requests cannot be unsent.
+The single Local tab sends a same-origin heartbeat. Closing the tab or missing
+its heartbeat cancels pending approval and stops the listener after its grace
+period. Existing authorization remains DPAPI-protected for the current Windows
+user and is reused on restart. The loopback Host/Origin checks still apply.
+Explicit Disconnect clears local credentials, attempts provider revocation,
+and records a non-secret warning if revocation cannot be confirmed.
+Already-submitted requests cannot be unsent.
 
 The optional Windows launcher is registered per user only after an explicit
 installer action. Its native handler accepts the fixed `open`, `stop`,

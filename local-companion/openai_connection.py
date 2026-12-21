@@ -163,8 +163,8 @@ class ChatGptPlanConnection:
         return {**self.status(), "message": "Finish approval in your browser, then return to StudyApp Local."}
 
     def complete(self, query: dict[str, str]) -> dict[str, Any]:
-        # Serialize approval completion with shutdown, so a late token exchange
-        # is revoked rather than being issued after the local session ends.
+        # Serialize approval completion with shutdown. A callback arriving
+        # after closure cannot complete; approved authorizations remain saved.
         with self._lock:
             had_attempt = self._attempt is not None
             try:
@@ -236,17 +236,6 @@ class ChatGptPlanConnection:
                     pass
                 raise ChatGptConnectionError("The ChatGPT connection could not be protected for this Windows user.") from error
 
-    def reset_on_server_start(self) -> None:
-        """Discard only the saved ChatGPT authorization for a fresh server session."""
-        self._session_prepared = False
-        self._approval_state = "idle"
-        self._attempt = None
-        try:
-            self._revoke_saved_session()
-            self._vault.remove()
-        except CredentialVaultError as error:
-            raise ChatGptConnectionError("The previous ChatGPT connection could not be cleared. StudyApp Local did not start.") from error
-
     @property
     def session_prepared(self) -> bool:
         return self._session_prepared
@@ -276,7 +265,6 @@ class ChatGptPlanConnection:
             self._session_prepared = False
             self._attempt = None
             self._approval_state = "idle"
-            self._remove_records()
 
     def _remove_records(self) -> None:
         try:
@@ -857,7 +845,7 @@ class ChatGptPlanConnection:
     @staticmethod
     def _require_crypto() -> None:
         try:
-            import jwt  # noqa: F401
+            from jwt.algorithms import RSAAlgorithm  # noqa: F401
         except ImportError as error:
             raise ChatGptConnectionSetupRequired("Install the optional ChatGPT connection component before continuing.") from error
 
