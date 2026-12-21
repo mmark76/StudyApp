@@ -19,6 +19,7 @@ import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppRel
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
 import { WorkspacePriorities } from "./WorkspacePriorities";
+import { WorkspaceAiSummary } from "./WorkspaceAiSummary";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
@@ -1051,6 +1052,9 @@ export function WorkspaceBetaPage() {
                   <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Planned automatic help with selected material. It is not active and there are no charges yet.", "Μελλοντική αυτόματη βοήθεια με επιλεγμένο υλικό. Δεν είναι ενεργό και δεν γίνεται χρέωση ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
                     </div> : null}
                   </div>
+                  {localEdition && !aiOptionsVisible && (talk.summaryFile || talk.provider === "chatgpt") &&
+                    <WorkspaceAiSummary file={talk.summaryFile} selectFile={talk.setSummaryFile} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId} />}
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
