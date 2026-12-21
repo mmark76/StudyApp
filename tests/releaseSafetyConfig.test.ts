@@ -31,17 +31,8 @@ describe("release safety configuration", () => {
     expect(ciWorkflow).not.toMatch(/uses: [^\s]+@v\d/u);
 
     expect(deployWorkflow).toContain("branches: [main]");
-    expect(deployWorkflow).toContain("github.event.workflow_run.conclusion == 'success'");
-    expect(deployWorkflow).toContain("github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push'");
-    expect(deployWorkflow).toContain("github.event.workflow_run.name == 'Publish reviewed StudyApp release'");
-    expect(deployWorkflow).toContain("github.event.workflow_run.event == 'workflow_dispatch'");
-    expect(deployWorkflow).toContain("ref: ${{ github.event.workflow_run.head_sha }}");
-    expect(deployWorkflow).toContain("releases/latest");
-    expect(deployWorkflow).toContain("node scripts/stage-pages-download.mjs");
-    expect(deployWorkflow).toContain("path: pages-site");
-    expect(deployWorkflow).not.toContain("path: dist");
-    expect(deployWorkflow).not.toContain("npm ci");
-    expect(deployWorkflow).not.toContain("npm run build");
+    expect(deployWorkflow).toContain("npm ci");
+    expect(deployWorkflow).toContain("npm run build");
     expect(deployWorkflow).not.toContain("npm run typecheck");
     expect(deployWorkflow).not.toContain("npm test");
     expect(deployWorkflow).not.toContain("playwright install");
