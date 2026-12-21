@@ -4,12 +4,11 @@ import { askLocalModel, summarizeCompleteDocumentParts } from "../../infrastruct
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { localSampleSummaryPrompt, makeLocalSummarySample, readLocalSampleSummary } from "../summary/localSampleSummary";
 import { saveSummary, type SummaryDraft } from "../summary/summaryService";
-import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
+import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-export function WorkspaceAiSummary({ file, selectFile, provider, model, connected, connectionId }: {
+export function WorkspaceAiSummary({ file, provider, model, connected, connectionId }: {
   file: File | null;
-  selectFile: (file: File | null) => void;
   provider: StudyProvider;
   model: string;
   connected: boolean;
@@ -29,7 +28,7 @@ export function WorkspaceAiSummary({ file, selectFile, provider, model, connecte
     setPending(false);
     return () => { active.current?.abort(); active.current = null; };
   }, [provider, model, connected, connectionId, file]);
-  useEffect(() => { setDraft(null); setMessage(""); setError(""); }, [file]);
+  useEffect(() => { setDraft(null); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
 
   const supported = file && isLocalStudyFileName(file.name);
   const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
@@ -112,19 +111,11 @@ export function WorkspaceAiSummary({ file, selectFile, provider, model, connecte
   }
 
   return <section className="workspace-beta-study-material" aria-label={text("AI summary", "Περίληψη με AI")}>
-    {provider === "chatgpt" && !file && <label>
-      {text("Choose file for summary only", "Επιλογή αρχείου μόνο για περίληψη")}
-      <input type="file" accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
-        if (event.currentTarget.files?.[0]) selectFile(event.currentTarget.files[0]);
-        event.currentTarget.value = "";
-      }} />
-    </label>}
+    {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
       <button type="button" className="button secondary" disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>
-      {provider === "chatgpt" && <button type="button" className="button secondary" disabled={saving}
-        onClick={() => selectFile(null)}>{text("Clear summary source", "Αφαίρεση πηγής περίληψης")}</button>}
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama receives up to five sampled excerpts on this computer.", "Το Ollama λαμβάνει έως πέντε αποσπάσματα σε αυτόν τον υπολογιστή.")
