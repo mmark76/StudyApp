@@ -10,11 +10,11 @@ async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
   expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
 }
 
-test("Workspace BETA mobile shows three closed full-width panels in order", async ({ page }) => {
+test("Workspace BETA mobile shows three full-width panels in order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-  await expect(panels.locator("summary > h2")).toHaveText(["Sources and Material", "Workspace", "Priorities - must do next"]);
+  await expect(panels.getByRole("heading", { level: 2 })).toHaveText(["Sources and Material", "Workspace", "Priorities - must do next"]);
   await expect(panels.locator("details[open]")).toHaveCount(0);
   await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
   const boxes = await panels.evaluateAll((elements) => elements.map((element) => {
@@ -65,38 +65,30 @@ test("Workspace BETA mobile footer follows page scroll instead of staying pinned
   await expectNoDocumentOverflow(page);
 });
 
-test("Workspace BETA mobile Sources iframe fills the full panel height", async ({ page }) => {
+test("Workspace BETA mobile Library dialog fits short and narrow viewports", async ({ page }) => {
   await page.goto("/#/workspace-beta");
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);
     await page.mouse.move(0, 0);
     await page.reload();
 
-    await page.locator(".workspace-beta-source-heading summary").press("Enter");
-    await page.getByRole("button", { name: "Sources", exact: true }).press("Enter");
-    const geometry = await page.locator(".workspace-beta-phase-sources").evaluate((panel) => {
-      const wrap = panel.querySelector<HTMLElement>(".workspace-beta-frame-wrap");
-      const frame = panel.querySelector<HTMLIFrameElement>(".workspace-beta-frame");
-      if (!wrap || !frame) throw new Error("Sources iframe was not found");
-      return {
-        panel: panel.getBoundingClientRect().height,
-        wrap: wrap.getBoundingClientRect().height,
-        frame: frame.getBoundingClientRect().height,
-      };
-    });
-
-    expect(geometry.panel).toBeGreaterThan(350);
-    expect(geometry.wrap).toBeGreaterThan(200);
-    expect(Math.abs(geometry.frame - geometry.wrap)).toBeLessThanOrEqual(2);
-
-    const footer = page.locator(".workspace-beta-global-footer");
-    const panelBottom = await page.locator(".workspace-beta-phase-sources").evaluate(
-      (panel) => panel.getBoundingClientRect().bottom + window.scrollY,
-    );
-    const footerTop = await footer.evaluate((element) =>
-      element.getBoundingClientRect().top + window.scrollY,
-    );
-    expect(footerTop).toBeGreaterThanOrEqual(panelBottom - 1);
+    await page.getByText("Saved materials", { exact: true }).press("Enter");
+    const trigger = page.getByRole("button", { name: "Open Library", exact: true });
+    await trigger.press("Enter");
+    const library = page.getByRole("dialog", { name: "Library", exact: true });
+    await expect(library).toBeVisible();
+    const frame = library.locator('iframe[name="studyapp-workspace-info-modal"]');
+    await expect(frame).toHaveAttribute("src", "/#/library");
+    const box = (await library.boundingBox())!;
+    const content = (await frame.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(box.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(content.height).toBeGreaterThan(200);
+    expect(content.x + content.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    await library.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(trigger).toBeFocused();
+    
     await expectNoDocumentOverflow(page);
   }
 });
