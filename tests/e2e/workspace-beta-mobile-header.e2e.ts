@@ -14,7 +14,7 @@ test("Workspace BETA mobile shows three full-width panels in order", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-  await expect(panels.getByRole("heading", { level: 2 })).toHaveText(["Sources and Material", "Workspace", "Priorities - must do next"]);
+  await expect(panels.getByRole("heading", { level: 2 })).toHaveText(["Sources & Tools", "Workspace", "Priorities - must do next"]);
   await expect(panels.locator("details[open]")).toHaveCount(0);
   await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
   const boxes = await panels.evaluateAll((elements) => elements.map((element) => {
