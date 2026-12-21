@@ -20,6 +20,7 @@ import {
   isSourceMaterialType,
   isStructuredStudyType,
 } from "../../features/study-materials/localStudyFiles";
+import { parseReviewExplanationNotes, REVIEW_EXPLANATIONS_KEY } from "../../features/review/reviewAiExplanation";
 import { flashcards as builtInFlashcards } from "../../data/flashcards";
 import { units as builtInUnits } from "../../data/units";
 import type {
@@ -80,6 +81,7 @@ const STUDY_MATERIAL_LINK_KEYS = [
 ] as const;
 
 const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
+  [REVIEW_EXPLANATIONS_KEY]: "Saved review explanations",
   [APPEARANCE_SETTINGS_KEY]: "Appearance",
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
@@ -246,7 +248,9 @@ function readSettings(values: unknown[]): ValidatedSettings {
 
     let validatedValue: unknown;
     try {
-      if (key === APPEARANCE_SETTINGS_KEY) {
+      if (key === REVIEW_EXPLANATIONS_KEY) {
+        validatedValue = parseReviewExplanationNotes(value.value);
+      } else if (key === APPEARANCE_SETTINGS_KEY) {
         validatedValue = readAppearanceSettings(value.value);
       } else if (key === IMPORTED_UNITS_SETTING_KEY) {
         if (!Array.isArray(value.value) || value.value.length > MAX_IMPORTED_UNIT_RECORDS) {

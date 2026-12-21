@@ -290,3 +290,12 @@ export function openWriterFromFolder(folder: string): Promise<{ state: "START_RE
     body: JSON.stringify({ folder, confirmed: true }),
   });
 }
+
+export function explainChatGptPlanReviewCard(
+  card: { question: string; answer: string }, language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/explain-review-card", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, card, language, model }),
+  });
+}

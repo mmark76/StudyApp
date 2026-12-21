@@ -267,6 +267,10 @@ browser-storage warnings visible.
 - Do not include local file blobs unless the schema and interface say so.
 - Never upload a backup as an AI implementation shortcut.
 
+### Windows Local Review explanations
+
+Windows Local Review never sends the study queue, scores, sessions, card identifiers or files to ChatGPT. Its dedicated endpoint accepts only the confirmed question and answer as study content and uses the existing authorized connection (`store: false`), without tools or web. Ollama requests stay local with no external fallback.
+
 ## Study progress integrity
 
 - Card progress, session counters and idempotency records must be written in one

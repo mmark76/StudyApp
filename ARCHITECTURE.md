@@ -337,6 +337,10 @@ Internal `studyOperations` records are not exported. Restore clears them inside
 the same replacement transaction so restored progress and sessions cannot be
 matched to stale operation IDs.
 
+### Windows Local Review explanations
+
+The Review iframe uses its own explicit model selection and existing same-origin Local companion; it does not share the parent Talk Bar's transient state. A saved explanation is stored as a separate validated backup setting linked to the card ID and text revision, without schema or scheduling changes.
+
 ### Study-operation flow
 
 ```text

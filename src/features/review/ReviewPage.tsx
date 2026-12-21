@@ -12,6 +12,8 @@ import {
   type CardRatingOperationInput,
   type StudyOperationFailureInjector,
 } from "../learn/studyOperationService";
+import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
+import { ReviewAiExplanation } from "./ReviewAiExplanation";
 import { buildDueReviewQueue, nextReviewIndex } from "./reviewQueue";
 
 interface ReviewSessionIdentity {
@@ -250,6 +252,7 @@ export function ReviewPage({ failureInjector }: ReviewPageProps = {}) {
           </button>
         </div>
       )}
+      {revealed && isStudyAppLocalEdition() && <ReviewAiExplanation key={card.id} card={card} />}
       {retryOperation && !pending ? (
         <button
           className="button secondary"

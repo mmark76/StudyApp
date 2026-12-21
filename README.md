@@ -184,6 +184,10 @@ charge is currently enabled.
 
 See [`docs/AI_ASSISTANT_AND_CLOUD_BOUNDARIES.md`](docs/AI_ASSISTANT_AND_CLOUD_BOUNDARIES.md).
 
+### Windows Local Review explanations
+
+Windows Local Review can optionally explain the card after you reveal its answer. Choose Ollama locally or explicitly approve sending only that question and answer to connected ChatGPT. You can save the explanation separately without rating or editing the card.
+
 ## Product areas
 
 1. **Sources** — hub for source material and structured study.
