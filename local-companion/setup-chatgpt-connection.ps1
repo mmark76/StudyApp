@@ -30,5 +30,5 @@ py -3 -m pip --python $venvPath install --disable-pip-version-check --requiremen
 if ($LASTEXITCODE -ne 0) {
     throw "StudyApp Local could not install the optional ChatGPT security component. Check Python pip and try again."
 }
-Write-Host "The optional ChatGPT component is installed. Close this window, restart StudyApp Local, then select Prepare connection again." -ForegroundColor Green
+Write-Host "The optional ChatGPT component is installed. Close this window, restart StudyApp Local from the same folder, then select Connect." -ForegroundColor Green
 Read-Host "Press Enter to close"

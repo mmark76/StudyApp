@@ -602,7 +602,7 @@ class ChatGptPlanConnection:
     @staticmethod
     def _require_crypto() -> None:
         try:
-            import jwt  # noqa: F401
+            from jwt.algorithms import RSAAlgorithm  # noqa: F401
         except ImportError as error:
             raise ChatGptConnectionSetupRequired("Install the optional ChatGPT connection component before continuing.") from error
 

@@ -288,6 +288,13 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     try:
         with StudyAppLocalServer((HOST, PORT), Handler) as server:
+            # Only probe the already installed verifier. Installation and browser
+            # approval still require explicit user actions.
+            try:
+                CONNECTION.prepare_session()
+            except ChatGptConnectionSetupRequired:
+                pass
+
             def expire_session() -> None:
                 CONNECTION.close_session()
                 server.shutdown()

@@ -117,8 +117,10 @@ Closing the single StudyApp Local tab ends the local server session after a
 short grace period and cancels pending approval. A heartbeat timeout is used
 if the close signal is lost. The approved connection stays protected for the
 current Windows user and is reused when StudyApp Local restarts. On first setup,
-ChatGPT is optional: open StudyApp Local, choose **Prepare connection**, then
-**Connect** to approve it in the browser. If authorization expires or is
+ChatGPT is optional: choose **Prepare connection** if the verifier is not
+already installed. After the optional install, restart StudyApp Local from
+the same folder. The app detects the verifier and shows **Connect**; choose
+it explicitly to open browser approval. If authorization expires or is
 revoked, disconnect and connect again. Explicit Disconnect clears the local
 authorization and attempts provider revocation, with a warning if it cannot be
 confirmed. It does not sign you out of ChatGPT itself. Already-submitted requests
