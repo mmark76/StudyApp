@@ -30,7 +30,7 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   });
 
   await page.goto("/#/workspace-beta");
-  const roadmap = await openRoadmaps(page);
+  let roadmap = await openRoadmaps(page);
   await roadmap.getByRole("button", { name: "Create manually" }).click();
   await roadmap.getByLabel("Roadmap title").fill("My manual roadmap");
   await roadmap.getByLabel("Contents", { exact: true }).fill("Read and revisit my class notes.");
@@ -43,6 +43,8 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider", { exact: true }).selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+  // Changing the ordinary Talk Bar provider restores the main Workspace view.
+  roadmap = await openRoadmaps(page);
   await expect(roadmap.getByText("Roadmap source: memory.txt")).toBeVisible();
   const generate = roadmap.getByRole("button", { name: "Create a Study Roadmap" });
   page.once("dialog", async (dialog) => {

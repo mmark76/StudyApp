@@ -180,14 +180,14 @@ export function WorkspaceStudyRoadmap({ files, provider, model, connected, conne
       </label>
       {ROADMAP_SECTIONS.map(([key, english, greek]) => <section key={key}>
         <label>{text(english, greek)}
-          <textarea maxLength={1000} value={manual[key]} onChange={(event) => {
+          <textarea aria-label={text(english, greek)} maxLength={1000} value={manual[key]} onChange={(event) => {
             const value = event.currentTarget.value;
             setManual({ ...manual, [key]: value });
           }} />
         </label>
         {key === "concepts" && (["keywords", "keyPhrases"] as const).map((field) => <label key={field}>
           {field === "keywords" ? text("Keywords", "Λέξεις-κλειδιά") : text("Key phrases", "Φράσεις-κλειδιά")}
-          <textarea maxLength={400} value={manual[field]} onChange={(event) => {
+          <textarea aria-label={field === "keywords" ? text("Keywords", "Λέξεις-κλειδιά") : text("Key phrases", "Φράσεις-κλειδιά")} maxLength={400} value={manual[field]} onChange={(event) => {
             const value = event.currentTarget.value;
             setManual({ ...manual, [field]: value });
           }} />
