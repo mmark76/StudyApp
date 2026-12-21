@@ -84,6 +84,12 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
       request.onerror = () => { reject(request.error); db.close(); };
     };
   }));
+  // The E2E router injects one failed quiz completion transaction.
+  // Prove it rolls back both records, then retry the same operation.
+  const retryResult = player.getByRole("button", { name: "Retry saving result" });
+  await expect(retryResult).toBeVisible();
+  expect(await persistedSessions()).toEqual([]);
+  await retryResult.click();
   try {
     await expect.poll(persistedSessions).toEqual([
       expect.objectContaining({ mode: "quiz", reviewedCards: 1, correctAnswers: 1 }),
