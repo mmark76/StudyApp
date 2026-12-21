@@ -79,3 +79,76 @@ test("the Windows download and external StudyApp plugin are independently access
   await expect(page.getByRole("link", { name: "StudyApp plugin in ChatGPT" })).toHaveAttribute("href",
     "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp");
 });
+
+test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sources", async ({ page }) => {
+  const { default: JSZip } = await import("jszip");
+  const word = new JSZip();
+  word.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Word source</w:t></w:r></w:p></w:document>');
+  const slides = new JSZip();
+  slides.file("ppt/presentation.xml", '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId r:id="rId5"/></p:sldIdLst></p:presentation>');
+  slides.file("ppt/_rels/presentation.xml.rels", '<Relationships><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>');
+  slides.file("ppt/slides/slide2.xml", '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>PowerPoint source</a:t></a:r></a:p></p:sld>');
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("PDF source");
+  const files = [
+    { name: "source.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) },
+    { name: "source.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: await word.generateAsync({ type: "nodebuffer" }) },
+    { name: "source.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await slides.generateAsync({ type: "nodebuffer" }) },
+    { name: "source.txt", mimeType: "text/plain", buffer: Buffer.from("Plain text source") },
+    { name: "source.md", mimeType: "text/markdown", buffer: Buffer.from("# Markdown source") },
+  ];
+  await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
+  const tools = page.locator(".studyapp-left-tools");
+  await expect(tools.getByRole("button", { name: "Choose files" })).toBeVisible();
+  await tools.locator('input[type="file"]').setInputFiles(files);
+  await page.route("**/api/local-model/ollama/ask", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.pdfOverview).toBe("complete");
+    expect(body.passages).toEqual([
+      { title: "source.pdf", page: 1, text: "PDF source" },
+      { title: "source.docx", page: 1, text: "Word source", format: "docx" },
+      { title: "source.pptx", page: 1, text: "PowerPoint source", format: "pptx" },
+      { title: "source.txt", page: 1, text: "Plain text source", format: "txt" },
+      { title: "source.md", page: 1, text: "# Markdown source", format: "markdown" },
+    ]);
+    await route.fulfill({ json: { answer: "Mixed source summary", sources: body.passages.map((passage: { title: string; page: number; text: string; format?: string }) => passage.format
+      ? { title: passage.title, text: passage.text, type: "document", part: passage.page, format: passage.format }
+      : { ...passage, type: "pdf" }) } });
+  });
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("Summarize");
+  await page.getByRole("button", { name: "Send to Ollama" }).click();
+  await expect(page.getByText("Mixed source summary")).toBeVisible();
+  await expect(page.getByText("source.pdf · Page 1")).toBeVisible();
+  await expect(page.getByText("source.pptx · Slide 1")).toBeVisible();
+  await expect(page.getByText("source.docx · Part 1")).toBeVisible();
+  await expect(page.getByText("source.md · Part 1")).toBeVisible();
+});
+
+test("Local Talk Bar rejects unsupported attachments", async ({ page }) => {
+  const tools = page.locator(".studyapp-left-tools");
+  await tools.locator('input[type="file"]').setInputFiles({ name: "bad.exe", mimeType: "application/octet-stream", buffer: Buffer.from("Not a study file") });
+  await expect(tools.getByRole("alert")).toContainText("Choose up to eight");
+});
+
+test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({ page }) => {
+  await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
+  await page.locator('.studyapp-left-tools input[type="file"]').setInputFiles({
+    name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("The synthetic concept is retrieval."),
+  });
+  const inputs: string[][] = [];
+  await page.route("**/api/local-model/ollama/embeddings", async (route) => {
+    const input = route.request().postDataJSON().input as string[];
+    inputs.push(input);
+    await route.fulfill({ json: { model: "test-embedding", vectors: input.map(() => [1, 0]) } });
+  });
+  await page.route("**/api/local-model/ollama/ask", async (route) => {
+    expect(route.request().postDataJSON().passages).toEqual([
+      { title: "notes.txt", page: 1, text: "The synthetic concept is retrieval.", format: "txt" },
+    ]);
+    await route.fulfill({ json: { answer: "Retrieved concept", sources: [] } });
+  });
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("What is the concept?");
+  await page.getByRole("button", { name: "Send to Ollama" }).click();
+  await expect(page.getByText("Retrieved concept")).toBeVisible();
+  expect(inputs).toEqual([["The synthetic concept is retrieval."], ["What is the concept?"]]);
+});

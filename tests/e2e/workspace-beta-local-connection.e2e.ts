@@ -88,7 +88,7 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   await page.goto("/#/workspace-beta");
   const studio = page.getByRole("region", { name: "Workspace", exact: true });
   await openLocalChat(page);
-  await expect(page.getByRole("button", { name: "Choose PDFs", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -288,7 +288,7 @@ test("Local Tools places Study mode beside Search web with one scrollbar", async
   const study = tools.getByRole("checkbox", { name: "Study mode" });
   await expect(web).toBeVisible();
   await expect(study).toBeVisible();
-  const pdfBox = (await tools.getByRole("button", { name: "Choose PDFs" }).boundingBox())!;
+  const pdfBox = (await tools.getByRole("button", { name: "Choose files" }).boundingBox())!;
   const webBox = (await web.boundingBox())!;
   const studyBox = (await study.boundingBox())!;
   expect(webBox.y).toBeGreaterThan(pdfBox.y);

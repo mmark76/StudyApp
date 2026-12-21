@@ -143,8 +143,11 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 }
 
 export type LocalRunner = "ollama" | "lm-studio";
-export type LocalPdfExcerpt = { title: string; page: number; text: string };
-export type LocalStudySource = (LocalPdfExcerpt & { type: "pdf" }) | { type: "web"; title: string; url: string; text: string };
+export type LocalDocumentFormat = "docx" | "pptx" | "txt" | "markdown";
+export type LocalPdfExcerpt = { title: string; page: number; text: string; format?: LocalDocumentFormat };
+export type LocalStudySource = (LocalPdfExcerpt & { type: "pdf" })
+  | { type: "document"; title: string; part: number; format: LocalDocumentFormat; text: string }
+  | { type: "web"; title: string; url: string; text: string };
 export interface LocalStudyQuestion {
   model: string;
   message: string;
@@ -191,7 +194,10 @@ function isStudySource(value: unknown): value is LocalStudySource {
     !("text" in value) || typeof value.text !== "string" || !("type" in value)) return false;
   return value.type === "pdf"
     ? "page" in value && typeof value.page === "number" && Number.isInteger(value.page) && value.page > 0
-    : value.type === "web" && "url" in value && typeof value.url === "string";
+    : value.type === "document"
+      ? "part" in value && typeof value.part === "number" && Number.isInteger(value.part) && value.part > 0
+        && "format" in value && typeof value.format === "string" && ["docx", "pptx", "txt", "markdown"].includes(value.format)
+      : value.type === "web" && "url" in value && typeof value.url === "string";
 }
 
 export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestion, signal: AbortSignal) {

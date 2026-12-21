@@ -122,7 +122,7 @@ requests already submitted cannot be unsent. Study data remains in browser stora
 
 The ChatGPT Talk Bar path rejects the former `ask-with-sources` route and sends
 the submitted question with `store: false`. Use the separate Ollama or LM Studio
-path for PDF excerpts and optional web search.
+path for PDF, DOCX, PPTX, TXT or Markdown excerpts and optional web search.
 
 The separately installed, per-user Windows launcher can register
 `studyapp-local://open`. The browser/PWA can offer this as an opening action,

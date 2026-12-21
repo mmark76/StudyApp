@@ -23,7 +23,7 @@ function xmlText(xml: string, kind: "word" | "slide"): string {
 }
 
 /** Extract Office text on-device; document contents are parsed as data, never executed. */
-export async function extractOfficeTextParts(file: Blob, format: OfficeFormat, options: { complete?: boolean } = {}): Promise<OfficeTextPart[]> {
+export async function extractOfficeTextParts(file: Blob, format: OfficeFormat, options: { complete?: boolean; bounded?: boolean } = {}): Promise<OfficeTextPart[]> {
   const archive = await JSZip.loadAsync(await file.arrayBuffer());
   const entries = Object.values(archive.files);
   if (entries.length > MAX_ARCHIVE_ENTRIES) throw new Error("Office archive contains too many entries.");
@@ -50,8 +50,8 @@ export async function extractOfficeTextParts(file: Blob, format: OfficeFormat, o
     }
     // JSZip records the ZIP central directory's declared uncompressed size here.
     const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
-    const maxXmlBytes = options.complete ? 100 * 1024 * 1024 : MAX_XML_BYTES;
-    const maxTotalXmlBytes = options.complete ? 256 * 1024 * 1024 : MAX_TOTAL_XML_BYTES;
+    const maxXmlBytes = options.complete && !options.bounded ? 100 * 1024 * 1024 : MAX_XML_BYTES;
+    const maxTotalXmlBytes = options.complete && !options.bounded ? 256 * 1024 * 1024 : MAX_TOTAL_XML_BYTES;
     if (typeof size !== "number" || !Number.isFinite(size) || size > maxXmlBytes || totalBytes + size > maxTotalXmlBytes) {
       throw new Error("Office document text is too large to process safely.");
     }
@@ -80,7 +80,7 @@ export async function extractOfficeTextParts(file: Blob, format: OfficeFormat, o
       if (!archive.file(path)) throw new Error(`PowerPoint slide content is missing: ${path}`);
       return path;
     });
-    if (!paths.length || new Set(paths).size !== paths.length) throw new Error("The PowerPoint slide list is incomplete or duplicated.");
+    if (!paths.length || (options.bounded && paths.length > 500) || new Set(paths).size !== paths.length) throw new Error("The PowerPoint slide list is incomplete or duplicated.");
   }
 
   const notesForSlide = new Map<string, string>();

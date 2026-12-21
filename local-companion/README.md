@@ -79,12 +79,12 @@ Use the single Talk Bar at the bottom of the Workspace. Ollama is the default.
 Open Chat selects ChatGPT and focuses that field. ChatGPT sends only your
 current question and model after you approve plan use. LM Studio continues to
 run on your computer. Choose the provider and model in the Talk Bar. Use
-**Tools** under **Sources and Material** in the left panel to select PDFs,
+**Tools** under **Sources and Material** in the left panel to select files,
 enable Study mode, search the web or open the Tools menu. The Workspace
 shows your messages on the right and replies on the left.
 Each question and each reply has its own **Copy message** button.
 In the Talk Bar, the selected model receives your message without a StudyApp
-system prompt. PDF excerpts, web results and selected filenames are sent as
+system prompt. Document excerpts, web results and selected filenames are sent as
 data when used.
 
 In the header, select **Local** for server actions or **ChatGPT** for connection
@@ -116,12 +116,12 @@ GitHub release. Use the separately supplied ZIP to install this private pilot.
 
 ### Sources and tools for both runners
 
-- **Choose PDFs:** select up to eight text PDFs, 50 MB total. The selected runner
-  embeds the PDF text and retrieves up to three passages. Ollama supports
+- **Choose files:** select up to eight PDF, DOCX, PPTX, UTF-8 TXT or Markdown files, 50 MB total. The selected runner
+  embeds the text and retrieves up to three passages. Ollama supports
   `bge-m3`, `embeddinggemma` or `nomic-embed-text`. The conversation model uses the passages, and the
-  Workspace shows filenames and page numbers. Scanned PDFs require OCR first.
+  Workspace shows filenames and page, slide or part numbers. Images and scanned pages require OCR first.
   The index stays in memory. An experimental similarity threshold is used.
-- **Ask for a summary:** with PDFs selected, a summary request reads the text
+- **Ask for a summary:** with files selected, a summary request reads the text
   directly and bypasses the embedding search. Short selections can fit in full.
   For longer selections, StudyApp includes up to five excerpts distributed
   across the text and labels the answer as a summary of sampled excerpts.

@@ -23,7 +23,7 @@ test("Local direct chat keeps RAG unavailable and the composer reachable at 100%
     await openLocalChat(page);
     const studio = page.getByRole("region", { name: "Workspace", exact: true });
     await expect(studio.getByRole("textbox", { name: "Talk Bar" })).toBeInViewport();
-    await expect(page.getByRole("button", { name: "Choose PDFs", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
     await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
   }
 });

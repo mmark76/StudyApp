@@ -13,7 +13,7 @@ def models() -> dict:
 def embed(body: dict) -> dict:
     pinned = body.get("model")
     if pinned is not None and pinned != EMBEDDING_MODEL:
-        raise LocalModelError("Re-select these PDFs after changing the LM Studio embedding model.")
+        raise LocalModelError("Re-select these files after changing the LM Studio embedding model.")
     try:
         result = embeddings(body)
     except LocalModelError:

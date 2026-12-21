@@ -83,7 +83,7 @@ def embed(body: dict) -> dict:
     if (not isinstance(items, list) or not 1 <= len(items) <= 12
             or any(not isinstance(item, str) or not 0 < len(item.strip()) <= 1000 or len(item) > 1000
                    for item in items)):
-        raise LocalModelError("Select a valid batch of PDF excerpts.")
+        raise LocalModelError("Select a valid batch of document excerpts.")
     port = local_port()
     installed = model_names(port)
     preferred = body.get("model")
@@ -150,16 +150,22 @@ def search_web(query: str) -> list[dict]:
 def pdf_sources(items: object, overview: str | None = None) -> list[dict]:
     limit = 5 if overview else 3
     if not isinstance(items, list) or len(items) > limit:
-        raise LocalModelError(f"Select up to {limit} PDF excerpts.")
+        raise LocalModelError(f"Select up to {limit} document excerpts.")
     sources = []
     for item in items:
         if not isinstance(item, dict):
-            raise LocalModelError("The PDF excerpt is invalid.")
+            raise LocalModelError("The document excerpt is invalid.")
         title, page, text = (item.get(key) for key in ("title", "page", "text"))
         if (not isinstance(title, str) or not 0 < len(title) <= 240 or type(page) is not int or page < 1
                 or not isinstance(text, str) or not text.strip() or len(text) > 1000):
-            raise LocalModelError("The PDF excerpt is invalid.")
-        sources.append({"type": "pdf", "title": title, "page": page, "text": text})
+            raise LocalModelError("The document excerpt is invalid.")
+        if "format" in item:
+            document_format = item["format"]
+            if document_format not in ("docx", "pptx", "txt", "markdown"):
+                raise LocalModelError("The document excerpt format is invalid.")
+            sources.append({"type": "document", "title": title, "part": page, "format": document_format, "text": text})
+        else:
+            sources.append({"type": "pdf", "title": title, "page": page, "text": text})
     return sources
 
 
@@ -195,10 +201,10 @@ def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[s
         raise LocalModelError("Enter a valid study question.")
     overview = body.get("pdfOverview")
     if overview not in (None, "complete", "sampled"):
-        raise LocalModelError("The PDF coverage value is invalid.")
+        raise LocalModelError("The document coverage value is invalid.")
     selected = pdf_sources(body.get("passages", []), overview)
     if overview and not selected:
-        raise LocalModelError("Select a PDF with readable text to summarize.")
+        raise LocalModelError("Select a file with readable text to summarize.")
     web_query = body.get("webQuery")
     if web_query is not None and (not isinstance(web_query, str) or not web_query.strip()
                                  or len(web_query) > 300 or body.get("confirmWeb") is not True):
@@ -206,7 +212,7 @@ def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[s
     filenames = body.get("selectedPdfs")
     if filenames is not None and (not isinstance(filenames, list) or len(filenames) > 8
                                   or any(not isinstance(name, str) or not 0 < len(name) <= 255 for name in filenames)):
-        raise LocalModelError("The selected PDF list is invalid.")
+        raise LocalModelError("The selected file list is invalid.")
     return question, agent, selected, web_query, filenames
 
 
@@ -222,7 +228,8 @@ def study_messages(question: str, selected: list[dict], web_query: str | None,
     if sources:
         context["sources"] = sources
     if filenames is not None:
-        context["selectedPdfs"] = filenames
+        key = "selectedFiles" if any(not name.lower().endswith(".pdf") for name in filenames) else "selectedPdfs"
+        context[key] = filenames
     content = json.dumps(context, ensure_ascii=False) if len(context) > 1 else question
     return [{"role": "user", "content": content}], sources
 

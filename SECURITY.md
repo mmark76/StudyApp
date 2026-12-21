@@ -4,7 +4,7 @@ _Last updated: 2026-08-16_
 
 ## Current security model
 
-In the Windows Local Talk Bar, selected PDF excerpts go to the chosen local
+In the Windows Local Talk Bar, selected PDF, DOCX, PPTX, TXT and Markdown text excerpts go to the chosen local
 runner. Ollama must report cloud inference disabled and the companion checks the
 model capabilities before inference. LM Studio can use remote models through
 LM Link, so disconnect LM Link when study material must stay on the PC. The
