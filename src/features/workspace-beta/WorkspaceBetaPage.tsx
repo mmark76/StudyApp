@@ -844,6 +844,8 @@ export function WorkspaceBetaPage() {
 
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
+    // Keep quick tools mounted so their selected sources and drafts survive the dedicated viewer.
+    const hideQuickTools = workspaceView !== "empty" || aiOptionsVisible;
     const isSelectedMode = workspaceView !== "empty";
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -1045,9 +1047,11 @@ export function WorkspaceBetaPage() {
               <div className="workspace-beta-workspace-body">
               <div className="workspace-beta-agent-split">
                 <div className="workspace-beta-central-content">
-                  {localEdition && !aiOptionsVisible && <WorkspaceAiLearningGoals files={talk.files} provider={talk.provider}
+                  {localEdition && !aiOptionsVisible && <div hidden={hideQuickTools}>
+                    <WorkspaceAiLearningGoals files={talk.files} provider={talk.provider}
                     model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
-                    openGoals={() => selectWorkspaceView("learning-goals")} />}
+                    openGoals={() => selectWorkspaceView("learning-goals")} />
+                  </div>}
                   <div id="workspace-beta-ai-options" hidden={!aiOptionsVisible}>
                     {aiOptionsVisible ? <div className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
                   <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. Work there directly; StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό StudyApp στο ChatGPT. Η εργασία γίνεται εκεί· το StudyApp δεν στέλνει υλικό.")}</p><span className="workspace-beta-availability is-available">{text("Available", "Διαθέσιμο")}</span></a>
@@ -1057,9 +1061,10 @@ export function WorkspaceBetaPage() {
                   <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Planned automatic help with selected material. It is not active and there are no charges yet.", "Μελλοντική αυτόματη βοήθεια με επιλεγμένο υλικό. Δεν είναι ενεργό και δεν γίνεται χρέωση ακόμη.")}</p><span>{text("Coming soon", "Σύντομα")}</span></button>
                     </div> : null}
                   </div>
-                  {localEdition && !aiOptionsVisible && (talk.summaryFile || talk.provider === "chatgpt") &&
+                  {localEdition && !aiOptionsVisible && (talk.summaryFile || talk.provider === "chatgpt") && <div hidden={hideQuickTools}>
                     <WorkspaceAiSummary file={talk.summaryFile} selectFile={talk.setSummaryFile} provider={talk.provider}
-                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId} />}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId} />
+                  </div>}
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
@@ -1114,9 +1119,11 @@ export function WorkspaceBetaPage() {
                   </div>
                 </div>
               </div>
-              {localEdition && <WorkspaceAiQuiz files={talk.files} provider={talk.provider} model={talk.model}
+              {localEdition && <div hidden={hideQuickTools}>
+                <WorkspaceAiQuiz files={talk.files} provider={talk.provider} model={talk.model}
                 connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
-                openQuiz={() => selectWorkspaceView("quiz")} />}
+                openQuiz={() => selectWorkspaceView("quiz")} />
+              </div>}
               <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined}
                 showAnswers={() => selectWorkspaceView("empty")}
                 tools={localEdition ? undefined : toolsMenu} toolsStatus={localEdition ? undefined : writerLaunchMessage} />
