@@ -248,6 +248,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("Confirm sending all selected document chunks to ChatGPT.")
                 self._json(CONNECTION.summarize_parts(body.get("phase"), body.get("parts"), body.get("model")))
                 return
+            if path == "/api/chatgpt-plan/create-quiz":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating a quiz.")
+                self._json(CONNECTION.create_quiz(body.get("passages"), body.get("language"), body.get("model")))
+                return
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
         except LocalModelError as error:
             self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
