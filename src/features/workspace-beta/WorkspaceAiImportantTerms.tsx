@@ -2,40 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanImportantTerms, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseImportantTerms, importantTermsPrompt, sampleImportantTermExcerpts, saveGeneratedImportantTerms, type ImportantTermDraft } from "./generatedImportantTerms";
-import { extractLocalStudyChunks, isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
+import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-export function WorkspaceAiImportantTerms({ files, provider, model, connected, connectionId, openImportantTerms }: {
-  files: File[]; provider: StudyProvider; model: string; connected: boolean;
+export function WorkspaceAiImportantTerms({ file, provider, model, connected, connectionId, openImportantTerms }: {
+  file: File | null; provider: StudyProvider; model: string; connected: boolean;
   connectionId?: string | null; openImportantTerms: () => void;
 }) {
   const { text, language } = useLanguage();
-  const [file, setFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<{ title: string; terms: ImportantTermDraft[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const previousProvider = useRef(provider);
   const active = useRef<AbortController | null>(null);
   const saveActive = useRef(false);
 
   useEffect(() => {
-    const changed = previousProvider.current !== provider;
-    previousProvider.current = provider;
-    // Keep an explicitly selected source on provider changes. The separate
-    // terms file never enters the ordinary ChatGPT composer.
-    if (!changed || files.length) {
-      if (provider !== "chatgpt") setFile(files.length === 1 ? files[0] : null);
-    }
-  }, [provider, files]);
-  useEffect(() => {
     setPending(false);
     return () => { active.current?.abort(); active.current = null; };
   }, [provider, model, connected, connectionId, file]);
-  useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file]);
+  useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
 
   const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
   const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
@@ -89,21 +78,12 @@ export function WorkspaceAiImportantTerms({ files, provider, model, connected, c
     finally { saveActive.current = false; setSaving(false); }
   }
 
-  if (!file && provider !== "chatgpt" && !saved) return null;
   return <section className="workspace-beta-study-material" aria-label={text("AI important terms", "Σημαντικοί όροι με AI")}>
-    {!file && provider === "chatgpt" && <label>
-      {text("Choose file for important terms only", "Επιλογή αρχείου μόνο για σημαντικούς όρους")}
-      <input type="file" accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
-        if (event.currentTarget.files?.[0]) setFile(event.currentTarget.files[0]);
-        event.currentTarget.value = "";
-      }} />
-    </label>}
+    {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Important terms source", "Πηγή σημαντικών όρων")}: {file.name}</p>
       <button type="button" className="button secondary" disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create important terms with AI", "Δημιούργησε σημαντικούς όρους με AI")}</button>
-      {provider === "chatgpt" && <button type="button" className="button secondary" disabled={saving}
-        onClick={() => setFile(null)}>{text("Clear important terms source", "Αφαίρεση πηγής σημαντικών όρων")}</button>}
       <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama uses up to three sampled excerpts on this computer.", "Το Ollama χρησιμοποιεί έως τρία αποσπάσματα σε αυτόν τον υπολογιστή.")
