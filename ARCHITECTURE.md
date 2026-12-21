@@ -504,3 +504,7 @@ Firefox, WebKit and manual screen-reader verification remain follow-up gaps.
 Future MCP and paid API work requires separate integration and browser tests.
 
 The optional Writer & Translator Tools button is available only in StudyApp Local. Its folder is selected explicitly in local settings; the local companion checks the folder structure and starts the separate application's `app/server.py --open` using Python without a shell. The UI confirms the trusted folder before each launch. The endpoint returns a start request, not a readiness guarantee. The apps remain separate and no library content is transferred automatically.
+
+### Windows Local Review explanations
+
+The Review iframe uses its own explicit model selection and existing same-origin Local companion; it does not share the parent Talk Bar's transient state. A saved explanation is stored as a separate validated backup setting linked to the card ID and text revision, without schema or scheduling changes.

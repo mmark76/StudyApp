@@ -159,6 +159,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/local-model/lm-studio/models":
                 self._json(studyapp_lm_study.models())
                 return
+            if path == "/api/chatgpt-plan/explain-review-card":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending this card before requesting an explanation.")
+                self._json(CONNECTION.explain_review_card(body.get("card"), body.get("language"), body.get("model")))
+                return
             if path == "/api/local-model/lm-studio/ask":
                 self._json(lm_studio_reply(body))
                 return

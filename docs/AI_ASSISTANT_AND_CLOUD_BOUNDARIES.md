@@ -250,3 +250,7 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 5. add unit, integration and browser tests;
 6. update all living documentation;
 7. run the complete repository verification gate.
+
+### Windows Local Review explanations
+
+Windows Local Review optionally explains only the currently revealed card. Choosing connected ChatGPT does not send its question and answer until specific per-card confirmation; cancel sends none. Ollama stays on the computer. Saved explanations are a separate optional aid, not new ratings, progress or conversation history.
