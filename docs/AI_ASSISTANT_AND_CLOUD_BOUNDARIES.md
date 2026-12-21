@@ -253,8 +253,9 @@ Before activating ChatGPT App/MCP or StudyApp AI:
 
 ## Windows Local AI flashcard drafts
 
-In Windows Local, selecting a supported file in Workspace exposes **Create
-flashcards with AI**. The action follows the AI selected in the Talk Bar; it
+In Windows Local, selecting one supported file in the Sources and Tools panel
+exposes **Create flashcards with AI**. With ChatGPT selected, the file selector
+is exclusively for flashcards and is not visible to the text-only Talk Bar. The action follows the AI selected in the Talk Bar; it
 supports local-only Ollama or connected ChatGPT, without fallback. Ollama
 receives only excerpts via its existing local-only endpoint. For ChatGPT,
 the user must have approved ChatGPT plan use and confirm

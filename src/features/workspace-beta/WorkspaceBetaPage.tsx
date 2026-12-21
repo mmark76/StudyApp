@@ -17,7 +17,6 @@ import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIc
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
-import { WorkspaceAiFlashcards } from "./WorkspaceAiFlashcards";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
@@ -1014,7 +1013,7 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} />}
+              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} connectionId={chatGptPlanConnection?.connectionId} />}
               {!localEdition && sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
@@ -1074,10 +1073,6 @@ export function WorkspaceBetaPage() {
                     <WorkspaceStudyMaterial
                       key={"file" in selectedMaterial ? selectedMaterial.file.id : selectedMaterial.link.id}
                       material={selectedMaterial}
-                      actions={localEdition && "file" in selectedMaterial &&
-                        <WorkspaceAiFlashcards file={selectedMaterial.file} provider={talk.provider}
-                          ready={talk.provider === "chatgpt" ? Boolean(localChatReady) : talk.provider === "ollama" && Boolean(talk.model)}
-                          connectionId={chatGptPlanConnection?.connectionId} model={talk.model || undefined} />}
                     />
                   ) : workspaceView === "local" && !localEdition ? (
                 <div className="workspace-beta-local-mode workspace-beta-local-only-notice">

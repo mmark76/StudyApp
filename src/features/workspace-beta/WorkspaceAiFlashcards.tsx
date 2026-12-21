@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
-import type { LocalStudyFile } from "../../shared/types/models";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId }: { file: LocalStudyFile; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null }) {
   const { language, text } = useLanguage();
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -20,15 +19,15 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
   useEffect(() => {
     setPending(false);
     return () => { request.current?.abort(); request.current = null; };
-  }, [ready, provider, model, connectionId, file.id]);
+  }, [ready, provider, model, connectionId, file]);
 
-  if (!isLocalStudyFileName(file.fileName)) return null;
+  if (!isLocalStudyFileName(file.name)) return null;
 
   async function generate() {
     if (!ready || provider === "lm-studio" || (provider === "ollama" && !model) || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
     if (provider === "chatgpt" && !window.confirm(text(
-      `Send up to five readable excerpts and the file title of “${file.title}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
-      `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.title}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
+      `Send up to five readable excerpts and the file title of “${file.name}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
+      `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.name}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
     const controller = new AbortController();
     request.current = controller;
     setPending(true);
@@ -36,12 +35,11 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     setMessage("");
     setError("");
     try {
-      const source = new File([file.data], file.fileName, { type: file.mimeType });
-      const chunks = await extractLocalStudyChunks([source], {
+      const chunks = await extractLocalStudyChunks([file], {
         overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim(),
       });
       const passages: LocalPdfExcerpt[] = pickFlashcardExcerpts(chunks).map((chunk) => ({
-        title: file.title.slice(0, 240) || file.fileName.slice(0, 240), page: chunk.page,
+        title: file.name.slice(0, 240), page: chunk.page,
         text: chunk.text, ...(chunk.format ? { format: chunk.format } : {}),
       }));
       controller.signal.throwIfAborted();
@@ -81,6 +79,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
   return <section aria-label={text("AI flashcards", "Κάρτες με AI")}>
     <button className="button secondary" type="button" disabled={!ready || pending || saving || file.size > MAX_STUDY_PDF_BYTES}
       onClick={() => void generate()}>{text("Create flashcards with AI", "Δημιούργησε κάρτες με AI")}</button>
+    <p>{text("Flashcard source", "Πηγή καρτών")}: {file.name}</p>
     <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
       : provider === "ollama" ? text("Ollama on this computer uses up to five readable excerpts from this file.", "Το Ollama σε αυτόν τον υπολογιστή χρησιμοποιεί έως πέντε αναγνώσιμα αποσπάσματα του αρχείου.")
