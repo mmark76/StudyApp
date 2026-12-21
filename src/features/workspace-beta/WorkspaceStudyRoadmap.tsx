@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
-import { extractLocalStudyChunks, isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
+import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import {
   emptyManual, manualFromAi, parseRoadmapResponse, parseSavedRoadmaps, removeRoadmap, ROADMAP_SECTIONS, roadmapExcerpts,
@@ -44,11 +44,10 @@ function RoadmapContents({ roadmap }: { roadmap: Roadmap }) {
   </>;
 }
 
-export function WorkspaceStudyRoadmap({ files, provider, model, connected, connectionId, visible, onBack }: {
-  files: File[]; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; onBack: () => void;
+export function WorkspaceStudyRoadmap({ file, provider, model, connected, connectionId, visible, onBack, aiAvailable = true }: {
+  file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
-  const [file, setFile] = useState<File | null>(null);
   const [manual, setManual] = useState<ManualSections | null>(null);
   const [manualTitle, setManualTitle] = useState("");
   const [draft, setDraft] = useState<Roadmap | null>(null);
@@ -67,16 +66,13 @@ export function WorkspaceStudyRoadmap({ files, provider, model, connected, conne
   }, [visible]);
 
   useEffect(() => {
-    if (provider !== "chatgpt") setFile(files.length === 1 ? files[0] : null);
-  }, [provider, files]);
-  useEffect(() => {
     setPending(false);
     return () => { active.current?.abort(); active.current = null; };
-  }, [visible, provider, model, connectionId, connected, file]);
-  useEffect(() => { setDraft(null); }, [file]);
+  }, [visible, provider, model, connectionId, connected, file, aiAvailable]);
+  useEffect(() => { setDraft(null); }, [file, provider, connectionId, connected, model, aiAvailable]);
 
   const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
-  const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
+  const ready = Boolean(aiAvailable && supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
 
   async function generate() {
     if (!file || !ready || !visible || active.current || saveActive.current || manual) return;
@@ -156,21 +152,14 @@ export function WorkspaceStudyRoadmap({ files, provider, model, connected, conne
     {!manual && <>
       <button className="button secondary" type="button" disabled={pending || writing}
         onClick={() => startManual()}>{text("Create manually", "Χειροκίνητη δημιουργία")}</button>
-      {!file && provider === "chatgpt" && <label>
-        {text("Choose a file only for this roadmap", "Επίλεξε αρχείο μόνο για αυτόν τον χάρτη")}
-        <input type="file" accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
-          if (event.currentTarget.files?.[0]) setFile(event.currentTarget.files[0]);
-          event.currentTarget.value = "";
-        }} />
-      </label>}
+      {aiAvailable && <>
       <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
-        : text("Select one supported file to create an AI roadmap.", "Επίλεξε ένα υποστηριζόμενο αρχείο για χάρτη με AI.")}</p>
-      {file && provider === "chatgpt" && <button className="button secondary" type="button"
-        onClick={() => setFile(null)}>{text("Clear roadmap source", "Αφαίρεση πηγής χάρτη")}</button>}
+        : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
       <button className="button secondary" type="button" disabled={!ready || pending || writing}
         onClick={() => void generate()}>{text("Create a Study Roadmap", "Φτιάξε χάρτη μελέτης")}</button>
       <p>{text("Uses up to three readable excerpts, not a full scan. ChatGPT sends them only if you confirm.",
         "Χρησιμοποιεί έως τρία αναγνώσιμα αποσπάσματα, όχι πλήρη σάρωση. Το ChatGPT τα λαμβάνει μόνο αν επιβεβαιώσεις.")}</p>
+      </>}
     </>}
     {manual && <>
       <p>{text("Manual editing does not use AI. Enter up to three keywords and three key phrases, one per line.",

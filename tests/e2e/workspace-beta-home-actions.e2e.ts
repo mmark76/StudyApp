@@ -2,13 +2,14 @@ import { webTest as test } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 import { openAppMenu, openTools } from "./workspace-dashboard";
 
-test("the Sources plus opens the real add form and shows the saved text in Workspace", async ({ page }) => {
+test("Choose files opens the source form and previews the saved text in its dialog", async ({ page }) => {
   await page.goto("/#/workspace-beta");
   await expect(page.locator(".workspace-beta-ai-option, .workspace-beta-tools-grid > button:visible")).toHaveCount(0);
-  const add = page.getByRole("button", { name: "Add material", exact: true });
+  const add = page.getByRole("button", { name: "Choose files", exact: true });
   await expect(add).toBeVisible();
   await add.click();
-  await expect(page.getByRole("heading", { name: "Add source material" })).toBeFocused();
+  const sourceDialog = page.getByRole("dialog", { name: "Sources and Material", exact: true });
+  await expect(sourceDialog.getByRole("heading", { name: "Add source material" })).toBeVisible();
   const libraryType = page.getByLabel("Library type").first();
   await libraryType.selectOption("book");
   await page.getByLabel("Choose local file").setInputFiles({
@@ -17,10 +18,12 @@ test("the Sources plus opens the real add form and shows the saved text in Works
     buffer: Buffer.from("A synthetic source to read in Workspace."),
   });
   await page.getByRole("button", { name: "Add file", exact: true }).click();
-  const material = page.getByRole("region", { name: "Selected material" });
-  await expect(material.getByRole("heading", { name: "Workspace sample" })).toBeFocused();
+  const material = sourceDialog.getByRole("region", { name: "Selected material" });
+  await expect(material.getByRole("heading", { name: "Workspace sample" })).toBeVisible();
   await expect(material.locator("pre")).toHaveText("A synthetic source to read in Workspace.");
 
+  await sourceDialog.getByRole("button", { name: "Close tool" }).click();
+  await expect(add).toBeFocused();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
@@ -75,7 +78,7 @@ test("the mobile Talk Bar accepts EL and EN commands and explains unknown input"
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Προσθήκη υλικού", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Επιλογή αρχείων", exact: true })).toBeVisible();
   await expect(page.getByText("Καμία εκκρεμότητα", { exact: true })).toBeVisible();
   const input = page.getByRole("textbox", { name: "Talk Bar" });
   await expect(input).toHaveAttribute("placeholder", "Γράψε μια εντολή StudyApp");
@@ -86,26 +89,30 @@ test("the mobile Talk Bar accepts EL and EN commands and explains unknown input"
   await input.press("Enter");
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
   await expect(active).toHaveAttribute("src", "/#/progress?workspace=beta");
+  await page.getByRole("button", { name: "Κλείσιμο εργαλείου", exact: true }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
   await input.fill("Open the Library");
   await input.press("Enter");
   await expect(page.getByRole("dialog", { name: "Βιβλιοθήκη" })).toBeVisible();
   await page.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
   await expect(input).toBeFocused();
-  await expect(active).toHaveAttribute("src", "/#/progress?workspace=beta");
+  await expect(active).toHaveCount(0);
+  await expect(input).toHaveValue("");
   expect(aiRequests).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 for (const width of [1440, 390]) {
-  test(`one Tools disclosure beside Talk Bar opens the existing manual tools at ${width}px`, async ({ page }) => {
+  test(`one Tools disclosure in Sources opens the existing manual tools at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/#/workspace-beta");
     const menu = page.locator(".workspace-beta-tools-menu");
     await expect(menu).toHaveCount(1);
     await expect(page.locator(".workspace-beta-talk-controls").getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
-    const trigger = page.locator(".workspace-beta-talk-controls .workspace-beta-tools-menu > summary");
+    const trigger = page.locator(".workspace-beta-phase-sources .workspace-beta-tools-menu > summary");
     await expect(trigger).toHaveAccessibleName("Tools");
-    await expect(trigger).toHaveText("");
+    await expect(trigger).toHaveText("Tools");
     await expect(trigger).toHaveCSS("list-style-type", "none");
     await expect(page.getByRole("button", { name: "Learning Goals" })).toBeHidden();
     await trigger.focus();
@@ -121,8 +128,9 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Learning Goals" }).click();
     await expect(menu).not.toHaveAttribute("open", "");
-    await expect(trigger).toBeFocused();
     await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
+    await page.getByRole("button", { name: "Close tool" }).click();
+    await expect(trigger).toBeFocused();
   });
 }
 

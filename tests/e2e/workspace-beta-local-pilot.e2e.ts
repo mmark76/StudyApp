@@ -49,9 +49,9 @@ test("Tools returns to Workspace, while Priorities expands in its own panel", as
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const workspace = page.getByRole("region", { name: "Workspace", exact: true });
   await expect(workspace.getByRole("button", { name: "Back to AI options" })).toHaveCount(0);
-  await workspace.getByRole("button", { name: "Back to Workspace" }).click();
+  await page.getByRole("dialog", { name: "Learning Goals", exact: true }).getByRole("button", { name: "Close tool" }).click();
   await expect(workspace.getByRole("region", { name: "Answers in Workspace" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toBeFocused();
+  await expect(tools).toBeFocused();
 });
 
 test("local PDF search presents matching excerpts with compact theme-aware fields", async ({ page }) => {

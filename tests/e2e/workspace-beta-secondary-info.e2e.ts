@@ -1,10 +1,10 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
+import { openAppMenu, openTools, openAiOptions } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
   await page.goto("/#/workspace-beta");
-  await openWorkspaceMenu(page);
+  await openAiOptions(page);
   await page.getByRole("button", { name: "Compare AI options" }).click();
   const modal = page.locator(".workspace-beta-info-modal");
   const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
@@ -18,10 +18,11 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
   await expect(page).toHaveURL(/#\/workspace-beta$/u);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(modal).toHaveCount(0);
+  await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).press("Enter");
   await page.locator(".workspace-beta-dashboard-menu > summary").press("Escape");
-  await openWorkspaceMenu(page);
+  await openAiOptions(page);
   await page.getByRole("button", { name: "Σύγκριση επιλογών AI" }).press("Enter");
   await expect(frame.getByRole("heading", { name: "Σύγκριση επιλογών AI" })).toBeVisible();
   await expect(frame.getByRole("columnheader")).toHaveCount(4);
@@ -33,6 +34,7 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
+  await page.getByRole("button", { name: "Close tool" }).click();
   const settings = page.locator("footer").getByRole("link", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await settings.press("Enter");
@@ -41,15 +43,15 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await expect.poll(() => page.locator("html").getAttribute("data-color-scheme")).toBe("emerald");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(settings).toBeFocused();
+  await openTools(page);
+  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   await expect(active).toHaveAttribute("src", "/#/core-knowledge?view=goals");
 });
 
 test("Sources and the three approved knowledge views retain separate responsibilities", async ({ page }) => {
   await page.goto("/#/workspace-beta");
-  await openSources(page);
-  const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
-  await expect(sources.getByRole("heading", { name: "Sources & Materials" })).toBeVisible();
-  await expect(sources.getByRole("link", { name: "Create / Open your Library" })).toBeVisible();
+  await page.getByText("Saved materials", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
   await openTools(page);
   for (const name of ["Learning Goals", "Key Points", "Important Terms"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();

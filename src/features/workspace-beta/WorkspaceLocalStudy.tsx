@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
-import { WorkspaceAiFlashcards } from "./WorkspaceAiFlashcards";
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
 
-export function WorkspaceLocalStudyTools({ talk, tools, status, connectionId }: { talk: LocalStudyTalk; tools: ReactNode; status: string; connectionId?: string | null }) {
+export function WorkspaceLocalStudyTools({ talk, tools, status, source, onSourceChange }: { talk: LocalStudyTalk; tools: ReactNode; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
   const { text } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [flashcardSource, setFlashcardSource] = useState<{ file: File | null; version: number }>({ file: null, version: 0 });
   const [sourceError, setSourceError] = useState("");
-  function chooseFlashcardSource(files: File[]) {
+  function chooseToolSource(files: File[]) {
     const file = files.length === 1 && isLocalStudyFileName(files[0].name) &&
       files[0].size <= MAX_STUDY_PDF_BYTES ? files[0] : null;
-    setFlashcardSource((previous) => ({ file, version: previous.version + 1 }));
-    setSourceError(!file && files.length && (talk.provider === "chatgpt" || files.length > 1)
-      ? text("Choose one supported file, up to 50 MB, to create flashcards.", "Επίλεξε ένα υποστηριζόμενο αρχείο έως 50 MB για κάρτες.")
+    onSourceChange(file);
+    setSourceError(!file && files.length
+      ? text("AI tools use one supported file, up to 50 MB.", "Τα εργαλεία AI χρησιμοποιούν ένα υποστηριζόμενο αρχείο έως 50 MB.")
       : "");
   }
   return <section className="studyapp-left-tools" aria-label="Tools">
@@ -27,12 +25,15 @@ export function WorkspaceLocalStudyTools({ talk, tools, status, connectionId }: 
         event.currentTarget.value = "";
         if (!files.length) return;
         if (talk.provider !== "chatgpt") talk.chooseFiles(files);
-        chooseFlashcardSource(files);
+        chooseToolSource(files);
       }} />
-    {talk.provider !== "chatgpt" && <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and tools", "Πηγές και εργαλεία")}>
+    <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and tools", "Πηγές και εργαλεία")}>
       <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose files", "Επιλογή αρχείων")}</button>
-      {(Boolean(talk.files.length) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseFlashcardSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
-      {Boolean(talk.files.length) && <span className="studyapp-talk-files" title={talk.files.map((file) => file.name).join("\n")}>{talk.files.map((file) => file.name).join(", ")}</span>}
+      {(Boolean(talk.files.length) || Boolean(source) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseToolSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
+      {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
+        {source?.name ?? talk.files.map((file) => file.name).join(", ")}
+      </span>}
+      {talk.provider !== "chatgpt" && <>
       <div className="studyapp-talk-source-modes">
         <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
           <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
@@ -45,19 +46,9 @@ export function WorkspaceLocalStudyTools({ talk, tools, status, connectionId }: 
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
       </label>}
       {talk.fileError && <span role="alert">{talk.fileError}</span>}
-    </fieldset>}
-    {talk.provider === "chatgpt" && <button className="button secondary" type="button" onClick={() => fileInput.current?.click()}>
-      {text("Choose file for flashcards", "Επιλογή αρχείου για κάρτες")}
-    </button>}
-    {sourceError && <p role="alert">{sourceError}</p>}
-    {flashcardSource.file && <>
-      {(talk.provider === "chatgpt" || !talk.files.length) && <button className="button secondary" type="button" onClick={() => chooseFlashcardSource([])}>
-        {text("Clear flashcard source", "Αφαίρεση πηγής καρτών")}
-      </button>}
-      <WorkspaceAiFlashcards key={flashcardSource.version} file={flashcardSource.file} provider={talk.provider}
-        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)}
-        model={talk.model || undefined} connectionId={connectionId} />
-    </>}
+      </>}
+    </fieldset>
+    {sourceError && (talk.provider === "chatgpt" || !talk.fileError) && <p role="alert">{sourceError}</p>}
     {status && <p role="status">{status}</p>}
   </section>;
 }

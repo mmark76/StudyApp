@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAbout, openAppMenu, openSources, openTools } from "./workspace-dashboard";
+import { openAbout, openAppMenu, openTools } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 test("Workspace BETA keeps three functional columns and existing routes", async ({ page }) => {
@@ -8,8 +8,10 @@ test("Workspace BETA keeps three functional columns and existing routes", async 
   await expect(page.locator(".workspace-beta-header")).toBeVisible();
   await expect(page.locator(".app-header, .app-footer")).toHaveCount(0);
   await expect(page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel")).toHaveCount(3);
-  await openSources(page);
-  await expect(page.locator('iframe[name="studyapp-workspace-sources"]')).toBeVisible();
+  await page.getByText("Saved materials", { exact: true }).click();
+  await page.getByRole("button", { name: "Open Library", exact: true }).click();
+  await expect(page.locator('iframe[name="studyapp-workspace-info-modal"]')).toHaveAttribute("src", "/#/library");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await openTools(page);
   const progressTool = page.getByRole("button", { name: "Progress", exact: true });

@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined, serviceWorkers: "block" });
@@ -9,9 +10,9 @@ const result = { contents: [], chapters: [], sections: [], concepts: [step], ref
   keywords: [{ text: "memory", quote, source: 1 }], keyPhrases: [{ text: "Working memory", quote, source: 1 }] };
 
 async function openRoadmaps(page: Page) {
-  await page.locator(".studyapp-left-tools summary[aria-label='Tools']").hover();
+  await openTools(page);
   await page.getByRole("button", { name: "Study Roadmaps", exact: true }).click();
-  return page.getByRole("region", { name: "Study Roadmaps", exact: true });
+  return page.getByRole("dialog", { name: "Study Roadmaps", exact: true }).getByRole("region", { name: "Study Roadmaps", exact: true });
 }
 
 test("Local Roadmap uses the same fixed sections manually and with a consented, source-limited AI draft", async ({ page }) => {
@@ -40,6 +41,7 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   await expect(roadmap.getByText("Roadmap saved.", { exact: true })).toBeVisible();
   expect(calls).toEqual([]);
 
+  await page.keyboard.press("Escape");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider", { exact: true }).selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");

@@ -3,8 +3,6 @@ import { expect } from "@playwright/test";
 
 const actionMenus = [
   [".workspace-beta-dashboard-menu", "User Guide"],
-  [".workspace-beta-phase-sources .workspace-beta-column-menu", "Library"],
-  [".workspace-beta-phase-workspace .workspace-beta-column-menu", "AI Assistant"],
   [".workspace-beta-tools-menu", "Learning Goals"],
 ] as const;
 
@@ -28,12 +26,13 @@ for (const [selector, action] of actionMenus) {
     await page.mouse.move(contentBox.x + contentBox.width / 2, (triggerBox.y + contentBox.y) / 2);
     await contents.hover();
     await expect(menu).toHaveAttribute("open", "");
-    await page.mouse.move(5, 490);
+    const outside = page.getByRole("heading", { name: "Workspace", exact: true });
+    await outside.hover();
     await expect(menu).not.toHaveAttribute("open", "");
 
     await trigger.hover();
     await expect(menu).toHaveAttribute("open", "");
-    await page.mouse.click(5, 490);
+    await outside.click();
     await expect(menu).not.toHaveAttribute("open", "");
   });
 }
@@ -101,4 +100,19 @@ test.describe("touch menus", () => {
       await expect(menu).not.toHaveAttribute("open", "");
     }
   });
+});
+
+test("Saved materials and AI options use keyboard controls on the left", async ({ page }) => {
+  await page.goto("/#/workspace-beta");
+  const sources = page.locator(".workspace-beta-phase-sources");
+  const saved = sources.getByText("Saved materials", { exact: true });
+  await saved.press("Enter");
+  await expect(sources.getByRole("button", { name: "Open Library" })).toBeVisible();
+  await saved.press("Enter");
+  await expect(sources.getByRole("button", { name: "Open Library" })).toBeHidden();
+  const options = sources.getByRole("button", { name: "AI options", exact: true });
+  await options.press("Enter");
+  await expect(page.getByRole("dialog", { name: "AI options" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
 });

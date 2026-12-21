@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAppMenu, openSourcesMenu, openTools, openWorkspaceMenu } from "./workspace-dashboard";
+import { openAppMenu, openTools, openAiOptions } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 test("three column headers retain shared actions and structure", async ({ page }) => {
@@ -20,25 +20,19 @@ test("three column headers retain shared actions and structure", async ({ page }
   await expect(header.getByRole("link", { name: "User Guide" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const titles = panels.locator(":scope > .workspace-beta-panel-header summary > h2");
+  const titles = panels.locator(":scope > .workspace-beta-panel-header :is(summary, .workspace-beta-static-title) > h2");
   const titleTops = await titles.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
   expect(Math.max(...titleTops) - Math.min(...titleTops)).toBeLessThanOrEqual(1);
   await expect(panels.last().getByText("Nothing pending")).toBeVisible();
 
   const sources = panels.first();
-  const title = await sources.getByRole("heading", { name: "Sources and Material" }).boundingBox();
-  const add = await sources.getByRole("button", { name: "Add material" }).boundingBox();
-  expect(add!.x - title!.x - title!.width).toBeLessThan(12);
-  expect(add!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
-  expect(add!.width).toBeGreaterThanOrEqual(44);
-
-  await openSourcesMenu(page);
-  await expect(page.getByRole("button", { name: "Hide sources panel" })).toBeVisible();
-  await page.locator(".workspace-beta-phase-sources summary").click();
+  await expect(sources.getByRole("button", { name: "Choose files" })).toBeVisible();
+  await expect(sources.getByRole("button", { name: "Hide sources panel" })).toBeVisible();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Back to AI options", exact: true })).toBeVisible();
-  await openWorkspaceMenu(page);
+  await expect(page.getByRole("dialog", { name: "Learning Goals" })).toBeVisible();
+  await page.getByRole("button", { name: "Close tool" }).click();
+  await openAiOptions(page);
   await page.getByRole("button", { name: "Compare AI options" }).click();
   await expect(page.locator(".workspace-beta-info-modal")).toBeVisible();
 });

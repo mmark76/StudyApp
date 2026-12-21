@@ -45,8 +45,7 @@ export function openTools(page: Page) {
 
 export async function openAiOptions(page: Page) {
   if (await page.locator(".workspace-beta-ai-options").isVisible()) return;
-  await openWorkspaceMenu(page);
-  await page.getByRole("button", { name: "AI Assistant", exact: true }).click();
+  await page.locator(".workspace-beta-ai-options-trigger").click();
 }
 
 export async function openLocalChatMenu(page: Page) {

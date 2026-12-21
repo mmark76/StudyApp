@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
+import { openAiOptions, openAppMenu, openTools } from "./workspace-dashboard";
 import { expect, type Locator } from "@playwright/test";
 
 function luminance(rgb: string): number {
@@ -21,15 +21,15 @@ function contrastRatio(foreground: string, background: string): number {
 test("Workspace BETA propagates light and dark presentation to mounted content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-  await openSources(page);
-  await expect(page.locator('iframe[name="studyapp-workspace-sources"]')).toBeAttached();
-  const sources = page.frame({ name: "studyapp-workspace-sources" });
-  if (!sources) throw new Error("Sources frame was not available");
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("light");
   await openAppMenu(page);
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("dark");
-  await expect.poll(() => sources.evaluate(() => document.documentElement.dataset.workspaceTheme)).toBe("dark");
+  await page.getByText("Saved materials", { exact: true }).click();
+  await page.getByRole("button", { name: "Open Library", exact: true }).click();
+  const sources = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+  await expect(sources.locator("html")).toHaveAttribute("data-workspace-theme", "dark");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
@@ -50,111 +50,24 @@ test("Workspace BETA shows the standard StudyApp update notification", async ({ 
   await expect(toast).toHaveCount(0);
 });
 
-test("Workspace choices and availability retain readable contrast in dark mode", async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto("/#/workspace-beta");
-  await openAppMenu(page);
-  const lightMode = page.getByRole("button", { name: "Switch to light mode" });
-  if (await lightMode.count()) await lightMode.click();
-  await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "light");
-  await openSources(page);
-  const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
-  await openSources(page);
-  const sourceCards = sources.locator(".dashboard-action-card");
-  const manualStructuring = sources.getByRole("link", { name: "Manual Structuring - import structured files" });
-  const splitPdf = sources.getByRole("link", { name: "Split PDF Tool" });
-  const unavailableStructuring = sources.getByRole("button", { name: "AI-Assisted Structuring — Under construction — Not available yet" });
-  await openAiOptions(page);
-  const aiCards = page.locator(".workspace-beta-ai-option");
-  await openTools(page);
-  const toolCards = page.locator(".workspace-beta-tools-grid > button");
-  const lightSourceBackgrounds = await sourceCards.evaluateAll((elements) =>
-    elements.map((element) => getComputedStyle(element).backgroundColor),
-  );
-  expect(new Set(lightSourceBackgrounds).size).toBe(2);
-  expect(lightSourceBackgrounds).not.toContain("rgba(0, 0, 0, 0)");
-  await expect(manualStructuring).toHaveCSS("background-color", "rgb(234, 215, 203)");
-  await expect(splitPdf).toHaveCSS("background-color", "rgb(217, 231, 241)");
-  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(224, 242, 230)");
-  await expect(unavailableStructuring).toHaveCSS("color", "rgb(180, 35, 46)");
-  const lightActionColors = await Promise.all([manualStructuring, splitPdf].map((action) => action.evaluate((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  }))));
-  for (const colors of lightActionColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-  const lightUnavailableColors = await unavailableStructuring.evaluate((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  }));
-  expect(contrastRatio(lightUnavailableColors.foreground, lightUnavailableColors.background)).toBeGreaterThanOrEqual(4.5);
-  const lightAiBackgrounds = await aiCards.evaluateAll((elements) =>
-    elements.map((element) => getComputedStyle(element).backgroundColor),
-  );
-  expect(new Set(lightAiBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
-  await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(38, 115, 77)");
-  const lightBackgrounds = await toolCards.evaluateAll((elements) =>
-    elements.map((element) => getComputedStyle(element).backgroundColor),
-  );
-  expect(new Set(lightBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
-  await openAppMenu(page);
-  await page.getByRole("button", { name: "Switch to dark mode" }).click();
-
-  await expect(manualStructuring).toHaveCSS("background-color", "rgb(92, 65, 53)");
-  await expect(splitPdf).toHaveCSS("background-color", "rgb(39, 68, 87)");
-  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(34, 59, 44)");
-  await expect(unavailableStructuring).toHaveCSS("color", "rgb(255, 157, 163)");
-
-  const targets = [
-    aiCards.first(),
-    page.locator(".workspace-beta-ai-option:disabled").first(),
-  ];
-  for (const target of targets) {
-    const colors = await target.evaluate((element) => ({
-      background: getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)"
-        ? getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor
-        : getComputedStyle(element).backgroundColor,
-      foreground: getComputedStyle(element).color,
-    }));
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-  await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(142, 211, 168)");
-
-  const darkSourceColors = await sourceCards.evaluateAll((elements) => elements.map((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  })));
-  expect(new Set(darkSourceColors.map(({ background }) => background)).size).toBe(2);
-  for (const colors of darkSourceColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-  const darkActionColors = await Promise.all([manualStructuring, splitPdf].map((action) => action.evaluate((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  }))));
-  for (const colors of darkActionColors) {
-    expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
-  }
-  const darkUnavailableColors = await unavailableStructuring.evaluate((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    foreground: getComputedStyle(element).color,
-  }));
-  expect(contrastRatio(darkUnavailableColors.foreground, darkUnavailableColors.background)).toBeGreaterThanOrEqual(4.5);
-
-  for (const choices of [aiCards, toolCards]) {
-    const colors = await choices.evaluateAll((elements) => elements.map((element) => ({
-      ownBackground: getComputedStyle(element).backgroundColor,
-      background: getComputedStyle(element.closest(".workspace-beta-phase-one-grid")!).backgroundColor,
-      foreground: getComputedStyle(element).color,
-    })));
-    for (const choice of colors) {
-      expect(choice.ownBackground).toBe("rgba(0, 0, 0, 0)");
-      expect(contrastRatio(choice.foreground, choice.background)).toBeGreaterThanOrEqual(4.5);
+for (const mode of ["light", "dark"] as const) {
+  test(`Workspace source and AI choices retain readable contrast in ${mode}`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("studyapp-workspace-theme", theme), mode);
+    await page.goto("/#/workspace-beta");
+    await page.getByText("Saved materials", { exact: true }).click();
+    for (const name of ["Open Library", "Structured Study"]) {
+      const action = page.getByRole("button", { name, exact: true });
+      await expect(action).toBeVisible();
+      expect((await elementContrast(action)).text).toBeGreaterThanOrEqual(4.5);
     }
-  }
-
-});
+    await openAiOptions(page);
+    const dialog = page.getByRole("dialog", { name: "AI options", exact: true });
+    const assistant = dialog.getByRole("link", { name: /StudyApp AI Assistant/u });
+    await expect(assistant).toBeVisible();
+    expect((await elementContrast(assistant)).text).toBeGreaterThanOrEqual(4.5);
+    await expect(dialog.getByRole("button", { name: /StudyApp AI \/ API/u })).toBeDisabled();
+  });
+}
 
 async function elementContrast(target: Locator) {
   const { foreground, background, outline, outlineStyle, visibleFocus } = await target.evaluate((element) => {
@@ -240,12 +153,15 @@ for (const theme of ["light", "dark"] as const) {
     await toolsTrigger.hover();
     const goal = tools.getByRole("button", { name: "Learning Goals", exact: true });
     await goal.click();
-    await toolsTrigger.hover();
-    await expect(goal).toHaveClass(/is-selected/u);
+    await expect(page.getByRole("dialog", { name: "Learning Goals" })).toBeVisible();
+    await page.getByRole("button", { name: "Close tool" }).click();
+    await openTools(page);
     expect((await elementContrast(goal)).text).toBeGreaterThanOrEqual(4.5);
     await goal.hover();
     expect((await elementContrast(goal)).text).toBeGreaterThanOrEqual(4.5);
     await toolsTrigger.focus();
+    await page.keyboard.press("Tab");
+    await expect(tools.getByRole("button", { name: "Search selected PDFs", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(goal).toBeFocused();
     const colors = await elementContrast(goal);
