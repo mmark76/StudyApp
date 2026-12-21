@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
@@ -50,7 +50,7 @@ export function WorkspaceAddMaterial({ onSaved }: { onSaved: (material: Workspac
 type Preview = { text: string } | { image: string };
 const maxInlineTextBytes = 256 * 1024;
 
-export function WorkspaceStudyMaterial({ material }: { material: WorkspaceMaterial }) {
+export function WorkspaceStudyMaterial({ material, actions }: { material: WorkspaceMaterial; actions?: ReactNode }) {
   const { text } = useLanguage();
   const file = "file" in material ? material.file : undefined;
   const [preview, setPreview] = useState<Preview>();
@@ -100,6 +100,7 @@ export function WorkspaceStudyMaterial({ material }: { material: WorkspaceMateri
           <button className="workspace-beta-nav-link" onClick={() => {
             void openLocalStudyFile(material.file).then(() => setOpenFailed(false), () => setOpenFailed(true));
           }} type="button">{text("Open or download file", "Άνοιγμα ή λήψη αρχείου")}</button>
+          {actions}
           {openFailed ? <p role="alert">{text("The file could not be opened.", "Το αρχείο δεν μπορεί να ανοίξει.")}</p> : null}
         </>
       )}

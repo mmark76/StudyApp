@@ -17,6 +17,7 @@ import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIc
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
+import { WorkspaceAiFlashcards } from "./WorkspaceAiFlashcards";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
@@ -1073,6 +1074,8 @@ export function WorkspaceBetaPage() {
                     <WorkspaceStudyMaterial
                       key={"file" in selectedMaterial ? selectedMaterial.file.id : selectedMaterial.link.id}
                       material={selectedMaterial}
+                      actions={localEdition && "file" in selectedMaterial &&
+                        <WorkspaceAiFlashcards file={selectedMaterial.file} model={talk.provider === "ollama" ? talk.model : ""} />}
                     />
                   ) : workspaceView === "local" && !localEdition ? (
                 <div className="workspace-beta-local-mode workspace-beta-local-only-notice">
