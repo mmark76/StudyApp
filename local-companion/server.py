@@ -156,6 +156,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/local-pdf-search/embeddings":
                 self._json(embeddings(body))
                 return
+            if path == "/api/chatgpt-plan/create-study-roadmap":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating a study roadmap.")
+                self._json(CONNECTION.create_study_roadmap(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/local-model/lm-studio/models":
                 self._json(studyapp_lm_study.models())
                 return

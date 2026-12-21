@@ -20,6 +20,7 @@ import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
 import { StudyAppLocalWindowsZipLink } from "../../shared/components/StudyAppReleaseZipLinks";
 import { getStudyAppAssistantUrl } from "../assistant/assistantDestination";
 import { WorkspaceAddMaterial, WorkspaceStudyMaterial, type WorkspaceMaterial } from "./WorkspaceStudyMaterial";
+import { WorkspaceStudyRoadmap } from "./WorkspaceStudyRoadmap";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
@@ -51,7 +52,7 @@ type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
 type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/summary" | "/progress";
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
-type WorkspaceView = "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress";
+type WorkspaceView = "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
 
 interface ResizeDragState {
   divider: WorkspaceDivider;
@@ -75,7 +76,7 @@ const panelRoutes: Record<WorkspacePanelId, string> = {
 };
 
 const workspaceTools: ReadonlyArray<{
-  id: Exclude<WorkspaceView, "pdf-search" | "empty" | "add-material" | "material" | "local">;
+  id: Exclude<WorkspaceView, "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
   english: string;
   greek: string;
   icon: WorkspaceMenuIconName;
@@ -880,6 +881,10 @@ export function WorkspaceBetaPage() {
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="document" /><span>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</span></button>}
           {workspaceTools.map((tool) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id); closeWorkspaceMenu(event.currentTarget); }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><WorkspaceMenuIcon name={tool.icon} /><span>{text(tool.english, tool.greek)}</span></button>)}
+          {localEdition && <button type="button" className={workspaceView === "roadmap" ? "is-selected" : undefined} onClick={(event) => {
+            selectWorkspaceView("roadmap");
+            closeWorkspaceMenu(event.currentTarget);
+          }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>}
           <button disabled={!localEdition || writerLaunching} onClick={(event) => {
             const trigger = event.currentTarget;
             void launchWriter().then((launched) => { if (launched) closeWorkspaceMenu(trigger); });
@@ -1077,7 +1082,7 @@ export function WorkspaceBetaPage() {
                       setSelectedMaterial(material);
                       setWorkspaceView((current) => current === "add-material" ? "material" : current);
                     }} />
-                  ) : workspaceView === "material" && selectedMaterial ? (
+                  ) : workspaceView === "roadmap" && localEdition ? null : workspaceView === "material" && selectedMaterial ? (
                     <WorkspaceStudyMaterial
                       key={"file" in selectedMaterial ? selectedMaterial.file.id : selectedMaterial.link.id}
                       material={selectedMaterial}
@@ -1110,6 +1115,11 @@ export function WorkspaceBetaPage() {
                       else openAiOptions();
                     }} type="button">{localEdition ? text("Back to Workspace", "Πίσω στον χώρο εργασίας") : text("Back to AI options", "Πίσω στις επιλογές AI")}</button>
                   </div> : null}
+                  {localEdition && <div hidden={workspaceView !== "roadmap"}>
+                    <WorkspaceStudyRoadmap files={talk.files} provider={talk.provider} model={talk.model}
+                      onBack={() => selectWorkspaceView("empty")} visible={workspaceView === "roadmap" && !aiOptionsVisible} connected={Boolean(localChatReady)}
+                      connectionId={chatGptPlanConnection?.connectionId} />
+                  </div>}
                   </div>
                   {localEdition && <section className="workspace-beta-quick-tools" hidden={hideQuickTools}
                     tabIndex={0} aria-label={text("Quick study tools", "Γρήγορα εργαλεία μελέτης")}>

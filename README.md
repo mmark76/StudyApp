@@ -267,6 +267,10 @@ toast. The user explicitly chooses **Update / Ενημέρωση** or **Later /
 automatically. Update failures remain retryable and follow the currently
 selected interface language.
 
+### Windows Local Study Roadmaps
+
+Windows Local **Tools → Study Roadmaps** lets you fill the six Structured Study sections manually or review an AI draft from one selected file. Optional keywords and key phrases appear in Key Concepts. Save and reopen in the same panel; the source file stays in its folder.
+
 ## Supported local files
 
 StudyApp accepts PDF, DOC, DOCX, TXT, Markdown, CSV, PNG, JPEG, WebP and GIF after

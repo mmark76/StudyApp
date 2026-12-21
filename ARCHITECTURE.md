@@ -320,6 +320,10 @@ while the prototype is evaluated.
 
 ## Data-flow boundaries
 
+### Windows Local Study Roadmaps
+
+Windows Local Study Roadmaps retain the six manual Structured Study headings. The AI operation only uses 1–3 bounded text excerpts and displays missing sections explicitly. Manual and source-grounded AI roadmaps share one reviewed local save and backup setting; manual editing does not use a provider or the schedule planner.
+
 ### Local file flow
 
 ```text

@@ -248,6 +248,10 @@ Security, privacy, availability and charging statements must communicate the sam
 facts in English and Greek. Translated copy should remain brief, but must not omit
 a material warning or consent requirement.
 
+### Windows Local Study Roadmaps
+
+Windows Local Study Roadmaps use local-only Ollama, or ChatGPT only after confirmation of an exact excerpt count and source title and locations (`store: false`, no tools or web). The original file and images are not uploaded. AI items and keyword/phrase labels have validated text quotes, while editing manually is offline and explicitly labelled manual.
+
 ## Local file handling
 
 All file save and open flows must use the central local-file policy. Supported

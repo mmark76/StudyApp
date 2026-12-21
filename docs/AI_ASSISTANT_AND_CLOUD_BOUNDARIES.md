@@ -212,6 +212,10 @@ status wording explicit so future capabilities are not presented as current.
 ChatGPT account and plan statements describe the external
 ChatGPT service and may need revision when OpenAI changes its product rules.
 
+### Windows Local Study Roadmaps
+
+The Windows Local Study Roadmaps action addresses one explicitly selected file and sends up to three approved text excerpts with title and locations only to the selected connected ChatGPT account; Ollama stays on the computer. Image sections refer only to text references. Manual entry, editing and saving do not call AI. There are no Talk Bar attachments, web, tool calls, or provider fallback.
+
 ## Future task boundary
 
 The current StudyApp AI Assistant leaves task selection inside ChatGPT. Future remote modes

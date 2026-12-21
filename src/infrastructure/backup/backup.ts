@@ -23,6 +23,7 @@ import {
 } from "../../features/study-materials/localStudyFiles";
 import { parseReviewExplanationNotes, REVIEW_EXPLANATIONS_KEY } from "../../features/review/reviewAiExplanation";
 import { flashcards as builtInFlashcards } from "../../data/flashcards";
+import { parseSavedRoadmaps, STUDY_ROADMAPS_KEY } from "../../features/workspace-beta/studyRoadmap";
 import { units as builtInUnits } from "../../data/units";
 import type {
   AppSetting,
@@ -87,6 +88,7 @@ const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
   [PROGRESS_SUGGESTIONS_KEY]: "Saved AI study suggestions",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
+  [STUDY_ROADMAPS_KEY]: "Saved study roadmaps",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
   [GENERATED_QUIZZES_SETTING]: "Saved AI quizzes",
 };
@@ -254,6 +256,8 @@ function readSettings(values: unknown[]): ValidatedSettings {
         validatedValue = parseReviewExplanationNotes(value.value);
       } else if (key === APPEARANCE_SETTINGS_KEY) {
         validatedValue = readAppearanceSettings(value.value);
+      } else if (key === STUDY_ROADMAPS_KEY) {
+        validatedValue = parseSavedRoadmaps(value.value);
       } else if (key === IMPORTED_UNITS_SETTING_KEY) {
         if (!Array.isArray(value.value) || value.value.length > MAX_IMPORTED_UNIT_RECORDS) {
           throw new BackupValidationError("The backup contains too many imported chapters.");
