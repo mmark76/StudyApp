@@ -1,12 +1,15 @@
 <!doctype html>
-<html lang="el">
+<html lang="__STUDYAPP_LANGUAGE__">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Κατέβασε το StudyApp Local για Windows. Download StudyApp Local for Windows.">
-  <link rel="canonical" href="https://studyapp.markellosecosystem.com/">
-  <title>StudyApp Local · Λήψη για Windows</title>
+  <meta name="description" content="__STUDYAPP_DESCRIPTION__">
+  <link rel="canonical" href="__STUDYAPP_CANONICAL__">
+  <link rel="alternate" hreflang="en" href="https://studyapp.markellosecosystem.com/">
+  <link rel="alternate" hreflang="el" href="https://studyapp.markellosecosystem.com/el/">
+  <link rel="alternate" hreflang="x-default" href="https://studyapp.markellosecosystem.com/">
+  <title>StudyApp Local · __STUDYAPP_DOWNLOAD_LABEL__</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -31,7 +34,9 @@
     .secondary { color: var(--muted); }
     .download { display: inline-flex; min-block-size: 3rem; max-inline-size: 100%; align-items: center; padding: .65rem 1rem; margin: .7rem 0 .4rem; border-radius: .55rem; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
     .download:hover { background: var(--accent-hover); }
-    .download [lang] { font-weight: 550; }
+    .languages { display: flex; flex-wrap: wrap; gap: .35rem .7rem; margin-block-end: 1.15rem; }
+    .languages > :is(a, span) { min-block-size: 2.75rem; display: inline-flex; align-items: center; padding-inline: .5rem; }
+    .languages [aria-current] { color: var(--muted); font-weight: 650; }
     a { color: inherit; text-underline-offset: .15em; }
     :is(a, summary):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: .16rem; }
     .download:focus-visible { outline-color: var(--ink); }
@@ -45,38 +50,30 @@
 </head>
 <body>
   <main>
+    <nav class="languages" aria-label="__STUDYAPP_LANGUAGE_LABEL__">__STUDYAPP_LANGUAGE_LINKS__</nav>
     <p class="eyebrow">MARKELLOS ECOSYSTEM</p>
     <h1>StudyApp Local</h1>
-    <p class="lede">Ο χώρος μελέτης σου για Windows. Κάρτες, σημειώσεις και εργαλεία AI στην εφαρμογή του υπολογιστή σου.</p>
-    <p class="secondary" lang="en">Your study workspace for Windows. The app runs on your computer.</p>
-    <a class="download" href="__STUDYAPP_WINDOWS_ZIP__">Λήψη για Windows&nbsp;<span lang="en">/ Download</span></a>
-    <p class="secondary">Έκδοση <span lang="en">__STUDYAPP_VERSION__ · Windows ZIP</span></p>
+    <p class="lede">__STUDYAPP_LEDE__</p>
+    <a class="download" href="__STUDYAPP_WINDOWS_ZIP__">__STUDYAPP_DOWNLOAD_LABEL__</a>
+    <p class="secondary">__STUDYAPP_VERSION_LABEL__ __STUDYAPP_VERSION__ · Windows ZIP</p>
 
     <section aria-labelledby="start">
-      <h2 id="start">Πρώτη εκκίνηση</h2>
+      <h2 id="start">__STUDYAPP_START_HEADING__</h2>
       <ol>
-        <li>Βεβαιώσου ότι έχεις εγκατεστημένη την Python 3.</li>
-        <li>Κατέβασε και αποσυμπίεσε ολόκληρο το ZIP σε φάκελο.</li>
-        <li>Άνοιξε το <code lang="en">Start StudyApp Local.bat</code>. Η εφαρμογή ανοίγει στον browser σου.</li>
+        <li>__STUDYAPP_PYTHON_STEP__</li>
+        <li>__STUDYAPP_EXTRACT_STEP__</li>
+        <li>__STUDYAPP_LAUNCH_STEP__</li>
       </ol>
-      <details lang="en">
-        <summary>Quick start in English</summary>
-        <ol>
-          <li>Make sure Python 3 is installed.</li>
-          <li>Download and extract the whole ZIP to a folder.</li>
-          <li>Run <code>Start StudyApp Local.bat</code>. The app opens in your browser.</li>
-        </ol>
-      </details>
     </section>
     <section aria-labelledby="guides">
-      <h2 id="guides">Οδηγοί <span lang="en">/ Guides</span></h2>
+      <h2 id="guides">__STUDYAPP_GUIDES_HEADING__</h2>
       <ul>
-        <li><a href="__STUDYAPP_README__">README · Επισκόπηση και χρήση</a></li>
-        <li><a href="__STUDYAPP_INSTALL_GUIDE__">Εγκατάσταση, εκκίνηση και αντιμετώπιση προβλημάτων</a></li>
+        <li><a href="__STUDYAPP_README__">__STUDYAPP_README_LABEL__</a></li>
+        <li><a href="__STUDYAPP_INSTALL_GUIDE__">__STUDYAPP_INSTALL_LABEL__</a></li>
       </ul>
       <details>
-        <summary>Αναβάθμιση σε νεότερη έκδοση</summary>
-        <p>Αποσυμπίεσε το νέο ZIP σε ξεχωριστό φάκελο και δοκίμασε την εκκίνηση πριν διαγράψεις τον παλιό φάκελο. Δες τον οδηγό εγκατάστασης αν χρησιμοποιείς το κουμπί εκκίνησης των Windows.</p>
+        <summary>__STUDYAPP_UPDATE_HEADING__</summary>
+        <p>__STUDYAPP_UPDATE_STEP__</p>
       </details>
     </section>
   </main>

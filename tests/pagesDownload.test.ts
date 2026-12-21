@@ -11,6 +11,20 @@ const release = { tag_name: tag, draft: false, prerelease: false, assets: [{ nam
 const template = await readFile(new URL("../ops/pages-download.html", import.meta.url), "utf8");
 
 describe("StudyApp download-only site", () => {
+  it("renders a complete English default and a complete Greek alternative", () => {
+    const english = renderDownloadPage(template, release);
+    const greek = renderDownloadPage(template, release, "el");
+    expect(english).toContain('<html lang="en">');
+    expect(english).toContain('href="/el/">Ελληνικά</a>');
+    expect(english).toContain("Updating to a newer version");
+    expect(greek).toContain('<html lang="el">');
+    expect(greek).toContain('href="/">English</a>');
+    expect(greek).toContain("Αναβάθμιση σε νεότερη έκδοση");
+    expect(greek).toContain(`href="${browser_download_url}"`);
+    expect(greek).not.toContain("__STUDYAPP_");
+    expect(() => renderDownloadPage(template, release, "unknown")).toThrow();
+  });
+
   it("uses the verified stable Windows download, not the source archive", () => {
     const html = renderDownloadPage(template, release);
     expect(html).toContain(`href="${browser_download_url}"`);
@@ -35,9 +49,11 @@ describe("StudyApp download-only site", () => {
     const output = join(dir, "pages");
     try {
       await stageDownloadPage(release, output);
-      expect((await readdir(output)).sort()).toEqual(["404.html", "index.html", "sw.js"]);
+      expect((await readdir(output)).sort()).toEqual(["404.html", "el", "index.html", "sw.js"]);
       expect(await readFile(join(output, "404.html"), "utf8")).toBe(await readFile(join(output, "index.html"), "utf8"));
-      expect(await readFile(join(output, "sw.js"), "utf8")).toContain("self.registration.unregister()");
+      expect(await readdir(join(output, "el"))).toEqual(["index.html"]);
+    expect(await readFile(join(output, "el", "index.html"), "utf8")).toContain('<html lang="el">');
+    expect(await readFile(join(output, "sw.js"), "utf8")).toContain("self.registration.unregister()");
       await expect(stageDownloadPage(release, output)).rejects.toThrow();
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
