@@ -414,28 +414,14 @@ manual CI dispatches. It executes in the pinned Playwright container
 npm ci → typecheck → unit tests → Playwright E2E → production build
 ```
 
-GitHub Pages no longer deploys independently from a `main` push. Deployment is
-triggered by successful completion of the `CI` workflow on `main`:
-
-```text
-main update
-→ full CI on exact SHA
-→ successful CI workflow_run
-→ checkout workflow_run.head_sha
-→ npm ci
-→ production build
-→ upload
-→ deploy
-```
-
-This preserves separation between verification and publishing while ensuring
-that Pages rebuilds and deploys the exact commit that passed the full
-main-branch CI gate.
-
-The Web/PWA-only Workspace BETA release archive is an on-demand public metadata
-view. Opening it fetches the public GitHub releases endpoint, validates each
-release tag and expected official ZIP asset URL in the browser, and renders no
-study content or local state. It is absent from the Windows Local interface.
+GitHub Pages publishes a standalone download page, not the built Workspace.
+Successful push CI on `main` and successful manual publication of a reviewed
+release trigger Pages. The job checks out that workflow run's commit, validates
+the latest stable release metadata and Windows ZIP asset, and uploads a new
+artifact directory containing only the download page, its fallback and a worker
+that retires the old public Web application cache. The worker does not delete
+study data or other storage. The Windows release workflow and application
+bundle are unchanged; a release refreshes the landing page's download link.
 
 Repository settings should additionally require the CI gate for merges to
 `main` where supported. Workflow-level gating does not replace branch/ruleset
