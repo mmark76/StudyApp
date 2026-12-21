@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -210,6 +211,57 @@ class LocalConnectionTests(unittest.TestCase):
                 self.assertFalse(restarted.remove()["connected"])
                 revoke.assert_called_once_with("synthetic", "oaiapp_synthetic")
             self.assertFalse(ChatGptPlanConnection(vault, Path(temporary)).status()["connected"])
+
+    def test_close_waits_for_inflight_approval_and_preserves_completed_connection(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            vault = MemoryVault()
+            connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda _url: True)
+            entered, release = threading.Event(), threading.Event()
+            errors = []
+            def exchange(_body):
+                entered.set()
+                release.wait(2)
+                return {"id_token": "synthetic", "refresh_token": "synthetic"}
+            with patch.object(connection, "_require_crypto"), \
+                 patch.object(connection, "_exchange_tokens", side_effect=exchange), \
+                 patch.object(connection, "_validate_identity", return_value={"sub": "synthetic"}), \
+                 patch.object(connection, "_revoke_tokens", return_value=True) as revoke:
+                connection.prepare_session()
+                connection.start("http://127.0.0.1:8767/auth/callback")
+                state = connection._attempt["state"]
+                def complete():
+                    try:
+                        connection.complete({"state": state, "code": "synthetic", "client_id": "oaiapp_synthetic"})
+                    except ChatGptConnectionError as error:
+                        errors.append(str(error))
+                worker = threading.Thread(target=complete)
+                worker.start()
+                self.assertTrue(entered.wait(2))
+                closer = threading.Thread(target=connection.close_session)
+                closer.start()
+                release.set()
+                worker.join(2)
+                closer.join(2)
+            self.assertFalse(worker.is_alive())
+            self.assertFalse(closer.is_alive())
+            self.assertEqual(json.loads(vault.load())["subject"], "synthetic")
+            self.assertEqual(errors, [])
+            revoke.assert_not_called()
+
+    def test_first_connection_requires_prepare_and_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            vault = MemoryVault()
+            opened = []
+            connection = ChatGptPlanConnection(vault, Path(temporary), browser_open=lambda url: opened.append(url) or True)
+            self.assertFalse(connection.status()["connected"])
+            self.assertIsNone(vault.record)
+            with patch.object(connection, "_require_crypto"):
+                with self.assertRaisesRegex(ChatGptConnectionError, "Prepare"):
+                    connection.start("http://127.0.0.1:8767/auth/callback")
+                self.assertEqual(opened, [])
+                connection.prepare_session()
+                connection.start("http://127.0.0.1:8767/auth/callback")
+            self.assertEqual(len(opened), 1)
 
     def test_missing_record_is_explicitly_disconnected(self) -> None:
         connection = ChatGptPlanConnection(MissingVault(), Path(tempfile.mkdtemp()))
