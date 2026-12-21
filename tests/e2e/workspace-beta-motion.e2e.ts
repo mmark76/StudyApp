@@ -8,24 +8,16 @@ for (const [width, motion] of [[1440, "no-preference"], [390, "no-preference"], 
     await page.goto("/#/workspace-beta");
 
     const body = page.locator(".workspace-beta-phase-one-grid");
-    const sources = page.locator(".workspace-beta-phase-sources .workspace-beta-column-menu");
-    const summary = sources.locator(":scope > summary");
+    const sources = page.locator(".workspace-beta-phase-sources");
+    const aiOptions = sources.getByRole("button", { name: "AI options", exact: true });
     const tools = page.locator(".workspace-beta-tools-menu");
     const toolsTrigger = tools.locator(":scope > summary");
     await expect(body).toHaveCSS("animation-name", motion === "reduce" ? "none" : "workspace-appear");
-    // Keep both openings keyboard-driven so the hover behavior does not affect the test.
-    await summary.press("Enter");
-    await expect(sources.locator(".workspace-beta-column-choices")).toHaveCSS(
-      "animation-name", motion === "reduce" ? "none" : "workspace-disclosure-appear",
-    );
-    await expect(summary).toHaveCSS("list-style-type", "none");
-    const arrow = await summary.evaluate(element => {
-      const style = getComputedStyle(element, "::before");
-      return { border: style.borderRightWidth, width: parseFloat(style.width) };
-    });
-    expect(arrow.border).toBe("1px");
-    expect(arrow.width).toBeLessThan(10);
-    await summary.press("Escape");
+    // Keyboard opening and dismissal must remain available for both preferences.
+    await aiOptions.press("Enter");
+    await expect(page.getByRole("dialog", { name: "AI options", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(aiOptions).toBeFocused();
     await toolsTrigger.press("Enter");
     const popup = tools.locator(".workspace-beta-tools-body");
     await expect(popup).toHaveCSS("animation-name", motion === "reduce" ? "none" : "workspace-disclosure-appear");
