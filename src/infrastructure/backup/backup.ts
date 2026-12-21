@@ -82,8 +82,8 @@ const STUDY_MATERIAL_LINK_KEYS = [
 const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
   [APPEARANCE_SETTINGS_KEY]: "Appearance",
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
-  [STUDY_ROADMAPS_KEY]: "Saved study roadmaps",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
+  [STUDY_ROADMAPS_KEY]: "Saved study roadmaps",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
 };
 
