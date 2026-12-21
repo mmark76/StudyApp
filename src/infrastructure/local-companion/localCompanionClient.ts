@@ -143,6 +143,15 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 }
 
 export type LocalRunner = "ollama" | "lm-studio";
+export function generateChatGptPlanKeyPoints(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-key-points", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
+}
+
 export type LocalDocumentFormat = "docx" | "pptx" | "txt" | "markdown";
 export type LocalPdfExcerpt = { title: string; page: number; text: string; format?: LocalDocumentFormat };
 export type LocalStudySource = (LocalPdfExcerpt & { type: "pdf" })

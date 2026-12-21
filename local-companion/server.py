@@ -205,6 +205,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("The local session request is invalid.")
                 self._json({"ok": True})
                 return
+            if path == "/api/chatgpt-plan/create-key-points":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating key points.")
+                self._json(CONNECTION.create_key_points(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/chatgpt-plan/connection":
                 if body.get("confirmConnection") is not True:
                     raise ChatGptConnectionError("Confirm the ChatGPT connection request.")
