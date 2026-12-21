@@ -212,6 +212,11 @@ class Handler(BaseHTTPRequestHandler):
                 print("ChatGPT approval opened in the browser; waiting for the loopback callback.")
                 self._json(status)
                 return
+            if path == "/api/chatgpt-plan/progress-suggestions":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the displayed progress totals.")
+                self._json(CONNECTION.progress_suggestions(body.get("snapshot"), body.get("language")))
+                return
             if path == "/api/chatgpt-plan/setup":
                 if body.get("confirmSetup") is not True:
                     raise ChatGptConnectionError("Confirm the optional connection setup request.")

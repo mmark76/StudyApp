@@ -156,6 +156,10 @@ bundle.
 This option is visible but inactive. The current application performs no paid AI
 request, credit purchase, reservation or charge.
 
+### Windows Local AI study suggestions
+
+Windows Local Progress offers a separately confirmed numeric-only 30-day snapshot: completed sessions and reviewed items by mode, plus quiz correct answers. There is no automatic call, account switch or Talk Bar access. ChatGPT gets no source files or event history; Ollama stays local. A reviewed note is optional and separate from scores and history.
+
 ## AI options comparison page
 
 The bilingual `/ai-assistant-comparison` page explains three options: the StudyApp

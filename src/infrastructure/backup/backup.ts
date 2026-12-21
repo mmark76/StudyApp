@@ -19,6 +19,7 @@ import {
   isSourceMaterialType,
   isStructuredStudyType,
 } from "../../features/study-materials/localStudyFiles";
+import { parseSavedStudySuggestions, PROGRESS_SUGGESTIONS_KEY } from "../../features/progress/progressAiSuggestions";
 import { flashcards as builtInFlashcards } from "../../data/flashcards";
 import { units as builtInUnits } from "../../data/units";
 import type {
@@ -81,6 +82,7 @@ const STUDY_MATERIAL_LINK_KEYS = [
 const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
   [APPEARANCE_SETTINGS_KEY]: "Appearance",
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
+  [PROGRESS_SUGGESTIONS_KEY]: "Saved AI study suggestions",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
 };
@@ -252,6 +254,8 @@ function readSettings(values: unknown[]): ValidatedSettings {
         }
         importedUnits = parseImportedUnits(value.value);
         validatedValue = importedUnits;
+      } else if (key === PROGRESS_SUGGESTIONS_KEY) {
+        validatedValue = parseSavedStudySuggestions(value.value);
       } else if (key === IMPORTED_FLASHCARDS_SETTING_KEY) {
         if (!Array.isArray(value.value) || value.value.length > MAX_IMPORTED_FLASHCARD_RECORDS) {
           throw new BackupValidationError("The backup contains too many imported flashcards.");

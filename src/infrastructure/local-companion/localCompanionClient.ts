@@ -169,6 +169,17 @@ export async function stopStudyAppLocal() {
   if (result.ok !== true) throw new LocalCompanionError("The stop could not be confirmed.");
 }
 
+export function requestChatGptPlanStudySuggestions(
+  snapshot: import("../../features/progress/progressAiSuggestions").ProgressSnapshot,
+  language: "en" | "el",
+  signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/progress-suggestions", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, snapshot, language }),
+  });
+}
+
 export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) {
   const result = await localPost(`/api/local-model/${runner}/models`, {}, signal);
   if (!Array.isArray(result.models) || !result.models.every((model: unknown) => typeof model === "string")) {

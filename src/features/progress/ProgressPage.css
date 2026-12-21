@@ -16,3 +16,8 @@
   font-size: var(--workspace-type-small, .7rem);
   font-weight: var(--workspace-weight-control, 700);
 }
+
+.progress-suggestions-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

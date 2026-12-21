@@ -194,6 +194,10 @@ See [`docs/AI_ASSISTANT_AND_CLOUD_BOUNDARIES.md`](docs/AI_ASSISTANT_AND_CLOUD_BO
 4. **Split PDF Tool** — secondary local PDF splitting and download utility.
 5. **User Guide** — secondary product, usage, privacy and supporting information.
 
+### Windows Local AI study suggestions
+
+Windows Local **Progress** can optionally turn the displayed 30-day totals into study suggestions. Pick local Ollama or explicitly approve sending only those totals to connected ChatGPT. Saved suggestions are separate removable notes and remain if you clear statistics.
+
 ## Local-first storage and privacy
 
 Practice & Mastery now begins with **Summary and Main Points**. Select a saved

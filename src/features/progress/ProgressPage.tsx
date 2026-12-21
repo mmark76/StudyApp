@@ -20,6 +20,8 @@ import {
   storageNoticePlacements,
 } from "../../shared/components/StorageNotice";
 import type { StudyBackup } from "../../shared/types/models";
+import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
+import { ProgressAiSuggestions } from "./ProgressAiSuggestions";
 import "./ProgressPage.css";
 
 interface PendingRestore {
@@ -61,6 +63,7 @@ export function ProgressPage() {
       "Imported chapters": "Εισαγόμενα κεφάλαια",
       "Imported flashcards": "Εισαγόμενες κάρτες",
       "Saved cloud links": "Αποθηκευμένοι σύνδεσμοι",
+      "Saved AI study suggestions": "Αποθηκευμένες προτάσεις μελέτης AI",
     };
     return labels[label] ?? label;
   }
@@ -194,11 +197,14 @@ export function ProgressPage() {
     )}
   </section>;
 
+  const aiSuggestions = isStudyAppLocalEdition() && !isWorkspaceSetupFrame() ? <ProgressAiSuggestions sessions={sessions} /> : null;
+
   if (workspaceBeta) return (
     <div className="stack-lg progress-page--workspace-results">
       <header className="progress-workspace-results-heading"><h2>{text("Progress", "Πρόοδος")}</h2></header>
       {progressResults}
       {recentSessions}
+      {aiSuggestions}
       <Link className="progress-workspace-modal-action" onClick={openWorkspaceSetup} to="/progress">{text("Open backups and archive", "Άνοιγμα αντιγράφων και αρχείου")}</Link>
     </div>
   );
@@ -269,6 +275,7 @@ export function ProgressPage() {
 
       <ArchivePanel />
       {recentSessions}
+      {aiSuggestions}
     </div>
   );
 }
