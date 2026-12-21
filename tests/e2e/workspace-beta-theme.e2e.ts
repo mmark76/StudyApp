@@ -1,5 +1,6 @@
-import { openAgent, openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test, type Locator } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
+import { expect, type Locator } from "@playwright/test";
 
 function luminance(rgb: string): number {
   const channels = rgb.match(/[\d.]+/gu)?.slice(0, 3).map(Number);
@@ -64,7 +65,6 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
   const splitPdf = sources.getByRole("link", { name: "Split PDF Tool" });
   const unavailableStructuring = sources.getByRole("button", { name: "AI-Assisted Structuring — Under construction — Not available yet" });
   await openAiOptions(page);
-  await openAgent(page);
   const aiCards = page.locator(".workspace-beta-ai-option");
   await openTools(page);
   const toolCards = page.locator(".workspace-beta-tools-grid > button");
@@ -95,7 +95,6 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
   );
   expect(new Set(lightAiBackgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
   await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(38, 115, 77)");
-  await expect(page.locator(".workspace-beta-agent-bar .workspace-beta-availability.is-unavailable")).toHaveCSS("color", "rgb(198, 40, 40)");
   const lightBackgrounds = await toolCards.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).backgroundColor),
   );
@@ -111,7 +110,6 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
   const targets = [
     aiCards.first(),
     page.locator(".workspace-beta-ai-option:disabled").first(),
-    page.locator(".workspace-beta-agent-bar"),
   ];
   for (const target of targets) {
     const colors = await target.evaluate((element) => ({
@@ -123,7 +121,6 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
     expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
   }
   await expect(aiCards.first().locator(".workspace-beta-availability.is-available")).toHaveCSS("color", "rgb(142, 211, 168)");
-  await expect(page.locator(".workspace-beta-agent-bar .workspace-beta-availability.is-unavailable")).toHaveCSS("color", "rgb(255, 143, 137)");
 
   const darkSourceColors = await sourceCards.evaluateAll((elements) => elements.map((element) => ({
     background: getComputedStyle(element).backgroundColor,

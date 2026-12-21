@@ -1,4 +1,4 @@
-import { openAgent, openAiOptions, openAppMenu } from "./workspace-dashboard";
+import { openLocalChat, openLocalChatMenu, openAppMenu } from "./workspace-dashboard";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockConnectedLocal(page: Page) {
@@ -17,10 +17,8 @@ async function mockConnectedLocal(page: Page) {
 
 async function selectLocalMode(page: Page) {
   await page.goto("/#/workspace-beta");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await openAgent(page);
-  await expect(page.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
+  await openLocalChat(page);
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
 }
 
 test("Windows Local chat inherits font, text size, density and dark theme settings", async ({ page }) => {
@@ -28,9 +26,8 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
   await page.setViewportSize({ width: 1440, height: 900 });
   await selectLocalMode(page);
 
-  const chat = page.locator(".workspace-local-chat");
-  await expect(page.locator(".workspace-beta-agent-bar")).toContainText("Available");
-  const textarea = chat.getByRole("textbox", { name: "Message ChatGPT" });
+  const chat = page.getByRole("form", { name: "Talk Bar" });
+  const textarea = chat.getByRole("textbox", { name: "Talk Bar" });
   const controls = chat.locator("button, select, textarea");
 
   await openAppMenu(page);
@@ -59,34 +56,31 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
   });
   expect(mismatchedControl).toBeUndefined();
 
-  const compactPadding = await page.locator(".workspace-local-chat-status")
-    .evaluate((element) => parseFloat(getComputedStyle(element).paddingInline));
+  const compactPadding = await page.locator(".workspace-beta-talk-input")
+    .evaluate((element) => parseFloat(getComputedStyle(element).paddingInlineStart));
   await settings.press("Enter");
   await appearance.getByRole("combobox", { name: "Text size", exact: true }).selectOption("compact");
   await appearance.getByRole("combobox", { name: "Spacing", exact: true }).selectOption("spacious");
   await expect(page.locator("html")).toHaveAttribute("data-ui-density", "spacious");
   await page.getByRole("button", { name: "Close", exact: true }).click();
   const compactTextSize = await textarea.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-  const spaciousPadding = await page.locator(".workspace-local-chat-status")
-    .evaluate((element) => parseFloat(getComputedStyle(element).paddingInline));
+  const spaciousPadding = await page.locator(".workspace-beta-talk-input")
+    .evaluate((element) => parseFloat(getComputedStyle(element).paddingInlineStart));
   expect(compactTextSize).toBeLessThan(largeMetrics.size);
   expect(spaciousPadding).toBeGreaterThan(compactPadding);
 
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expect(chat.getByRole("combobox", { name: "Μοντέλο" })).toBeVisible();
-  await expect(chat.getByRole("textbox", { name: "Μήνυμα στο ChatGPT" })).toHaveAttribute("placeholder", "Ρώτησε το ChatGPT");
+  await expect(chat.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Ρώτησε: ChatGPT");
 });
 
 test("Windows Local chat remains contained in the mobile Workspace panel", async ({ page }) => {
   await mockConnectedLocal(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-
-  await openAgent(page);
-  await expect(page.getByRole("textbox", { name: "Message ChatGPT" })).toBeVisible();
+  await openLocalChat(page);
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toBeVisible();
   const widths = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
     scroll: document.documentElement.scrollWidth,
@@ -106,10 +100,9 @@ test("Windows Local disconnected controls inherit the active Workspace font", as
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/workspace-beta");
-  await openAiOptions(page);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
+  const menu = await openLocalChatMenu(page);
 
-  const prepare = page.locator(".workspace-local-connection-controls").getByRole("button", { name: "Prepare connection", exact: true });
+  const prepare = menu.getByRole("button", { name: "Prepare connection", exact: true });
   await expect(prepare).toBeVisible();
   const fonts = await prepare.evaluate((element) => ({
     control: getComputedStyle(element).fontFamily,

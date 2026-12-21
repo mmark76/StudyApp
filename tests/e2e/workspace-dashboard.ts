@@ -1,4 +1,14 @@
-import type { Page } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
+
+// Use the same build and server for Web behavior on a distinct origin.
+export const webTest = base.extend({
+  baseURL: async ({ baseURL }, use) => {
+    if (!baseURL) throw new Error("Workspace test server is required");
+    const url = new URL(baseURL);
+    url.hostname = "localhost";
+    await use(url.href);
+  },
+});
 
 async function openDisclosure(page: Page, selector: string) {
   const disclosure = page.locator(selector);
@@ -39,13 +49,13 @@ export async function openAiOptions(page: Page) {
   await page.getByRole("button", { name: "AI Assistant", exact: true }).click();
 }
 
-export async function openAgent(page: Page) {
-  await openWorkspaceMenu(page);
-  const agent = page.getByRole("button", { name: "AI Agent bar", exact: true });
-  if (await agent.getAttribute("aria-expanded") !== "true") {
-    await agent.click();
-  } else {
-    const expand = page.getByRole("button", { name: "Show AI Agent panel", exact: true });
-    if (await expand.isVisible()) await expand.click();
-  }
+export async function openLocalChatMenu(page: Page) {
+  const trigger = page.getByRole("button", { name: /^ChatGPT · /u });
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  return page.getByRole("region", { name: "ChatGPT", exact: true });
+}
+
+export async function openLocalChat(page: Page) {
+  const menu = await openLocalChatMenu(page);
+  await menu.getByRole("button", { name: "Open Chat", exact: true }).click();
 }

@@ -44,9 +44,7 @@ export class LocalCompanionError extends Error {
 }
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
-const STUDYAPP_LOCAL_PORTS = import.meta.env.MODE === "e2e"
-  ? new Set(["4173", "8876"])
-  : new Set(["8767"]);
+const TEST_LOCAL_PORTS = new Set(["4173", "8876"]);
 
 export const STUDYAPP_LOCAL_PROTOCOL_URL = "studyapp-local://open";
 export const STUDYAPP_LOCAL_STOP_PROTOCOL_URL = "studyapp-local://stop";
@@ -63,7 +61,9 @@ export function isStudyAppLocalEdition(
     currentLocation &&
     currentLocation.protocol === "http:" &&
     LOCAL_HOSTS.has(currentLocation.hostname) &&
-    STUDYAPP_LOCAL_PORTS.has(currentLocation.port),
+    (currentLocation.port === "8767" ||
+      (import.meta.env.MODE === "e2e" && currentLocation.hostname === "127.0.0.1" &&
+        TEST_LOCAL_PORTS.has(currentLocation.port))),
   );
 }
 

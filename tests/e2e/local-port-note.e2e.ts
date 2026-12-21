@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("port note explains both safe options and closes with Escape", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

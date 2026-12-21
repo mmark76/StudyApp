@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openAiOptions, openAppMenu } from "./workspace-dashboard";
+import { openLocalChatMenu, openAppMenu } from "./workspace-dashboard";
 
 test("Web presents both controls, launches only on click, and cannot infer an Off state", async ({ page, baseURL }) => {
   if (!baseURL) throw new Error("The Workspace test server is required");
@@ -26,32 +26,20 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
     });
   });
   await page.goto(`${webOrigin}/#/workspace-beta`);
-  const server = page.getByRole("region", { name: "Local server" });
-  const chat = page.getByRole("region", { name: "ChatGPT", exact: true });
-  await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
-  await expect(chat).toContainText("Connection unconfirmed");
-  await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
-  const chatHelp = chat.locator("summary");
-  const guidance = chat.getByText("If needed, start the server with On.", { exact: false });
-  await expect(guidance).toBeHidden();
-  await chatHelp.press("Enter");
-  await expect(guidance).toBeVisible();
-  await chatHelp.press("Space");
-  await expect(guidance).toBeHidden();
+  const local = page.getByRole("button", { name: "Local · Unconfirmed" });
+  await expect(local).toBeVisible();
+  await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
+  await local.click();
+  const server = page.getByRole("region", { name: "Local", exact: true });
   await expect(page.locator("body")).not.toHaveAttribute("data-requested-launcher", /.+/u);
-  await server.getByRole("link", { name: "On · Start server" }).click();
+  await server.getByRole("link", { name: "Start server", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://start");
-  await server.getByRole("link", { name: "Off · Stop server" }).click();
+  await server.getByRole("link", { name: "Stop server", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://stop-local");
-  await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
-  await expect(chat).toContainText("Connection unconfirmed");
-  await expect(page.locator(".workspace-beta-dashboard-menu")).not.toHaveAttribute("open", "");
-  await openAiOptions(page);
-  await expect(page.getByText("The AI Agent bar is available in Windows Local only.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "AI Agent bar", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: /Sign in with ChatGPT/u }).click();
-  await expect(page.locator(".workspace-beta-agent-bar, .workspace-beta-agent-resizer")).toHaveCount(0);
-  await expect(page.getByRole("form", { name: "Talk Bar" })).toBeVisible();
+  const chat = await openLocalChatMenu(page);
+  await expect(chat).toContainText("Open StudyApp Local to connect ChatGPT.");
+  await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("AI provider")).toHaveCount(0);
   expect(unexpectedRequests).toEqual([]);
 });
 
@@ -85,27 +73,28 @@ test("Local header uses the existing separate Prepare, Connect and Disconnect ac
     } });
   });
   await page.goto("/#/workspace-beta");
-  const server = page.getByRole("region", { name: "Local server" });
-  const chat = page.getByRole("region", { name: "ChatGPT", exact: true });
-  await expect(server.getByRole("status")).toHaveText("On");
-  await expect(server.getByRole("link", { name: "On · Start server" })).toHaveCount(0);
-  await expect(server.getByRole("link", { name: "Off · Stop server" })).toHaveAttribute("href", "studyapp-local://stop-local");
+  const local = page.getByRole("button", { name: "Local · On" });
+  await local.click();
+  const server = page.getByRole("region", { name: "Local", exact: true });
+  await expect(server.getByRole("button", { name: "Stop server", exact: true })).toBeEnabled();
+  await expect(server.getByRole("link", { name: "Start server", exact: true })).toHaveCount(0);
+  const chat = await openLocalChatMenu(page);
   await expect(chat.getByRole("status")).toHaveText("ChatGPT disconnected");
   await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
   expect(actions).toEqual([]);
   await chat.getByRole("button", { name: "Prepare connection" }).click();
   await chat.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(chat.getByRole("status")).toHaveText("ChatGPT connected");
-  await expect(server.getByRole("button", { name: "Off · Stop server" })).toBeDisabled();
-  await expect(server.getByRole("status")).toHaveText("On");
+  await local.click();
+  await expect(server.getByRole("button", { name: "Stop server", exact: true })).toBeDisabled();
+  await openLocalChatMenu(page);
   await chat.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(chat.getByRole("status")).toHaveText("ChatGPT disconnected");
-  await expect(server.getByRole("status")).toHaveText("On");
   expect(actions).toEqual(["prepare", "connect", "disconnect"]);
-  await expect(page.locator("main iframe, main .workspace-local-chat")).toHaveCount(0);
   unavailable = true;
-  await expect(server.getByRole("status")).toHaveText("Status unconfirmed");
+  await expect(page.getByRole("button", { name: "Local · Unconfirmed" })).toBeVisible();
   await expect(chat.getByRole("status")).toContainText("StudyApp Local isn’t responding");
+
 });
 
 test("both controls stay visible on a narrow viewport in Greek", async ({ page }) => {
@@ -115,11 +104,11 @@ test("both controls stay visible on a narrow viewport in Greek", async ({ page }
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.keyboard.press("Escape");
-  const server = page.getByRole("region", { name: "Τοπικός server" });
-  const chat = page.getByRole("region", { name: "ChatGPT", exact: true });
+  const server = page.getByRole("button", { name: "Τοπικό · Ανεπιβεβαίωτο" });
+  const chat = page.getByRole("button", { name: "ChatGPT · Μη διαθέσιμο" });
   await expect(server).toBeInViewport();
   await expect(chat).toBeInViewport();
-  await expect(server.getByRole("status")).toHaveText("Η κατάσταση δεν επιβεβαιώθηκε");
-  await expect(chat.getByRole("button", { name: "Έλεγχος ξανά" })).toBeInViewport();
+  await chat.click();
+  await expect(page.getByRole("button", { name: "Έλεγχος ξανά" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

@@ -51,6 +51,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   function select(next: StudyProvider) {
     if (next === provider || (next === "chatgpt" && !chatReady)) return;
     cancel();
+    setError("");
     setProvider(next);
     setModels([]);
     setModel("");
@@ -75,7 +76,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     setModels([]);
     setModel("");
-    setError("");
     setWebReady(false);
     if (!enabled) return;
     setLoading(true);
@@ -157,6 +157,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (request.current !== controller || activeScope.current !== scope) return;
       onFailed();
       if (failure instanceof LocalCompanionError && failure.code === "model_unavailable") {
+        setError(text("Selected model is no longer available. Choose a model and try again.",
+          "Το επιλεγμένο μοντέλο δεν είναι πλέον διαθέσιμο. Διάλεξε μοντέλο και δοκίμασε ξανά."));
         setRefresh((value) => value + 1);
       } else {
         setError(failure instanceof Error ? failure.message : text("Could not complete the request.", "Το αίτημα δεν ολοκληρώθηκε."));
@@ -171,7 +173,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
-    messages: history[provider], refreshModels: () => setRefresh((value) => value + 1),
+    messages: history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
     chatReady, files, fileError, choosePdfs, clearPdfs, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }

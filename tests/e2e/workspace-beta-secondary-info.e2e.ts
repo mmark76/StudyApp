@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu, openSources, openTools, openWorkspaceMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace BETA opens secondary AI information without leaving the workspace", async ({ page }) => {
   await page.goto("/#/workspace-beta");

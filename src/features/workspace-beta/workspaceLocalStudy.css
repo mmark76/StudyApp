@@ -367,6 +367,10 @@
   margin: 0;
 }
 
+.studyapp-talk-composer-row .workspace-beta-talk-input {
+  padding-inline-start: var(--field-padding);
+}
+
 .studyapp-talk-composer-row .workspace-beta-talk-provider {
   flex: none;
   align-self: center;

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { expect } from "@playwright/test";
 import { openAppMenu } from "./workspace-dashboard";
 
 const commonOptions = [

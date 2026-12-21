@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAiOptions, openAppMenu, openTools, openWorkspaceMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 const assistantUrl =
   "https://chatgpt.com/g/g-6a6b687029608191af7b26717f0a2072-studyapp-ai-assistant";

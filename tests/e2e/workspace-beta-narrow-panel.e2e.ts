@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu, openAiOptions, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 async function expectContained(page: import("@playwright/test").Page) {
   const measurement = await page.evaluate(() => ({

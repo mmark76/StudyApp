@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { expect, type Page } from "@playwright/test";
 
 interface StoredStudyState {
   progress: Array<{

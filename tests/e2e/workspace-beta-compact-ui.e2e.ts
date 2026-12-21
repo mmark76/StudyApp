@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAiOptions, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("approved knowledge views stay compact and readable in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });

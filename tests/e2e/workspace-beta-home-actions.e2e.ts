@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { expect } from "@playwright/test";
 import { openAppMenu, openTools } from "./workspace-dashboard";
 
 test("the Sources plus opens the real add form and shows the saved text in Workspace", async ({ page }) => {

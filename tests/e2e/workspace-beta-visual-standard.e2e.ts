@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAiOptions, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace options use text labels with supporting descriptions", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -63,7 +64,7 @@ test("the Workspace shell keeps two thin splitters and borderless navigation", a
   await first.press("Home");
 
   await grid.locator(".workspace-beta-phase-workspace .workspace-beta-column-menu > summary").click();
-  for (const name of ["AI Assistant", "AI Agent bar", "Compare AI options"]) {
+  for (const name of ["AI Assistant", "Compare AI options"]) {
     const control = grid.getByRole("button", { name, exact: true });
     await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(control).toHaveCSS("border-bottom-width", "0px");

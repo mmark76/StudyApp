@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAbout, openAppMenu, openSources, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace BETA keeps three functional columns and existing routes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

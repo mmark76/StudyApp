@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu, openSourcesMenu, openTools, openWorkspaceMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("three column headers retain shared actions and structure", async ({ page }) => {
   await page.setViewportSize({ width: 1917, height: 900 });

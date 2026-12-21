@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAppMenu } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 async function expectNoDocumentOverflow(page: import("@playwright/test").Page) {
   const widths = await page.evaluate(() => ({
@@ -13,7 +14,7 @@ test("Workspace BETA mobile shows three closed full-width panels in order", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
-  await expect(panels.locator("summary > h2")).toHaveText(["Sources and Material", "Workspace", "Must do next"]);
+  await expect(panels.locator("summary > h2")).toHaveText(["Sources and Material", "Workspace", "Priorities - must do next"]);
   await expect(panels.locator("details[open]")).toHaveCount(0);
   await expect(panels.locator("iframe, .workspace-beta-ai-options, .workspace-beta-agent-bar")).toHaveCount(0);
   const boxes = await panels.evaluateAll((elements) => elements.map((element) => {

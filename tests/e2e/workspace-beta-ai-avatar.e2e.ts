@@ -1,5 +1,6 @@
+import { webTest as test } from "./workspace-dashboard";
 import { openAiOptions } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test("Workspace menu retains its controls above the Assistant choices", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

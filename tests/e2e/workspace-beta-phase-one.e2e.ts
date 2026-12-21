@@ -1,5 +1,6 @@
-import { openAgent, openAiOptions, openSources, openTools } from "./workspace-dashboard";
-import { expect, test, type Page } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { openAiOptions, openSources, openTools } from "./workspace-dashboard";
+import { expect, type Page } from "@playwright/test";
 
 async function seedKnowledgeViews(page: Page) {
   await page.evaluate(async () => {
@@ -37,7 +38,7 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
 
   await expect(page.getByRole("heading", { name: "Sources and Material", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Must do next", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Priorities - must do next", exact: true })).toBeVisible();
   await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(9);
@@ -62,10 +63,7 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
   await openTools(page);
   await expect(page.getByRole("button", { name: "Learning Goals" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Split PDF Tool" })).toBeVisible();
-  await openAgent(page);
-  await expect(page.locator(".workspace-beta-agent-bar")).toContainText("AI Agent bar — Available only in Local version");
-  await page.getByRole("button", { name: "Hide AI Agent panel" }).click();
-  await expect(page.getByRole("button", { name: "Show AI Agent panel" })).toBeVisible();
+  await expect(page.getByLabel("AI provider")).toHaveCount(0);
 });
 
 test("Workspace BETA filters each approved knowledge view by hash-route query", async ({ page }) => {

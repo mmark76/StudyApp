@@ -1,5 +1,6 @@
-import { openAgent, openSources, openSourcesMenu, openTools } from "./workspace-dashboard";
-import { expect, test } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
+import { openSources, openSourcesMenu, openTools } from "./workspace-dashboard";
+import { expect } from "@playwright/test";
 
 test("the Sources, Timeline and AI Agent panels collapse without losing active work", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -51,32 +52,5 @@ test("the Sources, Timeline and AI Agent panels collapse without losing active w
   await expect(toolsPanel.locator(".workspace-beta-side-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".workspace-beta-tools-grid button.is-selected")).toContainText("Learning Goals");
 
-  await openAgent(page);
-  const agentBar = page.locator(".workspace-beta-agent-bar");
-  const hideAgent = page.getByRole("button", { name: "Hide AI Agent panel", exact: true });
-  const hideIcon = hideAgent.locator(".workspace-beta-agent-toggle-symbol");
-  await expect(agentBar).toContainText("AI Agent bar — Available only in Local version");
-  await expect(agentBar).toContainText("Not available");
-  await expect(hideAgent).toHaveText("");
-  await expect(hideIcon).toBeVisible();
-  const expandedAgentDividerPosition = await hideIcon.evaluate((element) =>
-    getComputedStyle(element, "::before").top,
-  );
-
-  await hideAgent.click();
-  await expect(page.locator(".workspace-beta-phase-one")).toHaveClass(/is-agent-collapsed/u);
-  await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
-  await expect(agentBar.getByRole("status")).toBeHidden();
-  const showAgent = page.getByRole("button", { name: "Show AI Agent panel", exact: true });
-  const showIcon = showAgent.locator(".workspace-beta-agent-toggle-symbol");
-  await expect(showIcon).toBeVisible();
-  const collapsedAgentDividerPosition = await showIcon.evaluate((element) =>
-    getComputedStyle(element, "::before").top,
-  );
-  expect(collapsedAgentDividerPosition).not.toBe(expandedAgentDividerPosition);
-
-  await showAgent.click();
-  await expect(agentBar.getByRole("status")).toBeVisible();
-  await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
-  await expect(page.locator(".workspace-beta-tools-grid button.is-selected")).toContainText("Learning Goals");
+  await expect(page.getByRole("form", { name: "Talk Bar" })).toHaveCount(1);
 });
