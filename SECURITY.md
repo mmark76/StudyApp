@@ -258,6 +258,10 @@ mismatches are rejected.
 Revalidate stored blobs before opening or downloading. Keep original-file and
 browser-storage warnings visible.
 
+### Windows Local AI study suggestions
+
+Windows Local AI study suggestions send only the displayed totals for completed sessions after specific ChatGPT consent, with `store: false` and no tools or web. The dedicated endpoint rejects any fields other than numeric aggregate counts and the fixed window. Ollama stays on the loopback runner. No history, timestamps, IDs, files, titles, card text, or fallback enter inference.
+
 ## Backup and restore
 
 - Validate the complete backup before replacement.

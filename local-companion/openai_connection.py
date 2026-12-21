@@ -743,6 +743,34 @@ class ChatGptPlanConnection:
                 raise ChatGptConnectionError("The renewed ChatGPT connection could not be protected locally.") from error
             return token
 
+    def progress_suggestions(self, snapshot: Any, language: str) -> dict[str, str]:
+        modes = ("flashcards", "quiz", "review")
+        if (language not in ("en", "el") or not isinstance(snapshot, dict)
+                or set(snapshot) != {"days", *modes}
+                or type(snapshot.get("days")) is not int or snapshot["days"] != 30):
+            raise ChatGptConnectionError("The study progress totals are invalid.")
+        clean = {"days": 30}
+        for mode in modes:
+            totals = snapshot.get(mode)
+            fields = {"sessions", "reviewed", "correct"} if mode == "quiz" else {"sessions", "reviewed"}
+            if (not isinstance(totals, dict) or set(totals) != fields
+                    or any(type(value) is not int or not 0 <= value <= 1_000_000 for value in totals.values())
+                    or totals.get("correct", 0) > totals["reviewed"]
+                    or (totals["sessions"] == 0 and totals["reviewed"] != 0)):
+                raise ChatGptConnectionError("The study progress totals are invalid.")
+            clean[mode] = {field: totals[field] for field in sorted(fields)}
+        instruction = (
+            "Suggest two or three small study actions for the next week using only the supplied 30-day totals. "
+            "Missing activity or low counts are not evidence of ability or understanding. Explain uncertainty "
+            "when the sample is small. Do not restate counts, invent details, diagnose, browse, or use tools. "
+            "Return only plain text, at most 720 characters, no links or markup. "
+            + ("Write in Greek." if language == "el" else "Write in English.")
+        )
+        return self._send_response(
+            json.dumps(clean), developer_instruction=instruction,
+            max_output_tokens=350, disable_truncation=True,
+        )
+
     @staticmethod
     def _expiry(tokens: dict[str, Any]) -> float:
         return time.time() + tokens["expires_in"] if isinstance(tokens.get("expires_in"), (int, float)) and tokens["expires_in"] > 0 else 0

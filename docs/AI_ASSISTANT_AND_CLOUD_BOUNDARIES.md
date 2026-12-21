@@ -189,6 +189,10 @@ Save stores a quiz locally in existing settings (included in the existing JSON
 backup); the Quiz screen plays the accepted quiz and records completed scores
 using the existing quiz session logic. Manual practice quizzes remain separate.
 
+### Windows Local AI study suggestions
+
+Windows Local Progress offers a separately confirmed numeric-only 30-day snapshot: completed sessions and reviewed items by mode, plus quiz correct answers. There is no automatic call, account switch or Talk Bar access. ChatGPT gets no source files or event history; Ollama stays local. A reviewed note is optional and separate from scores and history.
+
 ## AI options comparison page
 
 The bilingual `/ai-assistant-comparison` page explains three options: the StudyApp

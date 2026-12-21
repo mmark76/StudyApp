@@ -326,6 +326,10 @@ while the prototype is evaluated.
 User file → runtime validation → IndexedDB blob → safe open or download
 ```
 
+### Windows Local AI study suggestions
+
+Progress's optional Windows Local action builds a bounded numeric-only snapshot from locally completed sessions over the last 30 days. It does not send records. Saving a reviewed suggestion writes a separate validated settings entry included in the existing backup schema; rating and progress operations are untouched.
+
 ### Backup flow
 
 ```text
