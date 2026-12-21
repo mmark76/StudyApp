@@ -288,14 +288,9 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     try:
         with StudyAppLocalServer((HOST, PORT), Handler) as server:
-            CONNECTION.reset_on_server_start()
             def expire_session() -> None:
-                try:
-                    CONNECTION.close_session()
-                except ChatGptConnectionError:
-                    print("The local ChatGPT connection could not be cleared; it will be checked on the next start.", flush=True)
-                finally:
-                    server.shutdown()
+                CONNECTION.close_session()
+                server.shutdown()
             server.browser_session = BrowserSession(expire_session)
             server.browser_session.start()
             print("STUDYAPP LOCAL SERVER", flush=True)
@@ -312,6 +307,7 @@ def main() -> int:
                 server.serve_forever()
             finally:
                 server.browser_session.stop()
+                CONNECTION.close_session()
     except OSError as error:
         if error.errno not in {errno.EADDRINUSE, 10048} and getattr(error, "winerror", None) != 10013:
             raise

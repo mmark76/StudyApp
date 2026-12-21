@@ -37,10 +37,10 @@ reads or includes Library/IndexedDB material automatically.
 
 The single top-level Local tab maintains a loopback session heartbeat. A close
 signal has a five-second refresh grace period; a missing heartbeat times out
-after 90 seconds. The companion clears Local authorization and stops its own
-listener, after attempting provider-side renewable-session revocation. A
-non-secret warning persists if revocation is unconfirmed. Browser suspension may
-also trigger the timeout. This lifecycle does not control the ChatGPT website.
+after 90 seconds. The companion discards pending approval and stops its own
+listener without clearing an existing DPAPI-protected ChatGPT authorization.
+Explicit Disconnect clears that authorization and attempts provider revocation.
+This lifecycle does not control the ChatGPT website.
 
 The optional per-user Windows launcher accepts four fixed protocol requests.
 The Workspace header uses `studyapp-local://start` and

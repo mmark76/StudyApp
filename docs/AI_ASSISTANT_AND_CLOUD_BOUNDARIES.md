@@ -113,12 +113,16 @@ with replies in the Workspace.
 It is a Local-only presentation of this same explicit-question flow; the
 browser/PWA keeps its external-link and informational presentation. Disconnect
 deletes the protected local connection record.
-Closing the single StudyApp Local tab also ends the local server session after a
-short grace period and removes its local authorization. A heartbeat timeout is
-used if the close signal is lost. The companion attempts to revoke the renewable
-session at OpenAI; if it cannot confirm revocation, a warning remains for the
-next Local connection screen. This does not sign the user out of ChatGPT, and
-requests already submitted cannot be unsent. Study data remains in browser storage.
+Closing the single StudyApp Local tab ends the local server session after a
+short grace period and cancels pending approval. A heartbeat timeout is used
+if the close signal is lost. The approved connection stays protected for the
+current Windows user and is reused when StudyApp Local restarts. On first setup,
+ChatGPT is optional: open StudyApp Local, choose **Prepare connection**, then
+**Connect** to approve it in the browser. If authorization expires or is
+revoked, disconnect and connect again. Explicit Disconnect clears the local
+authorization and attempts provider revocation, with a warning if it cannot be
+confirmed. It does not sign you out of ChatGPT itself. Already-submitted requests
+cannot be unsent. Study data remains in browser storage.
 
 The ChatGPT Talk Bar path rejects the former `ask-with-sources` route and sends
 the submitted question with `store: false`. Use the separate Ollama or LM Studio
