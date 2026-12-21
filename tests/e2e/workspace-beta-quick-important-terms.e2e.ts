@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -37,9 +38,12 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const quickTools = page.getByRole("region", { name: "Quick study tools", exact: true });
-  const importantTerms = quickTools.getByRole("region", { name: "AI important terms", exact: true });
   await expect(page.getByRole("region", { name: "Answers in Workspace" })).toBeVisible();
+  await openTools(page);
+  await page.getByRole("button", { name: "Important Terms", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Important Terms", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const importantTerms = toolDialog.getByRole("region", { name: "AI important terms", exact: true });
   await expect(importantTerms.getByText("Important terms source: geometry.txt")).toBeVisible();
   const create = importantTerms.getByRole("button", { name: "Create important terms with AI" });
   page.once("dialog", async (dialog) => {
@@ -72,8 +76,7 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   await expect(importantTerms.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Important terms: geometry.txt", keyTerms: entries })]);
   await importantTerms.getByRole("button", { name: "Open Important Terms", exact: true }).click();
-  await expect(quickTools).toBeHidden();
-  const player = page.frameLocator("iframe[title='Important Terms workspace']");
+  const player = toolDialog.frameLocator("iframe");
   await player.getByRole("button", { name: /Open chapter .* — Important terms: geometry\.txt/ }).click();
   const chapter = player.getByRole("dialog");
   for (const entry of entries) await expect(chapter.getByText(entry)).toBeVisible();
@@ -96,7 +99,11 @@ test("quick Ollama Important Terms uses only the selected local endpoint", async
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
-  const importantTerms = page.getByRole("region", { name: "AI important terms", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Important Terms", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Important Terms", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const importantTerms = toolDialog.getByRole("region", { name: "AI important terms", exact: true });
   await importantTerms.getByRole("button", { name: "Create important terms with AI" }).click();
   await expect(importantTerms.getByText(pairs[0].term, { exact: true })).toBeVisible();
   expect(externalCalls).toBe(0);
