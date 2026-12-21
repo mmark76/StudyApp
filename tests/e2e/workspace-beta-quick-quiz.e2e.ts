@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -34,7 +35,11 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const quiz = page.getByRole("region", { name: "AI quiz", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Quiz", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Quiz", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const quiz = toolDialog.getByRole("region", { name: "AI quiz", exact: true });
   await expect(quiz.getByText("Quiz source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create quiz with AI" });
   page.once("dialog", async (dialog) => {
@@ -67,7 +72,7 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
   await expect(quiz.getByText(/Saved in Quiz/)).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "AI quiz: biology.txt" })]);
   await quiz.getByRole("button", { name: "Open Quiz", exact: true }).click();
-  const player = page.frameLocator("iframe[title='Quiz workspace']");
+  const player = toolDialog.frameLocator("iframe");
   const select = player.getByLabel("Choose quiz");
   await expect(select).toHaveValue("");
   await select.selectOption({ label: "AI quiz: biology.txt" });
@@ -118,7 +123,11 @@ test("quick Ollama Quiz uses only the selected local endpoint", async ({ page })
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
-  const quiz = page.getByRole("region", { name: "AI quiz", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Quiz", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Quiz", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const quiz = toolDialog.getByRole("region", { name: "AI quiz", exact: true });
   await quiz.getByRole("button", { name: "Create quiz with AI" }).click();
   await expect(quiz.getByText(question.question)).toBeVisible();
   expect(externalCalls).toBe(0);
