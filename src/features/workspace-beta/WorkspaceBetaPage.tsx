@@ -1129,7 +1129,7 @@ export function WorkspaceBetaPage() {
                 <button className="button secondary" type="button" aria-pressed={toolMode === "manual"} onClick={() => setToolMode("manual")}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
                 <button className="button secondary" type="button" aria-pressed={toolMode === "ai"} onClick={() => setToolMode("ai")}>{text("With AI", "Με AI")}</button>
               </div>}
-              {toolMode === "ai" && usesStudySource ? (!localEdition
+              {usesStudySource && <div hidden={toolMode !== "ai"}>{!localEdition
                 ? <p>{text("AI for this tool runs in StudyApp Local for Windows.", "Το AI για αυτό το εργαλείο λειτουργεί στο StudyApp Local για Windows.")}</p>
                 : <section aria-label={text("AI tool", "Εργαλείο AI")}>
                   {workspaceView === "learning-goals" && <WorkspaceAiLearningGoals {...aiProps} openGoals={() => setToolMode("manual")} />}
@@ -1142,7 +1142,8 @@ export function WorkspaceBetaPage() {
                         provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
                         ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
-                  </section>) : <div className="workspace-beta-tool-frame"><iframe
+                  </section>}</div>}
+              {(!usesStudySource || toolMode === "manual") && <div className="workspace-beta-tool-frame"><iframe
                     key={workspaceView} className="workspace-beta-frame" name="studyapp-workspace-workspace"
                     onLoad={(event) => {
                       wirePanelInfoLinks(event.currentTarget);

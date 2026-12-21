@@ -1,4 +1,4 @@
-import { openLocalChat, openLocalChatMenu } from "./workspace-dashboard";
+import { openLocalChat, openLocalChatMenu, openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -88,7 +88,8 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   await page.goto("/#/workspace-beta");
   const studio = page.getByRole("region", { name: "Workspace", exact: true });
   await openLocalChat(page);
-  await expect(page.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
+  await expect(studio.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
+  await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "Choose files", exact: true })).toBeVisible();
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -328,7 +329,11 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
   await tools.getByLabel("Select source file").setInputFiles({
     name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
   });
-  const create = tools.getByRole("button", { name: "Create flashcards with AI" });
+  await openTools(page);
+  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  const flashcards = page.getByRole("dialog", { name: "Flashcards", exact: true });
+  await flashcards.getByRole("button", { name: "With AI", exact: true }).click();
+  const create = flashcards.getByRole("button", { name: "Create flashcards with AI" });
   await expect(create).toBeEnabled();
 
   page.once("dialog", async (dialog) => {
@@ -337,11 +342,11 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
   });
   await create.click();
   expect(requests).toEqual([]);
-  await expect(tools.getByRole("button", { name: "Save cards" })).toHaveCount(0);
+  await expect(flashcards.getByRole("button", { name: "Save cards" })).toHaveCount(0);
 
   page.once("dialog", (dialog) => dialog.accept());
   await create.click();
-  await expect(tools.getByText("Which organelles produce most ATP?")).toBeVisible();
+  await expect(flashcards.getByText("Which organelles produce most ATP?")).toBeVisible();
   expect(requests).toEqual([{ confirmExternalRequest: true, language: "en", model: "model-a",
     passages: [{ title: "biology.txt", page: 1, format: "txt", text: quote }] }]);
   expect(localCalls).toBe(0);
@@ -356,11 +361,10 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
     };
   }));
   expect(await readCards()).toEqual([]);
-  await tools.getByRole("button", { name: "Save cards" }).click();
-  await expect(tools.getByText("Cards saved in a new practice chapter.")).toBeVisible();
+  await flashcards.getByRole("button", { name: "Save cards" }).click();
+  await expect(flashcards.getByText("Cards saved in a new practice chapter.")).toBeVisible();
   expect(await readCards()).toEqual([expect.objectContaining({ answer: "Mitochondria." })]);
-  await tools.locator(".workspace-beta-tools-menu > summary").click();
-  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await flashcards.getByRole("button", { name: "My flashcards", exact: true }).click();
   await expect(page.locator("iframe[title='Flashcards workspace']")).toHaveAttribute("src", "/#/flashcards");
 });
 
@@ -386,8 +390,12 @@ test("selected Ollama creates flashcard draft without sending selected files to 
   await tools.getByLabel("Select source file").setInputFiles({
     name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
   });
-  await tools.getByRole("button", { name: "Create flashcards with AI" }).click();
-  await expect(tools.getByText("Which organelles produce most ATP?")).toBeVisible();
+  await openTools(page);
+  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  const flashcards = page.getByRole("dialog", { name: "Flashcards", exact: true });
+  await flashcards.getByRole("button", { name: "With AI", exact: true }).click();
+  await flashcards.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(flashcards.getByText("Which organelles produce most ATP?")).toBeVisible();
   expect(received).toEqual({ model: "local-model", message: expect.stringContaining("JSON array"),
     agent: false, pdfOverview: "sampled", passages: [{ title: "biology.txt", page: 1, format: "txt", text: quote }] });
   expect(externalCalls).toBe(0);
