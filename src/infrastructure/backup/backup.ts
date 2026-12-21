@@ -80,11 +80,11 @@ const STUDY_MATERIAL_LINK_KEYS = [
 ] as const;
 
 const SUPPORTED_SETTING_LABELS: Readonly<Record<string, string>> = {
+  [REVIEW_EXPLANATIONS_KEY]: "Saved review explanations",
   [APPEARANCE_SETTINGS_KEY]: "Appearance",
   [IMPORTED_UNITS_SETTING_KEY]: "Imported chapters",
   [IMPORTED_FLASHCARDS_SETTING_KEY]: "Imported flashcards",
   [STUDY_MATERIALS_SETTING_KEY]: "Saved cloud links",
-  [REVIEW_EXPLANATIONS_KEY]: "Saved review explanations",
 };
 
 interface ValidatedSettings {
@@ -246,7 +246,9 @@ function readSettings(values: unknown[]): ValidatedSettings {
 
     let validatedValue: unknown;
     try {
-      if (key === APPEARANCE_SETTINGS_KEY) {
+      if (key === REVIEW_EXPLANATIONS_KEY) {
+        validatedValue = parseReviewExplanationNotes(value.value);
+      } else if (key === APPEARANCE_SETTINGS_KEY) {
         validatedValue = readAppearanceSettings(value.value);
       } else if (key === IMPORTED_UNITS_SETTING_KEY) {
         if (!Array.isArray(value.value) || value.value.length > MAX_IMPORTED_UNIT_RECORDS) {
@@ -260,8 +262,6 @@ function readSettings(values: unknown[]): ValidatedSettings {
         }
         importedFlashcards = parseImportedFlashcards(value.value);
         validatedValue = importedFlashcards;
-      } else if (key === REVIEW_EXPLANATIONS_KEY) {
-        validatedValue = parseReviewExplanationNotes(value.value);
       } else {
         if (!Array.isArray(value.value) || value.value.length > MAX_STUDY_MATERIAL_LINK_RECORDS) {
           throw new BackupValidationError("The backup contains too many saved cloud links.");
