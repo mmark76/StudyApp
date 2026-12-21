@@ -434,8 +434,8 @@
 
 .studyapp-left-tools .workspace-beta-tools-body {
   position: static;
-  max-block-size: min(38dvh,17rem);
-  overflow: auto;
+  max-block-size: none;
+  overflow: visible;
 }
 
 .studyapp-left-tools .workspace-beta-tools-grid {
@@ -456,6 +456,14 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.studyapp-talk-source-modes {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
 }
 
 .studyapp-talk-sources label {

@@ -17,11 +17,13 @@ export function WorkspaceLocalStudyTools({ talk, tools, status }: { talk: LocalS
       <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose PDFs", "Επιλογή PDF")}</button>
       {(Boolean(talk.files.length) || talk.fileError) && <button type="button" className="button secondary" onClick={talk.clearPdfs}>{text("Clear PDFs", "Αφαίρεση PDF")}</button>}
       {Boolean(talk.files.length) && <span className="studyapp-talk-files" title={talk.files.map((file) => file.name).join("\n")}>{talk.files.map((file) => file.name).join(", ")}</span>}
-      <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study agent", "Βοηθός μελέτης")}</label>
-      <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
-        <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
-        {text("Search web", "Αναζήτηση στον ιστό")}
-      </label>
+      <div className="studyapp-talk-source-modes">
+        <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
+          <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
+          {text("Search web", "Αναζήτηση στον ιστό")}
+        </label>
+        <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
+      </div>
       {talk.web && talk.webReady && <label className="studyapp-talk-web-query">
         {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
