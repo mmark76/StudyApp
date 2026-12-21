@@ -515,3 +515,23 @@
   flex-direction: column;
   min-block-size: 0;
 }
+
+/* The quick tools share a bounded scrolling region. They must not be able to
+   collapse either the conversation or the dedicated tool viewer. */
+.studyapp-local-workspace .workspace-beta-quick-tools {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: min(35%, 26dvh, 12rem);
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.studyapp-local-workspace .workspace-beta-quick-tools:is([hidden], :empty) {
+  display: none;
+}
+
+.studyapp-local-workspace .workspace-beta-quick-tools:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}

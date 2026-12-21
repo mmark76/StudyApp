@@ -1,3 +1,4 @@
+import type { GeneratedQuiz } from "./generatedQuiz";
 import type { Flashcard } from "../../shared/types/models";
 
 export interface QuizQuestion {
@@ -5,6 +6,7 @@ export interface QuizQuestion {
   question: string;
   correctAnswer: string;
   options: string[];
+  feedback?: { explanation: string; quote: string };
 }
 
 export interface QuizAnswerLock {
@@ -51,4 +53,12 @@ export function buildQuiz(cards: readonly Flashcard[], count = 10, random = Math
       options: shuffle([card.answer, ...distractors], random)
     };
   });
+}
+
+export function buildGeneratedQuiz(deck: GeneratedQuiz): QuizQuestion[] {
+  return deck.questions.map((question, index) => ({
+    cardId: `${deck.id}-${index + 1}`, question: question.question,
+    correctAnswer: question.options[question.correctIndex], options: shuffle(question.options),
+    feedback: { explanation: question.explanation, quote: question.quote },
+  }));
 }

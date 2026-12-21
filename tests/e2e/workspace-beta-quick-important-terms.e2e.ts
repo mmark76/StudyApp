@@ -37,7 +37,9 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const importantTerms = page.getByRole("region", { name: "AI important terms", exact: true });
+  const quickTools = page.getByRole("region", { name: "Quick study tools", exact: true });
+  const importantTerms = quickTools.getByRole("region", { name: "AI important terms", exact: true });
+  await expect(page.getByRole("region", { name: "Answers in Workspace" })).toBeVisible();
   await expect(importantTerms.getByText("Important terms source: geometry.txt")).toBeVisible();
   const create = importantTerms.getByRole("button", { name: "Create important terms with AI" });
   page.once("dialog", async (dialog) => {
@@ -70,6 +72,7 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   await expect(importantTerms.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Important terms: geometry.txt", keyTerms: entries })]);
   await importantTerms.getByRole("button", { name: "Open Important Terms", exact: true }).click();
+  await expect(quickTools).toBeHidden();
   const player = page.frameLocator("iframe[title='Important Terms workspace']");
   await player.getByRole("button", { name: /Open chapter .* — Important terms: geometry\.txt/ }).click();
   const chapter = player.getByRole("dialog");

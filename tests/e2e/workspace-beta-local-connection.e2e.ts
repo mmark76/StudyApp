@@ -302,3 +302,94 @@ test("Local Tools places Study mode beside Search web with one scrollbar", async
   await expect(menu.locator(".workspace-beta-tools-body")).toHaveCSS("overflow-y", "visible");
   await expect(tools).toHaveCSS("overflow-y", "auto");
 });
+
+test("selected file creates reviewed ChatGPT flashcards only after transfer approval", async ({ page }) => {
+  const quote = "Mitochondria produce most ATP in many eukaryotic cells.";
+  let requests: unknown[] = [];
+  let localCalls = 0;
+  await page.route("**/api/local-model/ollama/ask", async (route) => {
+    localCalls++;
+    await route.abort();
+  });
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({
+    json: { connected: true, connectionState: "connected", planUsageAuthorized: true,
+      scope: "current-windows-user", preparationRequired: false, connectionId: "test-connection" },
+  }));
+  await page.route("**/api/chatgpt-plan/create-flashcards", (route) => {
+    requests = [...requests, route.request().postDataJSON()];
+    return route.fulfill({ json: { answer: JSON.stringify([
+      { question: "Which organelles produce most ATP?", answer: "Mitochondria.", source: 1, quote },
+    ]) } });
+  });
+
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+  const tools = page.locator(".studyapp-left-tools");
+  await tools.getByLabel("Select source file").setInputFiles({
+    name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
+  });
+  const create = tools.getByRole("button", { name: "Create flashcards with AI" });
+  await expect(create).toBeEnabled();
+
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("biology.txt");
+    await dialog.dismiss();
+  });
+  await create.click();
+  expect(requests).toEqual([]);
+  await expect(tools.getByRole("button", { name: "Save cards" })).toHaveCount(0);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await create.click();
+  await expect(tools.getByText("Which organelles produce most ATP?")).toBeVisible();
+  expect(requests).toEqual([{ confirmExternalRequest: true, language: "en", model: "model-a",
+    passages: [{ title: "biology.txt", page: 1, format: "txt", text: quote }] }]);
+  expect(localCalls).toBe(0);
+  const readCards = () => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+    const open = indexedDB.open("generic-study-app");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const get = db.transaction("settings", "readonly").objectStore("settings").get("imported-flashcards");
+      get.onsuccess = () => { resolve(get.result?.value ?? []); db.close(); };
+      get.onerror = () => { reject(get.error); db.close(); };
+    };
+  }));
+  expect(await readCards()).toEqual([]);
+  await tools.getByRole("button", { name: "Save cards" }).click();
+  await expect(tools.getByText("Cards saved in a new practice chapter.")).toBeVisible();
+  expect(await readCards()).toEqual([expect.objectContaining({ answer: "Mitochondria." })]);
+  await tools.locator(".workspace-beta-tools-menu > summary").click();
+  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await expect(page.locator("iframe[title='Flashcards workspace']")).toHaveAttribute("src", "/#/flashcards");
+});
+
+test("selected Ollama creates flashcard draft without sending selected files to ChatGPT", async ({ page }) => {
+  const quote = "Mitochondria produce most ATP in many eukaryotic cells.";
+  let externalCalls = 0;
+  let received: unknown;
+  await page.route("**/api/chatgpt-plan/create-flashcards", (route) => {
+    externalCalls++;
+    return route.abort();
+  });
+  await page.route("**/api/local-model/ollama/models", (route) =>
+    route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+  await page.route("**/api/local-model/ollama/ask", (route) => {
+    received = route.request().postDataJSON();
+    return route.fulfill({ json: { answer: JSON.stringify([
+      { question: "Which organelles produce most ATP?", answer: "Mitochondria.", source: 1, quote },
+    ]) } });
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("Model", { exact: true }).selectOption("local-model");
+  const tools = page.locator(".studyapp-left-tools");
+  await tools.getByLabel("Select source file").setInputFiles({
+    name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
+  });
+  await tools.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(tools.getByText("Which organelles produce most ATP?")).toBeVisible();
+  expect(received).toEqual({ model: "local-model", message: expect.stringContaining("JSON array"),
+    agent: false, pdfOverview: "sampled", passages: [{ title: "biology.txt", page: 1, format: "txt", text: quote }] });
+  expect(externalCalls).toBe(0);
+});

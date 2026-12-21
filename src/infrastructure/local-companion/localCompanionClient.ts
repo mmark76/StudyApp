@@ -143,6 +143,15 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 }
 
 export type LocalRunner = "ollama" | "lm-studio";
+export function generateChatGptPlanKeyPoints(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-key-points", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
+}
+
 export type LocalDocumentFormat = "docx" | "pptx" | "txt" | "markdown";
 export type LocalPdfExcerpt = { title: string; page: number; text: string; format?: LocalDocumentFormat };
 export type LocalStudySource = (LocalPdfExcerpt & { type: "pdf" })
@@ -162,6 +171,15 @@ export interface LocalStudyQuestion {
 function localPost(path: string, body: object, signal?: AbortSignal) {
   if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local to use a local model.");
   return request<Record<string, unknown>>(path, { method: "POST", body: JSON.stringify(body), signal });
+}
+
+export function generateChatGptPlanGoals(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-learning-goals", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
+  });
 }
 
 export async function stopStudyAppLocal() {
@@ -208,6 +226,15 @@ export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestio
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
 
+export function generateChatGptPlanFlashcards(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-flashcards", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, ...(model ? { model } : {}) }),
+  });
+}
+
 export function askChatGptPlanWithPdfPassages(
   question: string,
   passages: readonly ApprovedStudyPassage[],
@@ -234,6 +261,15 @@ export function summarizeCompleteDocumentParts(
     method: "POST",
     signal,
     body: JSON.stringify({ confirmExternalRequest: true, phase, parts, model }),
+  });
+}
+
+export function generateChatGptPlanQuiz(
+  passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/create-quiz", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
   });
 }
 

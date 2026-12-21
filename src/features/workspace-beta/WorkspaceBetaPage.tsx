@@ -7,11 +7,13 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link } from "react-router-dom";
+import { WorkspaceAiSummary } from "./WorkspaceAiSummary";
 import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
+import { WorkspaceAiQuiz } from "./WorkspaceAiQuiz";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
 import { WorkspaceHoverMenu } from "./WorkspaceHoverMenu";
@@ -23,12 +25,14 @@ import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
 import "./workspaceLocalStudy.css";
+import { WorkspaceAiKeyPoints } from "./WorkspaceAiKeyPoints";
 import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
 import type { MaterialPanel } from "./workspaceMaterialService";
 import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
 import { WorkspaceReleaseArchive } from "./WorkspaceReleaseArchive";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
+import { WorkspaceAiLearningGoals } from "./WorkspaceAiLearningGoals";
 import { StopStudyAppLocalLink } from "../local-installation/LocalPortNote";
 import {
   isStudyAppLocalEdition,
@@ -843,6 +847,8 @@ export function WorkspaceBetaPage() {
 
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
+    // Keep quick tools mounted so their selected sources and drafts survive the dedicated viewer.
+    const hideQuickTools = workspaceView !== "empty" || aiOptionsVisible;
     const isSelectedMode = workspaceView !== "empty";
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -1015,7 +1021,7 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} />}
+              {localEdition && sourcesPanelExpanded && <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status={writerLaunchMessage} connectionId={chatGptPlanConnection?.connectionId} />}
               {!localEdition && sourcesOpened ? <div className="workspace-beta-frame-wrap" id="workspace-beta-sources-content"><iframe key={`sources-${frameVersions.sources}`} className="workspace-beta-frame" name="studyapp-workspace-sources" onLoad={(event) => wirePanelInfoLinks(event.currentTarget)} src={panelRoutes.sources} title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")} /></div> : null}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
@@ -1054,9 +1060,6 @@ export function WorkspaceBetaPage() {
                     </div> : null}
                   </div>
                   <div className="workspace-beta-active-view" hidden={aiOptionsVisible}>
-                  {localEdition && !aiOptionsVisible && <WorkspaceAiImportantTerms files={talk.files} provider={talk.provider}
-                    model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
-                    openImportantTerms={() => selectWorkspaceView("important-terms")} />}
                   {workspaceView === "empty" && localEdition ? (
                     <WorkspaceStudyConversation talk={talk} />
                   ) : workspaceView === "pdf-search" && localEdition ? (
@@ -1108,6 +1111,23 @@ export function WorkspaceBetaPage() {
                     }} type="button">{localEdition ? text("Back to Workspace", "Πίσω στον χώρο εργασίας") : text("Back to AI options", "Πίσω στις επιλογές AI")}</button>
                   </div> : null}
                   </div>
+                  {localEdition && <section className="workspace-beta-quick-tools" hidden={hideQuickTools}
+                    tabIndex={0} aria-label={text("Quick study tools", "Γρήγορα εργαλεία μελέτης")}>
+                    <WorkspaceAiLearningGoals files={talk.files} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                      openGoals={() => selectWorkspaceView("learning-goals")} />
+                    {(talk.summaryFile || talk.provider === "chatgpt") && <WorkspaceAiSummary file={talk.summaryFile} selectFile={talk.setSummaryFile} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId} />}
+                    <WorkspaceAiKeyPoints files={talk.files} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                      openKeyPoints={() => selectWorkspaceView("key-points")} />
+                    <WorkspaceAiImportantTerms files={talk.files} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                      openImportantTerms={() => selectWorkspaceView("important-terms")} />
+                    <WorkspaceAiQuiz files={talk.files} provider={talk.provider} model={talk.model}
+                      connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                      openQuiz={() => selectWorkspaceView("quiz")} />
+                  </section>}
                 </div>
               </div>
               <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined}

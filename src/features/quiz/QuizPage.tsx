@@ -1,3 +1,4 @@
+import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
@@ -8,7 +9,9 @@ import {
   type QuizCompletionOperationInput,
   type StudyOperationFailureInjector,
 } from "../learn/studyOperationService";
-import { buildQuiz, claimQuizAnswer } from "./quiz";
+import { savedGeneratedQuizzes } from "./generatedQuizRepository";
+import type { GeneratedQuiz } from "./generatedQuiz";
+import { buildGeneratedQuiz, buildQuiz, claimQuizAnswer } from "./quiz";
 
 interface QuizSessionIdentity {
   id: string;
@@ -28,12 +31,33 @@ interface QuizPageProps {
 
 export function QuizPage({ failureInjector }: QuizPageProps = {}) {
   const { text } = useLanguage();
+  const [selectedId, setSelectedId] = useState("");
+  const saved = useLiveQuery(async () => {
+    try { return { items: await savedGeneratedQuizzes(), invalid: false }; }
+    catch { return { items: [], invalid: true }; }
+  }, []);
+  const deck = saved?.items.find((item) => item.id === selectedId);
+  return <>
+    {saved?.invalid && <p role="alert">{text("Saved AI quizzes could not be read.", "Δεν ήταν δυνατή η ανάγνωση των αποθηκευμένων κουίζ AI.")}</p>}
+    {Boolean(saved?.items.length) && <label>{text("Choose quiz", "Επιλογή κουίζ")}
+      <select value={deck?.id ?? ""} onChange={(event) => setSelectedId(event.currentTarget.value)}>
+        <option value="">{text("Practice quiz", "Κουίζ εξάσκησης")}</option>
+        {saved?.items.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
+    </label>}
+    <QuizSession key={deck?.id ?? "practice"} deck={deck} failureInjector={failureInjector} />
+  </>;
+}
+
+function QuizSession({ failureInjector, deck }: QuizPageProps & { deck?: GeneratedQuiz }) {
+  const { text } = useLanguage();
   const { flashcards } = useStudyContent();
-  const availableQuestions = useMemo(() => buildQuiz(flashcards), [flashcards]);
+  const availableQuestions = useMemo(() => deck ? buildGeneratedQuiz(deck) : buildQuiz(flashcards), [deck, flashcards]);
   const [questions, setQuestions] = useState(availableQuestions);
   const [hasStarted, setHasStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
+  const [feedbackOption, setFeedbackOption] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -118,7 +142,8 @@ export function QuizPage({ failureInjector }: QuizPageProps = {}) {
   }
 
   function restartQuiz() {
-    setQuestions(buildQuiz(flashcards));
+    setQuestions(deck ? buildGeneratedQuiz(deck) : buildQuiz(flashcards));
+    setFeedbackOption(null);
     setHasStarted(false);
     setIndex(0);
     setScore(0);
@@ -173,15 +198,24 @@ export function QuizPage({ failureInjector }: QuizPageProps = {}) {
         {question.options.map((option) => (
           <button
             className="option-button"
-            disabled={pending || Boolean(retryOperation)}
+            disabled={pending || Boolean(retryOperation) || feedbackOption !== null}
             key={option}
-            onClick={() => answer(option)}
+            onClick={() => question.feedback ? setFeedbackOption(option) : answer(option)}
             type="button"
           >
             {option}
           </button>
         ))}
       </div>
+      {feedbackOption !== null && question.feedback && <div>
+        <p role="status">{feedbackOption === question.correctAnswer
+          ? text("Correct", "Σωστό") : text("Incorrect", "Λάθος")}: {question.correctAnswer}</p>
+        <p>{question.feedback.explanation}</p>
+        <p>{text("Source excerpt", "Απόσπασμα πηγής")}: {question.feedback.quote}</p>
+        <button className="button primary" type="button" onClick={() => { answer(feedbackOption); setFeedbackOption(null); }}>
+          {index === questions.length - 1 ? text("Finish quiz", "Ολοκλήρωση κουίζ") : text("Next question", "Επόμενη ερώτηση")}
+        </button>
+      </div>}
       {retryOperation && !pending ? (
         <button
           className="button secondary"

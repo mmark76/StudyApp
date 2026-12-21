@@ -3,6 +3,7 @@ import {
   studyDatabase,
   type StudyDatabase,
 } from "../../infrastructure/database/studyDatabase";
+import { createId } from "../../shared/utils/id";
 import type { Flashcard, StudyUnit } from "../../shared/types/models";
 import { mergeImportedFlashcards } from "./flashcardIdentity";
 import {
@@ -256,4 +257,29 @@ export async function removeImportedPracticeFlashcard(
       await removeCardRecords(database, [cardId]);
     },
   );
+}
+
+/** Save a reviewed batch in a new practice chapter without replacing existing cards. */
+export async function savePracticeFlashcardBatch(
+  title: string,
+  reviewed: readonly Pick<Flashcard, "question" | "answer">[],
+  database: StudyDatabase = studyDatabase,
+): Promise<void> {
+  if (!reviewed.length || reviewed.length > 8) throw new Error("Invalid card batch size");
+  const id = createId("unit");
+  const cards = parseImportedFlashcards(reviewed.map(({ question, answer }, index) => ({
+    id: createId("card"), unitId: id, number: index + 1, question, answer, tags: [],
+  })));
+  await database.transaction("rw", database.settings, async () => {
+    const [units, existing] = await Promise.all([readImportedUnits(database), readImportedFlashcards(database)]);
+    const occupied = new Set([...builtInUnits, ...units].map((unit) => unit.number));
+    let number = 1;
+    while (occupied.has(number)) number++;
+    const nextUnits = parseImportedUnits([...units, { id, number, title, objectives: [], summary: [], keyTerms: [] }]);
+    const nextCards = parseImportedFlashcards([...existing, ...cards]);
+    await database.settings.bulkPut([
+      { key: IMPORTED_UNITS_SETTING_KEY, value: nextUnits },
+      { key: IMPORTED_FLASHCARDS_SETTING_KEY, value: nextCards },
+    ]);
+  });
 }
