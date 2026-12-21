@@ -1,5 +1,5 @@
 import { webTest as test } from "./workspace-dashboard";
-import { openSources, openTools } from "./workspace-dashboard";
+import { openTools } from "./workspace-dashboard";
 import { expect } from "@playwright/test";
 
 test("local development shows the informational notice without loading analytics", async ({
@@ -48,18 +48,19 @@ test("Workspace BETA does not duplicate the notice or analytics script in its pa
   ).toHaveCount(0);
   await expect(page.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
 
-  await openSources(page);
+  await page.getByText("Saved materials", { exact: true }).click();
+  await page.getByRole("button", { name: "Open Library", exact: true }).click();
+  const library = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+  await expect(library.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(library.getByRole("complementary", { name: /analytics choice/i })).toHaveCount(0);
+  await expect(library.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
-  const sources = page.frameLocator('iframe[name="studyapp-workspace-sources"]');
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
-  await expect(sources.getByRole("heading", { name: "Sources & Materials", exact: true })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Learning Goals", exact: true })).toBeVisible();
-
-  for (const frame of [sources, workspace]) {
-    await expect(frame.getByRole("complementary", { name: /analytics choice/i })).toHaveCount(0);
-    await expect(frame.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
-  }
+  await expect(workspace.getByRole("complementary", { name: /analytics choice/i })).toHaveCount(0);
+  await expect(workspace.locator("#studyapp-cookieless-analytics")).toHaveCount(0);
 });
 
 test("Privacy & Analytics retains both disclosures without changing collection", async ({ page }) => {
