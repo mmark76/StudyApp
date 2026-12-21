@@ -1,3 +1,4 @@
+import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -35,7 +36,11 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
-  const quiz = page.getByRole("region", { name: "AI learning goals", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const quiz = toolDialog.getByRole("region", { name: "AI learning goals", exact: true });
   await expect(quiz.getByText("Learning goals source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create learning goals with AI" });
   page.once("dialog", async (dialog) => {
@@ -68,12 +73,12 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   await expect(quiz.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Learning goals: biology.txt", objectives })]);
   await quiz.getByRole("button", { name: "Open Learning Goals", exact: true }).click();
-  const player = page.frameLocator("iframe[title='Learning Goals workspace']");
+  const player = toolDialog.frameLocator("iframe");
   await player.getByRole("button", { name: /Open chapter .* — Learning goals: biology\.txt/ }).click();
   const chapter = player.getByRole("dialog");
   for (const objective of objectives) await expect(chapter.getByText(objective)).toBeVisible();
   await expect(quiz).toBeHidden();
-  await page.getByRole("button", { name: "Back to Workspace", exact: true }).click();
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   await expect(quiz.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(calls).toHaveLength(1);
 });
@@ -95,7 +100,11 @@ test("quick Ollama Learning Goals uses only the selected local endpoint", async 
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
-  const quiz = page.getByRole("region", { name: "AI learning goals", exact: true });
+  await openTools(page);
+  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  const toolDialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  const quiz = toolDialog.getByRole("region", { name: "AI learning goals", exact: true });
   await quiz.getByRole("button", { name: "Create learning goals with AI" }).click();
   await expect(quiz.getByText(objectives[0])).toBeVisible();
   expect(externalCalls).toBe(0);
