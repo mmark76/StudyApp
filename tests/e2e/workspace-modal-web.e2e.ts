@@ -4,7 +4,7 @@ import { openTools, webTest as test } from "./workspace-dashboard";
 test("Web uses Tools on the left and opens a manual modal without contacting the Local companion", async ({ page }) => {
   const localRequests: string[] = [];
   page.on("request", (request) => {
-    if (/\\/api\\/(chatgpt-plan|local-model)\\//u.test(request.url())) localRequests.push(request.url());
+    if (["/api/chatgpt-plan/", "/api/local-model/"].some((prefix) => new URL(request.url()).pathname.startsWith(prefix))) localRequests.push(request.url());
   });
   await page.goto("/#/workspace-beta");
   const workspace = page.getByRole("region", { name: "Workspace", exact: true });
