@@ -162,6 +162,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/local-model/lm-studio/ask":
                 self._json(lm_studio_reply(body))
                 return
+            if path == "/api/chatgpt-plan/create-important-terms":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Confirm sending the selected excerpts before creating important terms.")
+                self._json(CONNECTION.create_important_terms(body.get("passages"), body.get("language"), body.get("model")))
+                return
             if path == "/api/writer/open":
                 if body.get("confirmed") is not True:
                     raise ChatGptConnectionError("Confirm the Writer launch.")

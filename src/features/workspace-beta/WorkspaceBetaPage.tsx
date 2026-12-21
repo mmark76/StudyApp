@@ -41,6 +41,8 @@ import {
   STUDYAPP_LOCAL_PROTOCOL_URL,
 } from "../../infrastructure/local-companion/localCompanionClient";
 
+import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
+
 type WorkspacePanelId = "sources" | "knowledge" | "practice" | "ai";
 type WorkspaceDivider = 0 | 1 | 2;
 type PanelWidths = [number, number, number, number];
@@ -1119,6 +1121,9 @@ export function WorkspaceBetaPage() {
                     <WorkspaceAiKeyPoints files={talk.files} provider={talk.provider}
                       model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
                       openKeyPoints={() => selectWorkspaceView("key-points")} />
+                    <WorkspaceAiImportantTerms files={talk.files} provider={talk.provider}
+                      model={talk.model} connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
+                      openImportantTerms={() => selectWorkspaceView("important-terms")} />
                     <WorkspaceAiQuiz files={talk.files} provider={talk.provider} model={talk.model}
                       connected={Boolean(localChatReady)} connectionId={chatGptPlanConnection?.connectionId}
                       openQuiz={() => selectWorkspaceView("quiz")} />

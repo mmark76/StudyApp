@@ -298,3 +298,7 @@ disabled. Excerpts and model outputs are untrusted; the app validates the
 structured response and a verbatim evidence quote for each card. A quote aids
 review but is not proof of correctness. A new practice chapter and its cards
 are saved locally, atomically, only after review and explicit Save.
+
+### Windows Local Important Terms
+
+Windows Local Important Terms is a separately confirmed action for one selected file, not a Talk Bar attachment workflow. Ollama stays local. Connected ChatGPT receives up to three bounded excerpts with title and source locations only after explicit confirmation; excerpts can include all the readable text of a short file. No web, tool use or provider fallback is enabled.

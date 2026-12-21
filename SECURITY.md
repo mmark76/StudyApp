@@ -317,3 +317,7 @@ exploitable details.
 The optional Writer launcher accepts a user-configured absolute folder only through the StudyApp Local host/origin boundary and after explicit UI confirmation. It verifies the expected Writer files and that the resolved entry script is inside the selected directory, then starts Python with an argument list and no shell. Selecting a Writer folder authorizes execution of code from that folder; select only trusted application files. The folder path is stored in the local browser settings. This endpoint does not send library text or model inputs. These focused checks are not a complete security assessment.
 
 The Privacy & Analytics page combines the existing disclosures without changing analytics collection, consent/dismissal behavior, or any study-data boundary. The legacy analytics route remains available.
+
+### Windows Local Important Terms
+
+The dedicated Windows Local Important Terms action requires a separate per-run confirmation before selected excerpts and their title and locations go to connected ChatGPT (`store: false`); it sends no original file and requests no tools or web. Ollama stays local with no external fallback. The output is treated as untrusted data and shown as plain text with validated excerpt quotes before the user can save.
