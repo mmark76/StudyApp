@@ -45,17 +45,14 @@ extracted package.
 - it does not scan, read, upload or automatically include Library/IndexedDB
   content;
 - responses use `store: false` and are held only in the current page session;
-- selecting **Disconnect** deletes the protected local connection record;
-- each successful Local server startup clears that record and requires a fresh
-  preparation and a fresh ChatGPT browser approval. Study material is not deleted;
-- the single Local tab keeps the server session alive. Closing it clears the
-  local connection and stops the server after a short grace period; a refresh
-  during that period keeps it open. If the close signal is lost, the server
-  stops after 90 seconds without a heartbeat. Browser suspension can also delay
-  heartbeats and end the session. A server that never receives a tab heartbeat
-  stops after 120 seconds. The companion attempts to revoke the renewable
-  session at OpenAI; if unconfirmed, a non-secret warning appears on the next
-  Local connection screen. The local credentials are removed regardless.
+- selecting **Disconnect** deletes the protected local connection record and
+  attempts provider-side revocation. A non-secret warning appears if revocation
+  cannot be confirmed; local credentials are removed regardless;
+- the single Local tab keeps the server session alive. Closing it stops the
+  server after a short grace period and cancels pending approval without
+  removing an existing DPAPI-protected authorization. If the close signal is
+  lost, the server stops after 90 seconds without a heartbeat; before the first
+  heartbeat it times out after 120 seconds. Study material is not deleted.
 
 The connected Workspace chat lists models for the selected ChatGPT account.
 The companion retains the token, returns only display names and slugs to the
@@ -63,10 +60,11 @@ Local UI, and verifies the selected slug against a fresh catalog before each
 inference request. Public distribution of this personal Local integration still
 requires review of the applicable OpenAI terms.
 
-Select **Prepare connection** once per server session. **Connect** becomes
-available when preparation succeeds. If the optional identity-validation
-dependency is missing, finish the Windows setup window, restart StudyApp Local,
-and select **Prepare connection** again.
+Select **Connect** to open browser approval. If the optional identity-validation
+component is missing, choose **Prepare connection**, confirm the setup in the
+Windows window, and restart StudyApp Local from the same folder. It detects the
+installed component and shows **Connect** without a second Prepare step. A newly
+extracted folder may need this optional setup once.
 
 While approval is pending, finish it in the browser. The Local app distinguishes
 denied, expired, and failed approval so you can retry. If the companion does not
