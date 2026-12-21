@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { webTest as test } from "./workspace-dashboard";
 
 for (const [width, motion] of [[1440, "no-preference"], [390, "no-preference"], [390, "reduce"]] as const) {
   test(`Workspace motion follows preference at ${width}px, ${motion}`, async ({ page }) => {

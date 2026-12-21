@@ -39,7 +39,6 @@ test("Workspace tools still open in the upper central Workspace", async ({ page 
   await expect(page.locator(".workspace-beta-info-modal")).toHaveCount(0);
   await expect(page.locator(".workspace-beta-central-content")).toBeVisible();
   await expect(page.locator(".workspace-beta-persistent-agent")).toHaveCount(0);
-  await expect(page.locator(".workspace-beta-persistent-agent")).toBeVisible();
 });
 
 

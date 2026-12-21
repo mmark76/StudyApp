@@ -75,7 +75,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
   return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
   }}>
     {disclosure("local", text("Local", "Τοπικό"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
       <strong>{text("Local server", "Τοπικός server")}</strong>

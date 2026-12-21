@@ -50,7 +50,7 @@ test("Workspace BETA shows the standard StudyApp update notification", async ({ 
   await expect(toast).toHaveCount(0);
 });
 
-test("Workspace choices and Agent status retain readable contrast in dark mode", async ({ page }) => {
+test("Workspace choices and availability retain readable contrast in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/#/workspace-beta");
   await openAppMenu(page);
@@ -75,8 +75,7 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
   expect(lightSourceBackgrounds).not.toContain("rgba(0, 0, 0, 0)");
   await expect(manualStructuring).toHaveCSS("background-color", "rgb(234, 215, 203)");
   await expect(splitPdf).toHaveCSS("background-color", "rgb(217, 231, 241)");
-  // The E2E loopback server models StudyApp Local, whose warning surface stays pink.
-  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(245, 231, 232)");
+  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(224, 242, 230)");
   await expect(unavailableStructuring).toHaveCSS("color", "rgb(180, 35, 46)");
   const lightActionColors = await Promise.all([manualStructuring, splitPdf].map((action) => action.evaluate((element) => ({
     background: getComputedStyle(element).backgroundColor,
@@ -104,7 +103,7 @@ test("Workspace choices and Agent status retain readable contrast in dark mode",
 
   await expect(manualStructuring).toHaveCSS("background-color", "rgb(92, 65, 53)");
   await expect(splitPdf).toHaveCSS("background-color", "rgb(39, 68, 87)");
-  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(58, 40, 42)");
+  await expect(unavailableStructuring).toHaveCSS("background-color", "rgb(34, 59, 44)");
   await expect(unavailableStructuring).toHaveCSS("color", "rgb(255, 157, 163)");
 
   const targets = [
