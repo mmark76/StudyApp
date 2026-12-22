@@ -10,7 +10,9 @@ test("Local Settings offers one Update button and submits only the reviewed vers
   let checks = 0;
   let installs = 0;
   await page.route(latestApi, route => {
-    checks += 1;
+    // The existing Workspace ZIP link also checks this API from the outer page.
+    // Count only requests from the Settings dialog which owns the updater.
+    if (route.request().frame().name() === "studyapp-workspace-info-modal") checks += 1;
     return route.fulfill({ json: { tag_name: tag, draft: false, prerelease: false, assets: [{ name, browser_download_url: url }] } });
   });
   await page.route("**/api/local-update/install", route => {
