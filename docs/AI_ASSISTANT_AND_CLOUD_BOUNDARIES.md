@@ -25,6 +25,9 @@ only. The StudyApp plugin link opens a separate ChatGPT page.
 ## Windows Local quick summary
 
 The Workspace can prepare a summary from one file already selected in Tools.
+Selecting **With AI** in the Summary dialog starts the preparation directly;
+it does not require a second Create click. ChatGPT transfer still requires
+the separate, existing per-run confirmation, and saving remains explicit.
 The ordinary Summary and Main Points workflow remains available separately.
 The quick action follows the selected Ollama or ChatGPT provider without
 fallback. Ollama receives up to five bounded excerpts through the existing

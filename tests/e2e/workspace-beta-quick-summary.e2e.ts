@@ -1,5 +1,6 @@
 import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 test.use({
   channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined,
@@ -38,25 +39,29 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
-  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   const summary = toolDialog.getByRole("region", { name: "AI summary", exact: true });
-  await expect(summary.getByText("Summary source: biology.txt")).toBeVisible();
-  const create = summary.getByRole("button", { name: "Create summary with AI" });
+  await expect(summary).toBeHidden();
+  expect(calls).toEqual([]);
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("biology.txt");
     expect(dialog.message()).toContain("1 initial chunks");
     await dialog.dismiss();
   });
-  await create.click();
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(summary.getByText("Summary source: biology.txt")).toBeVisible();
   await expect(summary.getByText("Cancelled. No source text was sent.")).toBeVisible();
   expect(calls).toEqual([]);
 
   page.once("dialog", (dialog) => dialog.accept());
-  await create.click();
+  await summary.getByRole("button", { name: "Create summary with AI", exact: true }).click();
   await expect(summary.getByText(answer.summary)).toBeVisible();
   expect(calls).toEqual([expect.objectContaining({ confirmExternalRequest: true, phase: "extract", model: "model-a",
     parts: [expect.objectContaining({ documentTitle: "biology.txt", text: sourceText, citation: "[S1]" })] })]);
   expect(ollamaCalls).toBe(0);
+  await toolDialog.getByRole("button", { name: "Manual", exact: true }).click();
+  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(summary.getByText(answer.summary)).toBeVisible();
+  expect(calls).toHaveLength(1);
   const stored = () => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
     const open = indexedDB.open("generic-study-app");
     open.onerror = () => reject(open.error);
@@ -77,6 +82,12 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
 
 test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async ({ page }) => {
   let externalCalls = 0;
+  let localCalls = 0;
+  const pdf = await PDFDocument.create();
+  const pdfPage = pdf.addPage();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pdfPage.drawText(sourceText, { x: 20, y: 700, size: 12, font });
+  const pdfFile = { name: "biology.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) };
   await page.route("**/api/chatgpt-plan/summarize-parts", (route) => {
     externalCalls += 1;
     return route.abort();
@@ -84,20 +95,22 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   await page.route("**/api/local-model/ollama/models", (route) =>
     route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
   await page.route("**/api/local-model/ollama/ask", (route) => {
+    localCalls += 1;
     expect(route.request().postDataJSON()).toEqual({ model: "offline-model",
       message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled",
-      passages: [{ title: "biology.txt", page: 1, format: "txt", text: sourceText }] });
+      passages: [{ title: "biology.pdf", page: 1, text: sourceText }] });
     return route.fulfill({ json: { answer: JSON.stringify(answer) } });
   });
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
-  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(pdfFile);
   await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   const summary = toolDialog.getByRole("region", { name: "AI summary", exact: true });
-  await summary.getByRole("button", { name: "Create summary with AI" }).click();
   await expect(summary.getByText("Sampled summary: 1 of 1 readable excerpts, not a full-document summary.")).toBeVisible();
   expect(externalCalls).toBe(0);
+  expect(localCalls).toBe(1);
+  await expect(summary.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
 });

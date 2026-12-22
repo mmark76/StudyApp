@@ -340,6 +340,9 @@ must never contain secrets.
 
 The Tools panel includes an optional link to a separate local Writer & Translator application. In Settings, enter and save the absolute path of the trusted Writer folder containing `Start Local Writer.bat` and `app/server.py`. The Tools button asks for confirmation and asks the local companion to start that application; it reports a start request rather than guaranteeing that a browser opened. The Writer and its Python environment must already be available. This control is disabled in the web edition. No study material is automatically sent or copied to the Writer; the user chooses any text to transfer.
 
+In the Windows Local Summary dialog, **With AI** prepares the selected file immediately.
+ChatGPT still asks for consent before transfer; the resulting draft is saved only by an explicit action.
+
 The Workspace menu consolidates supporting information into Installation & Update Guide, User Guide, and Privacy & Analytics. The existing guide and legal routes remain available; the manual import instructions and analytics disclosure also appear in their respective combined guides. Server stop and ZIP release actions remain separate controls.
 
 ### Windows Local Important Terms

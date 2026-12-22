@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
@@ -7,12 +7,15 @@ import { saveSummary, type SummaryDraft } from "../summary/summaryService";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-export function WorkspaceAiSummary({ file, provider, model, connected, connectionId }: {
+export type WorkspaceAiSummaryAction = { start: () => void };
+
+export function WorkspaceAiSummary({ file, provider, model, connected, connectionId, actionRef }: {
   file: File | null;
   provider: StudyProvider;
   model: string;
   connected: boolean;
   connectionId?: string | null;
+  actionRef?: Ref<WorkspaceAiSummaryAction>;
 }) {
   const { text, language } = useLanguage();
   const [draft, setDraft] = useState<{ value: SummaryDraft; label: string } | null>(null);
@@ -96,6 +99,12 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     }
   }
 
+  // Explicit mode selection starts one run, not mounting or changing inputs.
+  // Returning from Manual with a reviewed draft must not generate again.
+  useImperativeHandle(actionRef, () => ({
+    start: () => { if (!draft) void generate(); },
+  }));
+
   async function save() {
     if (!draft || saveActive.current || active.current) return;
     saveActive.current = true;
@@ -114,8 +123,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
-      <button type="button" className="button secondary" disabled={!ready || pending || saving}
-        onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>
+      {!pending && !draft && <button type="button" className="button secondary" disabled={!ready || saving}
+        onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>}
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama receives up to five sampled excerpts on this computer.", "Το Ollama λαμβάνει έως πέντε αποσπάσματα σε αυτόν τον υπολογιστή.")
