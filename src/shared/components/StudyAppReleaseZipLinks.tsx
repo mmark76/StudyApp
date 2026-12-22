@@ -186,7 +186,7 @@ export function StudyAppLocalWindowsZipLink({
       onReleaseChecked={onReleaseChecked}
       fallbackUrl={windowsLabel ? "https://github.com/mmark76/StudyApp/releases" : undefined}
       label={(tag) => windowsLabel
-        ? text("Download for Windows", "Λήψη για Windows")
+        ? `${text("Download for Windows", "Λήψη για Windows")}${tag ? ` ${tag}` : ""}`
         : compact
         ? text(`Download Beta (${tag}) ↓`, `Λήψη Beta (${tag}) ↓`)
         : text(`Download Beta (${tag})`, `Λήψη Beta (${tag})`)}

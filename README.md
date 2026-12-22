@@ -80,9 +80,13 @@ in the Workspace. Use **Tools → Choose PDFs** with Ollama or LM Studio, then a
 for an answer, a summary or structured study. The Web search toggle sends the
 separately confirmed search query to Ollama's web service.
 
-The **ChatGPT** header menu also links to the StudyApp plugin in ChatGPT. This
-opens an external page. **Download for Windows** in the header links to the
-official GitHub release.
+The **Local AI** header status indicates availability of the local companion,
+not whether a model is loaded. The **Sign in with ChatGPT** header menu becomes
+**ChatGPT** when connected and also links to the StudyApp plugin in ChatGPT,
+which opens an external page. **AI / API** is an
+inactive Coming soon indicator. **Download for Windows** displays the version
+of the verified official GitHub Windows ZIP; if release metadata is unavailable,
+it links to the GitHub releases list without a version.
 
 The browser/PWA edition presents three clearly separated options. StudyApp Local
 adds a fourth, separate optional connection without changing those browser

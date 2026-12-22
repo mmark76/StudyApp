@@ -87,7 +87,8 @@ remains in the active page state.
 The bilingual AI options comparison page is static local presentation. It
 compares the current and planned modes but does not activate a remote mode,
 inspect local study data, call an AI provider or change account or charging
-behaviour.
+behaviour. The header's disabled **AI / API** Coming soon indicator likewise
+does not initiate any connection, data transfer or payment.
 
 ## Analytics boundary
 

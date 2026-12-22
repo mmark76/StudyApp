@@ -52,6 +52,9 @@ older `open` and `stop` entry points remain available. Web/PWA cannot read
 Local status through the launcher, and loopback Host/Origin checks still
 apply to companion lifecycle requests.
 
+The **Local AI** header label covers companion/server status, not model
+readiness. The **AI / API** header pill is disabled presentation only.
+
 No PWA production AI request, real credit operation or payment is enabled.
 
 ## Workspace BETA boundary

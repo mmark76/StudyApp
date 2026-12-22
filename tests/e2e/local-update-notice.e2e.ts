@@ -57,7 +57,7 @@ test("An already open Local Workspace announces a later release on return", asyn
   await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
   await page.route(latestApi, route => { checks += 1; return route.fulfill({ json: current }); });
   await page.goto("/#/workspace-beta");
-  await expect(page.getByRole("link", { name: "Download for Windows", exact: true }))
+  await expect(page.getByRole("link", { name: `Download for Windows ${installed}`, exact: true }))
     .toHaveAttribute("href", current.assets[0].browser_download_url);
   await expect(page.getByRole("button", { name: /Update available/ })).toHaveCount(0);
   expect(checks).toBe(1);
@@ -65,6 +65,8 @@ test("An already open Local Workspace announces a later release on return", asyn
   await page.clock.setFixedTime(new Date("2026-01-01T10:02:00Z"));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("button", { name: `Update available · ${newer}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Download for Windows ${newer}`, exact: true }))
+    .toHaveAttribute("href", current.assets[0].browser_download_url);
   expect(checks).toBe(2);
 });
 
