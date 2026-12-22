@@ -24,6 +24,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   const [progress, setProgress] = useState<SummaryProgress | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [cancelled, setCancelled] = useState(false);
   const active = useRef<AbortController | null>(null);
   const saveActive = useRef(false);
 
@@ -31,7 +32,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setPending(false);
     return () => { active.current?.abort(); active.current = null; };
   }, [provider, model, connected, connectionId, file]);
-  useEffect(() => { setDraft(null); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
+  useEffect(() => { setDraft(null); setMessage(""); setError(""); setCancelled(false); }, [file, provider, connectionId, connected, model]);
 
   const supported = file && isLocalStudyFileName(file.name);
   const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
@@ -46,6 +47,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setProgress(null);
     setMessage("");
     setError("");
+    setCancelled(false);
     let extracted = false;
     try {
       const fileTitle = file.name.slice(0, 240);
@@ -86,6 +88,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       if (!window.confirm(text(
         `Send all extracted readable text from “${file.name}” to your connected ChatGPT account for this summary? Scope: ${job.coverage.length} pages or sections, ${job.chunks.length} initial chunks, ${characters} text characters, the filename and source locations. Intermediate summaries may be sent back for combining. The original file is not uploaded; nothing is saved unless you choose Save.`,
         `Να σταλεί όλο το αναγνώσιμο κείμενο που εξήχθη από «${file.name}» στον συνδεδεμένο λογαριασμό ChatGPT για αυτή την περίληψη; Περιλαμβάνει ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} αρχικά τμήματα, ${characters} χαρακτήρες κειμένου, το όνομα του αρχείου και τις θέσεις πηγών. Ενδιάμεσες περιλήψεις μπορεί να σταλούν ξανά για σύνθεση. Το πρωτότυπο αρχείο δεν αποστέλλεται· τίποτα δεν αποθηκεύεται χωρίς να επιλέξεις Αποθήκευση.`))) {
+        setCancelled(true);
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
@@ -110,9 +113,15 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
         setError(text("Ollama did not finish within 15 minutes. Try a faster local model. No draft was saved.",
           "Το Ollama δεν ολοκλήρωσε την περίληψη μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-incomplete") {
+        setError(text("Ollama stopped without returning a complete summary. Try again or choose another local model. No draft was saved.",
+          "Το Ollama σταμάτησε χωρίς να επιστρέψει πλήρη περίληψη. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-citations") {
+        setError(text("Ollama returned missing or invalid source references. Try again or choose another local model. No draft was saved.",
+          "Το Ollama επέστρεψε ελλιπείς ή μη έγκυρες παραπομπές πηγών. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-format") {
-        setError(text("Ollama returned an incomplete summary, invalid format or invalid citations. Try another local model. No draft was saved.",
-          "Το Ollama επέστρεψε ελλιπή περίληψη, μη έγκυρη μορφή ή μη έγκυρες παραπομπές. Δοκίμασε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+        setError(text("Ollama returned a summary in an invalid format. Try again or choose another local model. No draft was saved.",
+          "Το Ollama επέστρεψε περίληψη σε μη έγκυρη μορφή. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else setError(text(
         "Could not create a validated summary. Check the selected file and AI, then try again. No draft was saved.",
         "Δεν δημιουργήθηκε έγκυρη περίληψη. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά. Δεν αποθηκεύτηκε πρόχειρο."));
@@ -122,7 +131,6 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   }
 
   // Explicit mode selection starts one run, not mounting or changing inputs.
-  // Returning from Manual with a reviewed draft must not generate again.
   useImperativeHandle(actionRef, () => ({
     start: () => { if (!draft) void generate(); },
   }));
@@ -145,8 +153,6 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
-      {!pending && !draft && <button type="button" className="button secondary" disabled={!ready || saving}
-        onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>}
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama receives up to five sampled excerpts on this computer.", "Το Ollama λαμβάνει έως πέντε αποσπάσματα σε αυτόν τον υπολογιστή.")
@@ -157,11 +163,14 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
         : text("Preparing a draft summary…", "Δημιουργία πρόχειρης περίληψης…")}</p>
       <button type="button" className="button secondary" onClick={() => {
         active.current?.abort(); active.current = null; setPending(false);
+        setCancelled(true);
         setMessage(text("Cancelled. Any text already sent cannot be recalled. Nothing was saved.", "Ακυρώθηκε. Τυχόν κείμενο που έχει σταλεί δεν ανακαλείται. Δεν αποθηκεύτηκε τίποτα."));
       }}>{text("Cancel summary", "Ακύρωση περίληψης")}</button>
     </>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {!pending && !draft && ready && (error || cancelled) && <button type="button" className="button secondary"
+      disabled={saving} onClick={() => void generate()}>{text("Retry summary", "Νέα προσπάθεια περίληψης")}</button>}
     {draft && <>
       <h4>{text("Review draft summary", "Έλεγχος πρόχειρης περίληψης")}</h4>
       <p>{draft.label}</p>
@@ -173,7 +182,11 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       </details>
       <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>{text("Save summary", "Αποθήκευση περίληψης")}</button>
       <button type="button" className="button secondary" disabled={saving}
-        onClick={() => setDraft(null)}>{text("Discard summary", "Απόρριψη περίληψης")}</button>
+        onClick={() => {
+          setDraft(null);
+          setError("");
+          setMessage(text("Draft discarded. Nothing was saved.", "Το πρόχειρο απορρίφθηκε. Δεν αποθηκεύτηκε τίποτα."));
+        }}>{text("Discard summary", "Απόρριψη περίληψης")}</button>
     </>}
   </section>;
 }

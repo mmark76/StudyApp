@@ -109,7 +109,9 @@ source and E2E-only coverage.
 
 The Windows Local Summary modal starts local preparation directly on explicit
 **With AI** selection; merely opening the manual view never creates a summary.
-Switching back to the AI view preserves a reviewed draft.
+The mode selector is hidden after AI selection, and retry is available only after
+an error or cancellation. Closing the tool returns to the initial manual/AI
+choice when reopened.
 
 The Practice Summary and Main Points route reads explicitly selected local
 `studyFiles` and imported chapter text. It saves reviewed results as TXT
@@ -121,6 +123,14 @@ After explicit consent for multi-request transfer, the separate loopback
 summaries hierarchically. RAG-based targeted questions, including the former
 `ask-with-sources` path, are under construction and unavailable. Summary does
 not save an AI draft automatically; downloads remain client-side.
+
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
 
 ### Browser application
 

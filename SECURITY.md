@@ -94,11 +94,19 @@ library records, IndexedDB content, AI prompts or generated study material.
 
 ## General boundaries
 
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
+
 Summary and Main Points reads only sources selected by the user. In StudyApp
 Local, it checks the 50 MB per-file and per-job defaults, shows complete page,
 section and chunk coverage, and blocks AI generation if extraction is incomplete.
 Explicit consent covers sending all selected readable text in multiple bounded
-requests. The companion revalidates each request, preserves Sign in with ChatGPT,
+requests. Selecting With AI or retrying never bypasses this per-run consent. The companion revalidates each request, preserves Sign in with ChatGPT,
 `store: false`, `stream: true`, and disables provider-side input truncation.
 Document text and intermediate summaries are untrusted data. Model output is
 validated as bounded plain text with known source markers, shown as an editable

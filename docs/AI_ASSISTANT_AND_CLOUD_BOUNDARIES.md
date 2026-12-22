@@ -26,7 +26,9 @@ only. The StudyApp plugin link opens a separate ChatGPT page.
 
 The Workspace can prepare a summary from one file already selected in Tools.
 Selecting **With AI** in the Summary dialog starts the preparation directly;
-it does not require a second Create click. ChatGPT transfer still requires
+the mode selector is hidden and no second Create click is required. A failed or
+cancelled run can be retried; every retry keeps the original consent requirements.
+ChatGPT transfer still requires
 the separate, existing per-run confirmation, and saving remains explicit.
 The ordinary Summary and Main Points workflow remains available separately.
 The quick action follows the selected Ollama or ChatGPT provider without
@@ -39,6 +41,14 @@ selected file's extracted text and source metadata, bounded chunking, and
 is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
 for review, and saved using the existing local Library summary storage only
 after the user chooses Save.
+
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
 
 ### 1. StudyApp AI Assistant — available
 

@@ -92,7 +92,7 @@ class OllamaTests(unittest.TestCase):
     def test_sampled_summary_has_its_own_schema_timeout_and_no_tools(self, runner):
         runner.side_effect = [
             {"cloud": {"disabled": True}}, {"capabilities": ["completion", "thinking"]},
-            {"cloud": {"disabled": True}}, {"message": {"content": '{"summary":"Summary [S1]","mainPoints":["Point [S1]"]}'}},
+            {"cloud": {"disabled": True}}, {"message": {"content": '{"summary":{"text":"Summary","sourceIds":[1]},"mainPoints":[{"text":"Point","sourceIds":[1]}]}'}},
         ]
         request = {**self.payload, "task": "sampled-summary", "pdfOverview": "sampled",
                    "passages": [{"title": "sample.pdf", "page": 2, "text": "Excerpt"}]}
@@ -102,6 +102,7 @@ class OllamaTests(unittest.TestCase):
         payload = runner.call_args.args[2]
         self.assertEqual(runner.call_args.kwargs["timeout"], 900)
         self.assertEqual(payload["format"]["properties"]["mainPoints"]["type"], "array")
+        self.assertEqual(payload["format"]["properties"]["summary"]["properties"]["sourceIds"]["items"]["enum"], [1])
         self.assertIs(payload["think"], False)
         self.assertNotIn("tools", payload)
 
@@ -110,12 +111,42 @@ class OllamaTests(unittest.TestCase):
     def test_summary_separates_timeout_from_incomplete_output(self, runner, _policy):
         runner.side_effect = ollama.LocalModelTimeout()
         with self.assertRaises(ollama.SampledSummaryTimeout):
-            ollama.sampled_summary(11435, "gemma3:4b", [], False)
+            ollama.sampled_summary(11435, "gemma3:4b", [], False, [1])
         self.assertNotIn("think", runner.call_args.args[2])
         runner.side_effect = None
         runner.return_value = {"message": {"content": "{}"}, "done_reason": "length"}
         with self.assertRaises(ollama.SampledSummaryFormatError):
-            ollama.sampled_summary(11435, "gemma3:4b", [], False)
+            ollama.sampled_summary(11435, "gemma3:4b", [], False, [1])
+
+    def test_structured_summary_preserves_only_model_selected_source_ids(self):
+        value = {"summary": {"text": "Summary", "sourceIds": [3, 1, 3]},
+                 "mainPoints": [{"text": "Point", "sourceIds": [2]}]}
+        result = json.loads(ollama.validated_sampled_summary(json.dumps(value), [1, 2, 3]))
+        self.assertEqual(result, {"summary": "Summary [S3] [S1]", "mainPoints": ["Point [S2]"]})
+        value["summary"]["text"] = "Already cited [S1]"
+        self.assertEqual(json.loads(ollama.validated_sampled_summary(json.dumps(value), [1, 2, 3]))["summary"],
+                         "Already cited [S1] [S3]")
+
+    def test_structured_summary_rejects_missing_or_unknown_citations_and_inline_markers(self):
+        for text, ids in [("Summary", []), ("Summary", [4]), ("Summary", ["1"]),
+                          ("Summary", [True]), ("Summary [S9]", [1]), ("Summary [S2]", [1]), ("Summary [S1, page 99]", [1])]:
+            with self.subTest(text=text, ids=ids):
+                value = {"summary": {"text": text, "sourceIds": ids},
+                         "mainPoints": [{"text": "Point", "sourceIds": [1]}]}
+                with self.assertRaises(ollama.SampledSummaryFormatError) as error:
+                    ollama.validated_sampled_summary(json.dumps(value), [1, 2, 3])
+                self.assertEqual(error.exception.code, "sampled-summary-citations")
+
+    def test_structured_summary_rejects_malformed_and_empty_results(self):
+        for content in ["not JSON", '{"summary":"uncited","mainPoints":[]}', '{"summary":{}, "mainPoints":[{}]}']:
+            with self.subTest(content=content), self.assertRaises(ollama.SampledSummaryFormatError) as error:
+                ollama.validated_sampled_summary(content, [1])
+            self.assertEqual(error.exception.code, "sampled-summary-format")
+        empty = {"summary": {"text": "", "sourceIds": [1]},
+                 "mainPoints": [{"text": "Point", "sourceIds": [1]}]}
+        with self.assertRaises(ollama.SampledSummaryFormatError) as error:
+            ollama.validated_sampled_summary(json.dumps(empty), [1])
+        self.assertEqual(error.exception.code, "sampled-summary-incomplete")
 
     def test_attachment_question_passes_selected_filenames_as_data(self):
         question = "Ποια PDF έχω επιλέξει;"
