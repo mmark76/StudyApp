@@ -98,7 +98,7 @@ Summary and Main Points reads only sources selected by the user. In StudyApp
 Local, it checks the 50 MB per-file and per-job defaults, shows complete page,
 section and chunk coverage, and blocks AI generation if extraction is incomplete.
 Explicit consent covers sending all selected readable text in multiple bounded
-requests. The companion revalidates each request, preserves Sign in with ChatGPT,
+requests. Selecting With AI or retrying never bypasses this per-run consent. The companion revalidates each request, preserves Sign in with ChatGPT,
 `store: false`, `stream: true`, and disables provider-side input truncation.
 Document text and intermediate summaries are untrusted data. Model output is
 validated as bounded plain text with known source markers, shown as an editable

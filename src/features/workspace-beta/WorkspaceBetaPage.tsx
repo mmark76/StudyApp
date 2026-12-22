@@ -1145,11 +1145,14 @@ export function WorkspaceBetaPage() {
             : workspaceView === "material" && selectedMaterial ? <WorkspaceStudyMaterial material={selectedMaterial} />
             : workspaceView === "roadmap" ? <WorkspaceStudyRoadmap aiAvailable={localEdition} {...aiProps} visible onBack={closeTool} />
             : selectedTool ? <>
-              {usesStudySource && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
+              {usesStudySource && !(localEdition && workspaceView === "summary" && toolMode === "ai") && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
                 <button className="button secondary" type="button" aria-pressed={toolMode === "manual"} onClick={() => setToolMode("manual")}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
                 <button className="button secondary" type="button" aria-pressed={toolMode === "ai"} onClick={() => {
                   setToolMode("ai");
-                  if (localEdition && workspaceView === "summary" && toolMode !== "ai") summaryAction.current?.start();
+                  if (localEdition && workspaceView === "summary" && toolMode !== "ai") {
+                    toolHeading.current?.focus();
+                    summaryAction.current?.start();
+                  }
                 }}>{text("With AI", "Με AI")}</button>
               </div>}
               {usesStudySource && <div hidden={toolMode !== "ai"}>{!localEdition

@@ -26,7 +26,9 @@ only. The StudyApp plugin link opens a separate ChatGPT page.
 
 The Workspace can prepare a summary from one file already selected in Tools.
 Selecting **With AI** in the Summary dialog starts the preparation directly;
-it does not require a second Create click. ChatGPT transfer still requires
+the mode selector is hidden and no second Create click is required. A failed or
+cancelled run can be retried; every retry keeps the original consent requirements.
+ChatGPT transfer still requires
 the separate, existing per-run confirmation, and saving remains explicit.
 The ordinary Summary and Main Points workflow remains available separately.
 The quick action follows the selected Ollama or ChatGPT provider without

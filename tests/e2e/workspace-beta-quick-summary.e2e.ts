@@ -50,17 +50,20 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   await expect(summary.getByText("Summary source: biology.txt")).toBeVisible();
   await expect(summary.getByText("Cancelled. No source text was sent.")).toBeVisible();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
+  await expect(toolDialog.getByRole("button", { name: "Manual", exact: true })).toHaveCount(0);
+  await expect(toolDialog.getByRole("button", { name: "With AI", exact: true })).toHaveCount(0);
+  await expect(summary.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
   expect(calls).toEqual([]);
 
   page.once("dialog", (dialog) => dialog.accept());
-  await summary.getByRole("button", { name: "Create summary with AI", exact: true }).click();
+  await summary.getByRole("button", { name: "Retry summary", exact: true }).click();
   await expect(summary.getByText(answer.summary)).toBeVisible();
   expect(calls).toEqual([expect.objectContaining({ confirmExternalRequest: true, phase: "extract", model: "model-a",
     parts: [expect.objectContaining({ documentTitle: "biology.txt", text: sourceText, citation: "[S1]" })] })]);
   expect(ollamaCalls).toBe(0);
-  await toolDialog.getByRole("button", { name: "Manual", exact: true }).click();
-  await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
-  await expect(summary.getByText(answer.summary)).toBeVisible();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
+  await expect(summary.getByRole("button", { name: "Retry summary" })).toHaveCount(0);
   expect(calls).toHaveLength(1);
   const stored = () => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
     const open = indexedDB.open("generic-study-app");
@@ -76,6 +79,10 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await summary.getByRole("button", { name: "Save summary", exact: true }).click();
   await expect(summary.getByText("Saved locally in Library → Summaries.")).toBeVisible();
   expect(await stored()).toEqual([expect.objectContaining({ title: "Summary: biology.txt", generatedSummary: true })]);
+  await expect(summary.getByRole("button", { name: "Retry summary" })).toHaveCount(0);
+  await toolDialog.getByRole("button", { name: "Close tool" }).click();
+  await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  await expect(toolDialog.getByRole("button", { name: "With AI", exact: true })).toBeVisible();
   await toolDialog.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(toolDialog.locator("iframe")).toHaveAttribute("src", "/#/summary?workspace=beta");
 });
@@ -113,6 +120,8 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   expect(externalCalls).toBe(0);
   expect(localCalls).toBe(1);
   await expect(summary.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
+  await expect(summary.getByRole("button", { name: "Retry summary" })).toHaveCount(0);
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
 });
 
 test("quick ChatGPT summary identifies a rejected provider request without saving a draft", async ({ page }) => {
@@ -138,4 +147,43 @@ test("quick ChatGPT summary identifies a rejected provider request without savin
   await expect(dialog.getByRole("alert")).toContainText("ChatGPT did not accept the request format");
   await expect(dialog.getByRole("alert")).not.toContainText("private diagnostic");
   await expect(dialog.getByRole("button", { name: "Save summary", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Retry summary", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Manual", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "With AI", exact: true })).toHaveCount(0);
+});
+
+test("AI summary is a single choice while generation is running and cancellation offers retry", async ({ page }) => {
+  let signalRequest!: () => void;
+  let releaseRequest!: () => void;
+  const started = new Promise<void>((resolve) => { signalRequest = resolve; });
+  const held = new Promise<void>((resolve) => { releaseRequest = resolve; });
+  await page.route("**/api/local-model/ollama/models", (route) =>
+    route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
+  await page.route("**/api/local-model/ollama/ask", async (route) => {
+    signalRequest();
+    await held;
+    await route.fulfill({ json: { answer: JSON.stringify(answer) } }).catch(() => undefined);
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
+  await openTools(page);
+  await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
+  await expect(dialog.getByRole("button", { name: "Manual", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await started;
+  try {
+    await expect(dialog.getByRole("status")).toContainText("Preparing a draft summary");
+    await expect(dialog.getByRole("button", { name: "Manual", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "With AI", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Retry summary" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel summary", exact: true }).click();
+    await expect(dialog.getByRole("status")).toContainText("Cancelled");
+    await expect(dialog.getByRole("button", { name: "Retry summary" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save summary" })).toHaveCount(0);
+  } finally {
+    releaseRequest();
+  }
 });
