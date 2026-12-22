@@ -597,6 +597,27 @@
   max-block-size: none;
   overflow: visible;
 }
+/* Restrained accents for the Local Tools symbols only: material, practice
+   and utilities. Labels, action states and icon shapes remain unchanged. */
+.studyapp-right-tools {
+  --workspace-tool-material-icon: #386784;
+  --workspace-tool-practice-icon: #28685d;
+  --workspace-tool-utility-icon: #8b642f;
+}
+:root[data-workspace-theme="dark"] .studyapp-right-tools {
+  --workspace-tool-material-icon: #9ab9d1;
+  --workspace-tool-practice-icon: #80b7aa;
+  --workspace-tool-utility-icon: #d3af79;
+}
+.studyapp-right-tools :is(button:not(:disabled), a) > .workspace-beta-menu-icon:is([data-icon="document"], [data-icon="target"], [data-icon="list"]) {
+  color: var(--workspace-tool-material-icon);
+}
+.studyapp-right-tools :is(button:not(:disabled), a) > .workspace-beta-menu-icon:is([data-icon="cards"], [data-icon="repeat"], [data-icon="help"], [data-icon="chart"]) {
+  color: var(--workspace-tool-practice-icon);
+}
+.studyapp-right-tools :is(button:not(:disabled), a) > .workspace-beta-menu-icon:is([data-icon="edit"], [data-icon="split"], [data-icon="download"]) {
+  color: var(--workspace-tool-utility-icon);
+}
 .studyapp-right-tools .workspace-beta-tools-grid {
   grid-template-columns: minmax(0,1fr);
   gap: 0;

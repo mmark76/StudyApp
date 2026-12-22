@@ -29,7 +29,7 @@ export type WorkspaceMenuIconName = keyof typeof paths;
 
 export function WorkspaceMenuIcon({ name }: { name: WorkspaceMenuIconName }) {
   return (
-    <svg aria-hidden="true" className="workspace-beta-menu-icon" fill="none" focusable="false"
+    <svg aria-hidden="true" className="workspace-beta-menu-icon" data-icon={name} fill="none" focusable="false"
       stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.15" viewBox="0 0 16 16">
       <path d={paths[name]} />
     </svg>
