@@ -232,6 +232,8 @@ It does not:
 
 The comparison must keep **Available / Διαθέσιμο** and **Coming soon / Σύντομα**
 status wording explicit so future capabilities are not presented as current.
+The **AI / API** header pill is also labeled Coming soon and disabled; it has
+no provider, billing or data-access action.
 ChatGPT account and plan statements describe the external
 ChatGPT service and may need revision when OpenAI changes its product rules.
 

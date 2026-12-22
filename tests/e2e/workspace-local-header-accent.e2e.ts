@@ -40,7 +40,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/#/workspace-beta");
       const header = page.locator(".workspace-beta-header");
       const options = header.getByRole("button", { name: language === "en" ? "AI options" : "Επιλογές AI", exact: true });
-      const download = header.getByRole("link", { name: language === "en" ? "Download for Windows" : "Λήψη για Windows", exact: true });
+      const download = header.getByRole("link", { name: `${language === "en" ? "Download for Windows" : "Λήψη για Windows"} ${tag}`, exact: true });
       await expect(download).toHaveAttribute("href", downloadUrl);
       const headerBackground = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
       let accent = "";

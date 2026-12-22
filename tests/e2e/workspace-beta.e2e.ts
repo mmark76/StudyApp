@@ -35,7 +35,7 @@ test("Workspace BETA keeps the release download label compact", async ({ page })
     assets: [{ name: "StudyApp-Local-Windows-Stable-v1.5.24.zip", browser_download_url: downloadUrl }],
   } }));
   await page.goto("/#/workspace-beta");
-  await expect(page.getByRole("link", { name: "Download for Windows" })).toHaveAttribute("href", downloadUrl);
+  await expect(page.getByRole("link", { name: "Download for Windows v1.5.24", exact: true })).toHaveAttribute("href", downloadUrl);
   await expect(page.locator(".workspace-beta-dashboard-menu .workspace-beta-local-download")).toHaveCount(0);
   await openAppMenu(page);
   const downloads = page.locator(".workspace-beta-header .workspace-beta-local-download");

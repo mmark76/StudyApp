@@ -55,7 +55,7 @@ export async function openAiOptions(page: Page) {
 }
 
 export async function openLocalChatMenu(page: Page) {
-  const trigger = page.getByRole("button", { name: /^ChatGPT · /u });
+  const trigger = page.getByRole("button", { name: /^(?:Sign in with |Σύνδεση με )?ChatGPT · /u });
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
   return page.getByRole("region", { name: "ChatGPT", exact: true });
 }

@@ -64,7 +64,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
         <span className="studyapp-header-dot" data-tone={active ? "on" : "neutral"} aria-hidden="true" />
         <strong>{label}</strong><span className="studyapp-header-state">{state}</span>
       </button>
-      <section id={`studyapp-header-${key}`} aria-label={label} hidden={open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}</section>
+      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}</section>
     </div>;
   }
 
@@ -74,10 +74,13 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
     : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
+  const chatLabel = localEdition && !status?.connected && !pending
+    ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT") : "ChatGPT";
+
   return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
   }}>
-    {disclosure("local", text("Local", "Τοπικό"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
+    {disclosure("local", text("Local AI", "Τοπικό AI"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
       {!localEdition && <a href={STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL}>{text("Start server", "Εκκίνηση server")}</a>}
       {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
@@ -91,11 +94,16 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       {localEdition ? <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">{text("Open Web controls", "Έλεγχοι στη Web έκδοση")}</a>
         : <p>{text("Requires the StudyApp Windows launcher.", "Απαιτείται το πρόγραμμα εκκίνησης Windows του StudyApp.")}</p>}
     </>)}
-    {disclosure("chat", "ChatGPT", chatState, ready, <>
+    {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
       {onOpenChat && <button type="button" onClick={() => { setOpen(null); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
       <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>
     </>)}
+    <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
+      aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
+      <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
+      <strong>AI / API</strong><span className="studyapp-header-state">{text("Coming soon", "Σύντομα")}</span>
+    </button>
   </div>;
 }
