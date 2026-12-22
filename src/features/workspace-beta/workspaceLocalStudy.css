@@ -623,3 +623,48 @@
     flex-wrap: wrap;
   }
 }
+
+/* A newer verified Windows build is announced without interrupting study work. */
+.workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header:has(.workspace-beta-update-notice) {
+  flex-wrap: wrap;
+}
+
+.workspace-beta-header .workspace-beta-update-notice {
+  flex: 0 0 auto;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  padding: .33rem .55rem;
+  border: 1px solid #82a88c;
+  border-radius: .34rem;
+  background: #e8f4eb;
+  color: #285d3b;
+  font: inherit;
+  font-size: var(--workspace-type-small);
+  font-weight: var(--workspace-weight-control);
+  white-space: normal;
+  cursor: pointer;
+}
+
+:root[data-workspace-theme="dark"] .workspace-beta-header .workspace-beta-update-notice {
+  background: #25382d;
+  border-color: #719c7b;
+  color: #b9e8c5;
+}
+
+.workspace-beta-header .workspace-beta-update-notice:hover {
+  text-decoration: underline;
+}
+
+.workspace-beta-header .workspace-beta-update-notice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.workspace-beta-update-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

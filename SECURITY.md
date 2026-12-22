@@ -23,8 +23,10 @@ The browser/PWA AI Assistant has three modes:
 - ChatGPT App / MCP — inactive and marked Coming soon;
 - StudyApp AI — inactive and marked Coming soon.
 
-Windows Local Settings checks public GitHub release metadata without sending
-study data or credentials. Installation requires the explicit **Update** action,
+Windows Local Settings and the Workspace update notice check public GitHub
+release metadata without sending study data or credentials. The notice only
+opens Settings; it does not download or install packages. Installation requires
+the explicit **Update** action,
 a same-origin JSON request to the loopback companion, a newer stable version,
 and the exact official Windows ZIP and published SHA-256 checksum. The updater
 limits downloads and extraction, stages into a separate version directory,

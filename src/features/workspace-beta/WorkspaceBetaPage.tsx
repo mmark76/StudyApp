@@ -11,6 +11,7 @@ import { WorkspaceAiSummary, type WorkspaceAiSummaryAction } from "./WorkspaceAi
 import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
+import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
 import { WorkspaceAiQuiz } from "./WorkspaceAiQuiz";
@@ -210,6 +211,7 @@ export function WorkspaceBetaPage() {
   useAppearanceSettings();
   const { text } = useLanguage();
   const localEdition = isStudyAppLocalEdition();
+  const [latestReleaseMetadata, setLatestReleaseMetadata] = useState<unknown>(null);
   const localConnection = useLocalChatGptConnection(localEdition);
   const chatGptPlanConnection = localConnection.status;
   const [writerLaunchMessage, setWriterLaunchMessage] = useState("");
@@ -972,12 +974,14 @@ export function WorkspaceBetaPage() {
             </svg>
             StudyApp
           </strong>
+          {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
           <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger workspace-beta-header-ai-options" ref={aiOptionsTriggerRef}
             type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>}
-          <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel />
+          <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel
+            onReleaseChecked={localEdition ? setLatestReleaseMetadata : undefined} />
           <WorkspaceHoverMenu className="workspace-beta-info-menu workspace-beta-dashboard-menu">
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">

@@ -45,6 +45,7 @@ function VersionedReleaseZipLink({
   className,
   releaseApi = latestStudyAppReleaseApi,
   fallbackUrl,
+  onReleaseChecked,
 }: {
   findAsset: (value: unknown) => ReleaseZip | null;
   onClick?: () => void;
@@ -53,32 +54,62 @@ function VersionedReleaseZipLink({
   className?: string;
   releaseApi?: string;
   fallbackUrl?: string;
+  onReleaseChecked?: (metadata: unknown) => void;
 }) {
   const { text } = useLanguage();
   const [release, setRelease] = useState<ReleaseZip | null>(null);
   const [state, setState] = useState<"checking" | "available" | "unavailable">("checking");
 
   useEffect(() => {
-    const controller = new AbortController();
+    let disposed = false;
+    let pending: AbortController | null = null;
+    let lastAttempt = 0;
     async function checkRelease() {
+      if (disposed || pending) return;
+      lastAttempt = Date.now();
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 10000);
       try {
         const response = await fetch(releaseApi, {
           signal: controller.signal,
           headers: { Accept: "application/vnd.github+json" },
+          credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-cache",
         });
         if (!response.ok) throw new Error("No current release");
-        const zip = findAsset(await response.json());
-        if (!controller.signal.aborted) {
+        const metadata: unknown = await response.json();
+        const zip = findAsset(metadata);
+        if (!disposed && !controller.signal.aborted) {
           setRelease(zip);
           setState(zip ? "available" : "unavailable");
+          onReleaseChecked?.(metadata);
         }
       } catch {
-        if (!controller.signal.aborted) setState("unavailable");
+        if (!disposed) {
+          setRelease(null);
+          setState("unavailable");
+          onReleaseChecked?.(null);
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        if (pending === controller) pending = null;
       }
     }
     void checkRelease();
-    return () => controller.abort();
-  }, [findAsset, releaseApi]);
+    // The Local Workspace already checks this public metadata for its download
+    // link. Reuse that request for the notice; only that surface periodically refreshes.
+    function checkVisible() {
+      if (document.visibilityState === "visible" && Date.now() - lastAttempt >= 60_000) void checkRelease();
+    }
+    const timer = onReleaseChecked ? window.setInterval(checkVisible, 15 * 60_000) : undefined;
+    if (onReleaseChecked) document.addEventListener("visibilitychange", checkVisible);
+    return () => {
+      disposed = true;
+      pending?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkVisible);
+    };
+  }, [findAsset, releaseApi, onReleaseChecked]);
 
   if (release && state === "available") {
     return (
@@ -137,11 +168,13 @@ export function StudyAppLocalWindowsZipLink({
   className,
   compact = false,
   windowsLabel = false,
+  onReleaseChecked,
 }: {
   onClick?: () => void;
   className?: string;
   compact?: boolean;
   windowsLabel?: boolean;
+  onReleaseChecked?: (metadata: unknown) => void;
 }) {
   const { text } = useLanguage();
   return (
@@ -150,6 +183,7 @@ export function StudyAppLocalWindowsZipLink({
       findAsset={findStudyAppLocalWindowsZip}
       onClick={onClick}
       className={className}
+      onReleaseChecked={onReleaseChecked}
       fallbackUrl={windowsLabel ? "https://github.com/mmark76/StudyApp/releases" : undefined}
       label={(tag) => windowsLabel
         ? text("Download for Windows", "Λήψη για Windows")
