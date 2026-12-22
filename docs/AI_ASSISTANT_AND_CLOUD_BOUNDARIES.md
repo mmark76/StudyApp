@@ -38,10 +38,17 @@ the separate, existing per-run confirmation, and saving remains explicit.
 The ordinary Summary and Main Points workflow remains available separately.
 The quick action follows the selected Ollama or ChatGPT provider without
 fallback. Ollama receives all readable text in bounded batches through a dedicated
-local-only summary endpoint, with no tool calls or web search. Connected ChatGPT uses the existing complete-document Summary flow,
-including local extraction and validation, per-action confirmation of the
-selected file's extracted text and source metadata, bounded chunking, and
-`store: false`. Incomplete extraction blocks generation. A Summary-only input
+local-only summary endpoint, with no tool calls or web search. For a selected PDF,
+connected ChatGPT receives the original file (up to 50 MB) in one Responses API
+request only after the user chooses **Agree** to the per-action cloud disclosure.
+StudyApp reads the PDF page count locally without extracting text or filtering
+pages. The original bytes, filename and page count are sent to the connected
+account; the request uses `store: false` and is bound to the approved connection.
+If PDF input is rejected or the model fails, the tool reports the failure and
+does not silently fall back to extracted text, another model or another provider.
+Page citations are checked for valid physical page numbers, not semantic accuracy.
+For non-PDF files and the separate manual multi-source workflow, ChatGPT retains
+the existing approved extracted-text, bounded-chunk path. A Summary-only input
 is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
 for review, and saved using the existing local Library summary storage only
 after the user chooses Save.

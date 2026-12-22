@@ -341,6 +341,16 @@ export function askChatGptPlanWithPdfPassages(
   });
 }
 
+export function summarizeChatGptPdf(
+  filename: string, pdfBase64: string, pages: number, language: "en" | "el",
+  model: string, connectionId: string, signal: AbortSignal,
+): Promise<ChatGptPlanAnswer> {
+  return request("/api/chatgpt-plan/summarize-pdf", {
+    method: "POST", signal,
+    body: JSON.stringify({ confirmExternalRequest: true, filename, pdfBase64, pages, language, model, connectionId }),
+  });
+}
+
 export function summarizeCompleteDocumentParts(
   phase: "extract" | "combine",
   parts: readonly CompleteSummaryPart[],
