@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
+// A valid synthetic stable release keeps this visual test independent of live GitHub.
+const tag = "v1.7.3";
+const assetName = `StudyApp-Local-Windows-Stable-${tag}.zip`;
+const downloadUrl = `https://github.com/mmark76/StudyApp/releases/download/${tag}/${assetName}`;
+
 function rgbChannels(color: string): number[] {
   return color.match(/[\d.]+/gu)!.slice(0, 3).map(Number);
 }
@@ -26,10 +33,15 @@ for (const theme of ["light", "dark"] as const) {
         localStorage.setItem("studyapp-workspace-theme", theme);
         localStorage.setItem("studyapp.language.v1", language);
       }, { theme, language });
+      await page.route("https://api.github.com/repos/mmark76/StudyApp/releases/latest", (route) => route.fulfill({ json: {
+        tag_name: tag, draft: false, prerelease: false,
+        assets: [{ name: assetName, browser_download_url: downloadUrl }],
+      } }));
       await page.goto("/#/workspace-beta");
       const header = page.locator(".workspace-beta-header");
       const options = header.getByRole("button", { name: language === "en" ? "AI options" : "Επιλογές AI", exact: true });
       const download = header.getByRole("link", { name: language === "en" ? "Download for Windows" : "Λήψη για Windows", exact: true });
+      await expect(download).toHaveAttribute("href", downloadUrl);
       const headerBackground = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
       let accent = "";
       for (const action of [options, download]) {
@@ -58,7 +70,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(focused.outlineWidth).toBeGreaterThanOrEqual(2);
         expect(contrast(focused.outline, headerBackground)).toBeGreaterThanOrEqual(3);
       }
-      await expect(download).toHaveAttribute("href", "https://github.com/mmark76/StudyApp/releases");
+      await expect(download).toHaveAttribute("href", downloadUrl);
       await options.click();
       await expect(page.getByRole("dialog", { name: language === "en" ? "Compare AI options" : "Σύγκριση επιλογών AI", exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);

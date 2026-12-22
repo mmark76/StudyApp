@@ -109,7 +109,9 @@ source and E2E-only coverage.
 
 The Windows Local Summary modal starts local preparation directly on explicit
 **With AI** selection; merely opening the manual view never creates a summary.
-Switching back to the AI view preserves a reviewed draft.
+The mode selector is hidden after AI selection, and retry is available only after
+an error or cancellation. Closing the tool returns to the initial manual/AI
+choice when reopened.
 
 The Practice Summary and Main Points route reads explicitly selected local
 `studyFiles` and imported chapter text. It saves reviewed results as TXT
