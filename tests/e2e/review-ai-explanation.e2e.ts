@@ -44,7 +44,6 @@ async function persistedReview(page: Page) {
 }
 
 async function openReview(page: Page) {
-  await page.locator(".studyapp-left-tools summary[aria-label='Tools']").hover();
   await page.getByRole("button", { name: "Review", exact: true }).click();
   return page.frameLocator("iframe[title='Review workspace']");
 }

@@ -296,11 +296,11 @@ test("Local Tools places Study mode beside Search web with one scrollbar", async
   expect(studyBox.x).toBeGreaterThan(webBox.x);
   await study.check();
   await expect(study).toBeChecked();
-  const menu = tools.locator(".workspace-beta-tools-menu");
-  await menu.locator("summary").click();
-  await expect(menu).toHaveAttribute("open", "");
-  await expect(menu.locator(".workspace-beta-tools-body")).toHaveCSS("overflow-y", "visible");
-  await expect(tools).toHaveCSS("overflow-y", "auto");
+  const right = page.locator(".studyapp-right-tools");
+  await expect(right.getByRole("button", { name: "Learning Goals", exact: true })).toBeVisible();
+  await expect(right.locator(".workspace-beta-tools-menu")).toHaveCount(0);
+  await expect(right.locator(".workspace-beta-tools-body")).toHaveCSS("overflow-y", "visible");
+  await expect(right).toHaveCSS("overflow-y", "auto");
 });
 
 test("selected file creates reviewed ChatGPT flashcards only after transfer approval", async ({ page }) => {

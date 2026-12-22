@@ -46,7 +46,6 @@ async function persisted(page: Page) {
 }
 
 async function openProgress(page: Page) {
-  await page.locator(".studyapp-left-tools summary[aria-label='Tools']").hover();
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   return page.frameLocator("iframe[title='Progress workspace']").getByRole("region", { name: "AI study suggestions" });
 }

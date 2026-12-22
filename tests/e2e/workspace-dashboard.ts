@@ -39,8 +39,14 @@ export async function openSources(page: Page) {
   await page.getByRole("button", { name: "Sources", exact: true }).click();
 }
 
-export function openTools(page: Page) {
-  return openDisclosure(page, ".workspace-beta-tools-menu");
+export async function openTools(page: Page) {
+  const localTools = page.locator(".workspace-beta-phase-tools #workspace-tools-title");
+  if (await localTools.count()) {
+    const restore = page.getByRole("button", { name: "Show Tools panel", exact: true });
+    if (await restore.isVisible()) await restore.click();
+    return;
+  }
+  await openDisclosure(page, ".workspace-beta-tools-menu");
 }
 
 export async function openAiOptions(page: Page) {

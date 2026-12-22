@@ -308,6 +308,10 @@ export function WorkspaceBetaPage() {
 
   function openAiOptions() {
     const trigger = aiOptionsTriggerRef.current;
+    if (localEdition) {
+      openInfoModal("/ai-assistant-comparison", trigger ?? undefined);
+      return;
+    }
     if (trigger) toolReturnFocus.current = trigger;
     setSourcesPanelExpanded(true);
     setAiOptionsVisible(true);
@@ -970,6 +974,8 @@ export function WorkspaceBetaPage() {
           <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
+          {localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger workspace-beta-header-ai-options" ref={aiOptionsTriggerRef}
+            type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>}
           <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel />
           <WorkspaceHoverMenu className="workspace-beta-info-menu workspace-beta-dashboard-menu">
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
@@ -1009,7 +1015,7 @@ export function WorkspaceBetaPage() {
             <section className={`workspace-beta-panel workspace-beta-phase-sources${sourcesPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-sources-title">
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
                 <div className="workspace-beta-static-title">
-                  <h2 id="workspace-sources-title">{text("Sources & Tools", "Πηγές και εργαλεία")}</h2>
+                  <h2 id="workspace-sources-title">{(localEdition ? text("Sources & Material", "Πηγές και υλικό") : text("Sources & Tools", "Πηγές και εργαλεία"))}</h2>
                 </div>
                 <div className="workspace-beta-side-header-actions">
                   <button
@@ -1025,9 +1031,10 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {sourcesPanelExpanded && <div className="workspace-beta-sources-body workspace-beta-left-work" id="workspace-beta-sources-content">
+              {sourcesPanelExpanded && <div className={`workspace-beta-sources-body workspace-beta-left-work${localEdition ? " workspace-beta-left-split" : ""}`} id="workspace-beta-sources-content">
+                <div className="workspace-beta-source-material">
                 {localEdition
-                  ? <WorkspaceLocalStudyTools talk={talk} tools={toolsMenu} status=""
+                  ? <WorkspaceLocalStudyTools talk={talk} status=""
                       source={toolSource} onSourceChange={setToolSource} />
                   : <section className="studyapp-left-tools" aria-label="Tools">
                     {toolsMenu}
@@ -1039,8 +1046,10 @@ export function WorkspaceBetaPage() {
                       </details>
                     </fieldset>
                   </section>}
-                <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger" ref={aiOptionsTriggerRef}
-                  type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>
+                {!localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger" ref={aiOptionsTriggerRef}
+                  type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>}
+                </div>
+                {localEdition && <section className="workspace-beta-left-priorities" aria-labelledby="workspace-timeline-title"><WorkspacePriorities localLayout /></section>}
               </div>}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
@@ -1060,23 +1069,25 @@ export function WorkspaceBetaPage() {
                 <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined} />
               </div>
             </section>
-            {renderPhaseOneDivider(1, "Resize Workspace and Timeline", "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}
-            <section className={`workspace-beta-panel workspace-beta-phase-tools${toolsPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby="workspace-timeline-title">
+            {renderPhaseOneDivider(1, localEdition ? "Resize Workspace and Tools" : "Resize Workspace and Timeline", localEdition ? "Αλλαγή πλάτους Χώρου εργασίας και Εργαλείων" : "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}
+            <section className={`workspace-beta-panel workspace-beta-phase-tools${toolsPanelExpanded ? "" : " is-collapsed"}`} aria-labelledby={localEdition ? "workspace-tools-title" : "workspace-timeline-title"}>
               <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-                <WorkspacePriorities />
+                {localEdition ? <div className="workspace-beta-static-title"><h2 id="workspace-tools-title">{text("Tools", "Εργαλεία")}</h2></div> : <WorkspacePriorities />}
                 <div className="workspace-beta-side-header-actions">
                   <button
                     aria-expanded={toolsPanelExpanded}
-                    aria-label={text(toolsPanelExpanded ? "Hide Timeline panel" : "Show Timeline panel", toolsPanelExpanded ? "Απόκρυψη πάνελ χρονολογίου" : "Εμφάνιση πάνελ χρονολογίου")}
+                    aria-controls={localEdition && toolsPanelExpanded ? "workspace-beta-right-tools" : undefined}
+                    aria-label={(localEdition ? text(toolsPanelExpanded ? "Hide Tools panel" : "Show Tools panel", toolsPanelExpanded ? "Απόκρυψη πάνελ εργαλείων" : "Εμφάνιση πάνελ εργαλείων") : text(toolsPanelExpanded ? "Hide Timeline panel" : "Show Timeline panel", toolsPanelExpanded ? "Απόκρυψη πάνελ χρονολογίου" : "Εμφάνιση πάνελ χρονολογίου"))}
                     className="workspace-beta-column-toggle workspace-beta-side-toggle"
                     onClick={() => setToolsPanelExpanded((expanded) => !expanded)}
-                    title={text(toolsPanelExpanded ? "Hide Timeline panel" : "Show Timeline panel", toolsPanelExpanded ? "Απόκρυψη πάνελ χρονολογίου" : "Εμφάνιση πάνελ χρονολογίου")}
+                    title={(localEdition ? text(toolsPanelExpanded ? "Hide Tools panel" : "Show Tools panel", toolsPanelExpanded ? "Απόκρυψη πάνελ εργαλείων" : "Εμφάνιση πάνελ εργαλείων") : text(toolsPanelExpanded ? "Hide Timeline panel" : "Show Timeline panel", toolsPanelExpanded ? "Απόκρυψη πάνελ χρονολογίου" : "Εμφάνιση πάνελ χρονολογίου"))}
                     type="button"
                   >
                     <span aria-hidden="true" className="workspace-beta-column-symbol" />
                   </button>
                 </div>
               </div>
+              {localEdition && toolsPanelExpanded && <div className="studyapp-right-tools" id="workspace-beta-right-tools">{toolsBody}</div>}
             </section>
           </div>
         </main>

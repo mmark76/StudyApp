@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
 
-export function WorkspaceLocalStudyTools({ talk, tools, status, source, onSourceChange }: { talk: LocalStudyTalk; tools: ReactNode; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
+export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange }: { talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
   const { text } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [sourceError, setSourceError] = useState("");
@@ -17,8 +17,7 @@ export function WorkspaceLocalStudyTools({ talk, tools, status, source, onSource
       ? text("AI tools use one supported file, up to 50 MB.", "Τα εργαλεία AI χρησιμοποιούν ένα υποστηριζόμενο αρχείο έως 50 MB.")
       : "");
   }
-  return <section className="studyapp-left-tools" aria-label="Tools">
-    {tools}
+  return <section className="studyapp-left-tools" aria-label={text("Source files", "Αρχεία πηγής")}>
     <input ref={fileInput} hidden aria-label={text("Select source file", "Επιλογή αρχείου πηγής")}
       type="file" multiple={talk.provider !== "chatgpt"} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
@@ -27,7 +26,7 @@ export function WorkspaceLocalStudyTools({ talk, tools, status, source, onSource
         if (talk.provider !== "chatgpt") talk.chooseFiles(files);
         chooseToolSource(files);
       }} />
-    <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and tools", "Πηγές και εργαλεία")}>
+    <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
       <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose files", "Επιλογή αρχείων")}</button>
       {(Boolean(talk.files.length) || Boolean(source) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseToolSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
