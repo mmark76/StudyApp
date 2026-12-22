@@ -107,6 +107,10 @@ source and E2E-only coverage.
 
 ## Runtime layers
 
+The Windows Local Summary modal starts local preparation directly on explicit
+**With AI** selection; merely opening the manual view never creates a summary.
+Switching back to the AI view preserves a reviewed draft.
+
 The Practice Summary and Main Points route reads explicitly selected local
 `studyFiles` and imported chapter text. It saves reviewed results as TXT
 `studyFiles` with the existing `summary` material type, without a schema change.

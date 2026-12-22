@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askOllamaSampledSummary, LocalCompanionError, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
+import { askOllamaSampledSummary, LocalCompanionError, structuredChatGptError, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { localSampleSummaryPrompt, makeLocalSummarySample, readLocalSampleSummary } from "../summary/localSampleSummary";
 import { saveSummary, type SummaryDraft } from "../summary/summaryService";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-export function WorkspaceAiSummary({ file, provider, model, connected, connectionId }: {
+export type WorkspaceAiSummaryAction = { start: () => void };
+
+export function WorkspaceAiSummary({ file, provider, model, connected, connectionId, actionRef }: {
   file: File | null;
   provider: StudyProvider;
   model: string;
   connected: boolean;
   connectionId?: string | null;
+  actionRef?: Ref<WorkspaceAiSummaryAction>;
 }) {
   const { text, language } = useLanguage();
   const [draft, setDraft] = useState<{ value: SummaryDraft; label: string } | null>(null);
@@ -43,6 +46,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setProgress(null);
     setMessage("");
     setError("");
+    let extracted = false;
     try {
       const fileTitle = file.name.slice(0, 240);
       const limits = local ? { ...DEFAULT_SUMMARY_LIMITS, maxChunkCharacters: 1000 } : DEFAULT_SUMMARY_LIMITS;
@@ -57,6 +61,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           "Ορισμένες σελίδες ή ενότητες δεν είχαν αναγνώσιμο κείμενο ή δεν εξήχθησαν. Δεν δημιουργήθηκε περίληψη."));
         return;
       }
+      extracted = true;
       if (local) {
         const { passages, sources } = makeLocalSummarySample(job.chunks);
         setProgress({ phase: "summarize", completed: 0, total: 1 });
@@ -95,7 +100,13 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       });
     } catch (failure) {
       if (active.current !== controller || controller.signal.aborted) return;
-      if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
+      const chatGptError = local ? undefined : structuredChatGptError(failure, text);
+      if (!extracted) {
+        setError(text("The selected file could not be read or exceeds the supported processing limits. No draft was saved.",
+          "Το επιλεγμένο αρχείο δεν διαβάστηκε ή υπερβαίνει τα όρια επεξεργασίας. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (chatGptError) {
+        setError(`${chatGptError} ${text("No draft was saved.", "Δεν αποθηκεύτηκε πρόχειρο.")}`);
+      } else if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
           || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
         setError(text("Ollama did not finish within 15 minutes. Try a faster local model. No draft was saved.",
           "Το Ollama δεν ολοκλήρωσε την περίληψη μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
@@ -109,6 +120,12 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       if (active.current === controller) { active.current = null; setPending(false); }
     }
   }
+
+  // Explicit mode selection starts one run, not mounting or changing inputs.
+  // Returning from Manual with a reviewed draft must not generate again.
+  useImperativeHandle(actionRef, () => ({
+    start: () => { if (!draft) void generate(); },
+  }));
 
   async function save() {
     if (!draft || saveActive.current || active.current) return;
@@ -128,8 +145,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
-      <button type="button" className="button secondary" disabled={!ready || pending || saving}
-        onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>
+      {!pending && !draft && <button type="button" className="button secondary" disabled={!ready || saving}
+        onClick={() => void generate()}>{text("Create summary with AI", "Δημιούργησε περίληψη με AI")}</button>}
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama receives up to five sampled excerpts on this computer.", "Το Ollama λαμβάνει έως πέντε αποσπάσματα σε αυτόν τον υπολογιστή.")

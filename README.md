@@ -348,6 +348,9 @@ or deleted. If the new server fails to start, the launcher returns to the
 previous version. Keep using the original launcher. Builds predating this
 feature require one manual upgrade using the **Installation & Update Guide**.
 
+In the Windows Local Summary dialog, **With AI** prepares the selected file immediately.
+ChatGPT still asks for consent before transfer; the resulting draft is saved only by an explicit action.
+
 The Workspace menu consolidates supporting information into Installation & Update Guide, User Guide, and Privacy & Analytics. The existing guide and legal routes remain available; the manual import instructions and analytics disclosure also appear in their respective combined guides. Server stop and ZIP release actions remain separate controls.
 
 ### Windows Local Important Terms

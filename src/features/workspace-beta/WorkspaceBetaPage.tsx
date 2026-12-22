@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link } from "react-router-dom";
-import { WorkspaceAiSummary } from "./WorkspaceAiSummary";
+import { WorkspaceAiSummary, type WorkspaceAiSummaryAction } from "./WorkspaceAiSummary";
 import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
@@ -231,6 +231,7 @@ export function WorkspaceBetaPage() {
   const [localAiOptionsVisible, setLocalAiOptionsVisible] = useState(false);
   const [toolSource, setToolSource] = useState<File | null>(null);
   const [toolMode, setToolMode] = useState<"manual" | "ai">("manual");
+  const summaryAction = useRef<WorkspaceAiSummaryAction>(null);
   const toolDialog = useRef<HTMLDialogElement>(null);
   const toolHeading = useRef<HTMLHeadingElement>(null);
   const toolReturnFocus = useRef<HTMLElement | null>(null);
@@ -1135,13 +1136,16 @@ export function WorkspaceBetaPage() {
             : selectedTool ? <>
               {usesStudySource && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
                 <button className="button secondary" type="button" aria-pressed={toolMode === "manual"} onClick={() => setToolMode("manual")}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
-                <button className="button secondary" type="button" aria-pressed={toolMode === "ai"} onClick={() => setToolMode("ai")}>{text("With AI", "Με AI")}</button>
+                <button className="button secondary" type="button" aria-pressed={toolMode === "ai"} onClick={() => {
+                  setToolMode("ai");
+                  if (localEdition && workspaceView === "summary" && toolMode !== "ai") summaryAction.current?.start();
+                }}>{text("With AI", "Με AI")}</button>
               </div>}
               {usesStudySource && <div hidden={toolMode !== "ai"}>{!localEdition
                 ? <p>{text("AI for this tool runs in StudyApp Local for Windows.", "Το AI για αυτό το εργαλείο λειτουργεί στο StudyApp Local για Windows.")}</p>
                 : <section aria-label={text("AI tool", "Εργαλείο AI")}>
                   {workspaceView === "learning-goals" && <WorkspaceAiLearningGoals {...aiProps} openGoals={() => setToolMode("manual")} />}
-                  {workspaceView === "summary" && <WorkspaceAiSummary {...aiProps} />}
+                  {workspaceView === "summary" && <WorkspaceAiSummary {...aiProps} actionRef={summaryAction} />}
                   {workspaceView === "key-points" && <WorkspaceAiKeyPoints {...aiProps} openKeyPoints={() => setToolMode("manual")} />}
                   {workspaceView === "important-terms" && <WorkspaceAiImportantTerms {...aiProps} openImportantTerms={() => setToolMode("manual")} />}
                   {workspaceView === "quiz" && <WorkspaceAiQuiz {...aiProps} openQuiz={() => setToolMode("manual")} />}
