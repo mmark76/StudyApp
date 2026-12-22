@@ -20,7 +20,7 @@ class ReviewAiExplanationTests(unittest.TestCase):
                 link.explain_review_card(card, "el", "model-a")
             self.assertFalse(body["store"])
             self.assertNotIn("tools", body)
-            self.assertEqual(body["truncation"], "disabled")
+            self.assertNotIn("truncation", body)
             self.assertEqual(json.loads(body["input"][1]["content"]), card)
             with patch.object(link, "_send_response") as send:
                 for invalid in [{**card, "history": []}, {**card, "answer": "x" * 1601}, {}]:
