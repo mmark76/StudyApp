@@ -32,8 +32,9 @@ The browser/PWA AI Assistant exposes three separate modes:
 The separately started StudyApp Local edition provides a fourth, explicit
 ChatGPT-plan connection. It is not part of the browser/PWA transport: a
 loopback-only Windows companion keeps DPAPI-protected credentials outside the
-browser and sends only a user-submitted question with `store: false`. It never
-reads or includes Library/IndexedDB material automatically.
+browser and sends a user-submitted question with `store: false`. The Local
+Talk Bar may include bounded same-connection prior turns after explicit session
+opt-in; it never reads or includes Library/IndexedDB material automatically.
 
 The single top-level Local tab maintains a loopback session heartbeat. A close
 signal has a five-second refresh grace period; a missing heartbeat times out
@@ -197,7 +198,15 @@ the current Windows user has approved ChatGPT-plan use, the fourth AI Studio
 panel replaces its informational iframe with `WorkspaceLocalChat`. That feature
 keeps the conversation only in React state for the active page, sends each
 explicitly submitted question through the local companion with `store: false`,
-and does not read or include Library/IndexedDB data. The browser/PWA edition
+and does not read or include Library/IndexedDB data. The Local Talk Bar keeps
+provider-separated ordinary successful turns in React state and can replay at
+most four complete pairs (6,000 characters total). Local models receive their
+own ordinary turns; source-bearing, web and study-agent turns break the replay
+window. For ChatGPT only, explicit session opt-in and a matching current
+connection identifier are required for previous turns; the companion validates
+plain user/assistant roles and rejects a stale connection. Consent and history
+reset on connection changes. No files, passages, tool outputs or other provider
+conversations are included in cloud context. The browser/PWA edition
 does not mount this conversation surface.
 The Windows companion loads displayable models from the selected account's
 `/v1/models` catalog using the protected OAuth token. The models endpoint sends

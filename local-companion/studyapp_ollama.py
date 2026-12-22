@@ -6,7 +6,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from local_model import LocalModelError, LocalModelTimeout, request_runner
+from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages
 
 LOCAL_PORTS = (11435, 11434)
 EMBED_MODELS = ("bge-m3", "embeddinggemma", "nomic-embed-text")
@@ -430,12 +430,16 @@ def ask(body: dict) -> dict:
     if task is not None and (task != "sampled-summary" or body.get("pdfOverview") != "sampled"
                              or agent or web_query is not None):
         raise LocalModelError("The sampled summary must use local excerpts without other tools.")
+    history = conversation_messages(body.get("conversationHistory"))
+    if history and (task is not None or selected or web_query is not None or filenames is not None or agent):
+        raise LocalModelError("Conversation context is only available for ordinary chat.")
     model = body.get("model")
     port = local_port()
     info = check_model(port, model, "completion")
     if agent and "tools" not in info["capabilities"]:
         raise LocalModelError("Choose an Ollama model with tool support, or turn off Study agent.")
     messages, sources = study_messages(question, selected, web_query, filenames)
+    messages = [*history, *messages]
     if task == "sampled-summary":
         answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"],
                                  [source["id"] for source in sources])

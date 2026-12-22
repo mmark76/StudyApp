@@ -68,6 +68,8 @@ def execute_tools(calls: object) -> tuple[list[dict], list[dict]]:
 
 def ask(body: dict) -> dict:
     question, agent, selected, web_query, filenames = study_request(body)
+    if body.get("conversationHistory") is not None:
+        raise LocalModelError("Conversation context is only available for ordinary chat.")
     model = body.get("model")
     if not isinstance(model, str) or model not in loaded_lm_studio_models():
         raise LocalModelError("Select a loaded conversation model in LM Studio.")

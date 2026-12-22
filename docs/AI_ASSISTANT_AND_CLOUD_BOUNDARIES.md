@@ -19,8 +19,13 @@ session. There is no saved index or automatic file scan. The model may call
 the bounded study session planner only when Study mode is enabled. Selecting
 Search web and entering a separate query authorizes sending that query to
 Ollama's web service when the message is submitted. The browser never receives
-the web service key. The ChatGPT Talk Bar path still sends the typed question
-only. The StudyApp plugin link opens a separate ChatGPT page.
+the web service key. Ordinary local chat can replay up to four recent complete
+question-and-answer pairs (6,000 characters total) within the same provider.
+File, web and study-agent turns are not replayed. The ChatGPT Talk Bar always
+sends the typed question and may include the same bounded context only after
+explicit per-session opt-in and a matching connection ID. Users can turn the
+context off at any time; connection changes clear the decision and history.
+No file, study-tool or other provider conversation is included. The StudyApp plugin link opens a separate ChatGPT page.
 
 ## Windows Local quick summary
 
@@ -142,7 +147,8 @@ IndexedDB, progress, or study history. Answers use `store: false`, are shown
 only in the active Local page session and are not added to StudyApp data.
 Once the connection is ready, ChatGPT is available in the shared Talk Bar,
 with replies in the Workspace.
-It is a Local-only presentation of this same explicit-question flow; the
+It is a Local-only presentation of this explicit-question flow, with the
+separately approved, bounded previous-turn option described above. The
 browser/PWA keeps its external-link and informational presentation. Disconnect
 deletes the protected local connection record.
 Closing the single StudyApp Local tab ends the local server session after a

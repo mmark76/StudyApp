@@ -126,15 +126,21 @@ The separately started **StudyApp Local** edition can connect an eligible
 ChatGPT account after a browser approval. Eligible questions use the user's
 ChatGPT subscription or available ChatGPT credits; they do not use an API key
 or StudyApp credits. The encrypted connection is scoped to the current Windows
-user. StudyApp Local sends only a question the user explicitly submits; it does
-not automatically inspect, read, include or upload Library/IndexedDB material.
+user. StudyApp Local sends an explicitly submitted question, and only after
+per-session opt-in may include up to four recent question-and-answer pairs from
+the same connected Talk Bar conversation (6,000 characters total). It does not
+automatically inspect, read, include or upload Library/IndexedDB material.
 Responses use `store: false` and remain only in the open Local page session.
 The connected Workspace chat loads the current account's available models and
 lets the user choose one for the session. The companion verifies that choice
 again before each request; a changed connection reloads the list. See
 `docs/LOCAL_MODEL_SELECTOR.md` for the pending public-distribution review.
 The ChatGPT provider in the Local Talk Bar accepts direct questions and rejects
-the former passage endpoint. Use Ollama or LM Studio for selected PDF, DOCX, PPTX, TXT or Markdown files.
+the former passage endpoint. The **Use recent ChatGPT turns** checkbox can
+withdraw the session opt-in; a changed connection resets it. Without opt-in,
+only the current question is sent. Ollama and LM Studio ordinary chats use the
+same bounded recent-turn window within their own provider. Source-bearing, web
+and study-agent turns are not carried forward into ordinary chat. Use Ollama or LM Studio for selected PDF, DOCX, PPTX, TXT or Markdown files.
 When connected, ChatGPT replies appear in the Workspace. Disconnect removes the
 protected local connection record.
 The single Local tab also maintains the local server session. On tab closure,
@@ -142,8 +148,9 @@ the companion clears its local connection and stops after a short refresh grace
 period; a missing heartbeat also ends the session. StudyApp attempts to revoke
 the renewable ChatGPT session and reports an unconfirmed revocation on the next
 Local connection screen. It does not sign out the user's ChatGPT account.
-Direct Local ChatGPT requests send only the submitted question with `store:
-false`; they do not include Library material.
+Direct Local ChatGPT requests use `store: false`; they do not include Library
+material. The Talk Bar includes bounded same-connection conversation history
+only with explicit session opt-in.
 
 Each compatible release provides two separate downloads:
 

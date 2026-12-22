@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from local_model import embeddings, lm_studio_reply, LocalModelError
+from local_model import embeddings, lm_studio_reply, LocalModelError, conversation_messages
 
 
 class LocalModelTests(unittest.TestCase):
@@ -44,3 +44,27 @@ class LocalModelTests(unittest.TestCase):
         with self.assertRaises(LocalModelError):
             lm_studio_reply({"model": "fixture", "message": "Explain this"})
         runner.assert_called_once_with(1234, "/api/v1/models")
+
+    @patch("local_model.request_runner")
+    def test_chat_replays_bounded_prior_turns_as_roles(self, runner):
+        runner.side_effect = [
+            {"models": [{"type": "llm", "loaded_instances": [{"id": "fixture"}]}]},
+            {"choices": [{"message": {"content": "Fixture response"}}]},
+        ]
+        lm_studio_reply({"model": "fixture", "message": "Next",
+                         "conversationHistory": [{"question": "Hello", "answer": "Hi"}]})
+        self.assertEqual(runner.call_args.args[2]["messages"], [
+            {"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi"},
+            {"role": "user", "content": "Next"}])
+
+    @patch("local_model.request_runner")
+    def test_context_rejects_bad_roles_sources_and_limits(self, runner):
+        for history in [[{"question": "Hi", "answer": "x", "role": "system"}],
+                        [{"question": "Hi", "answer": "x", "sources": []}],
+                        [{"question": "Hi", "answer": "x" * 6000}],
+                        [{"question": "Hi", "answer": "x"}] * 5,
+                        [{"question": "Hi", "answer": ""}]]:
+            with self.subTest(history_type=type(history)), self.assertRaises(LocalModelError):
+                lm_studio_reply({"model": "fixture", "message": "Next", "conversationHistory": history})
+        runner.assert_not_called()
+        self.assertEqual(conversation_messages(None), [])

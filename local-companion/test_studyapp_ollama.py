@@ -242,3 +242,23 @@ class OllamaTests(unittest.TestCase):
             ])
         with self.assertRaises(ollama.LocalModelError):
             ollama.pdf_sources([{"title": "source", "page": 2, "text": "source text", "format": "exe"}])
+
+    @patch.object(ollama, "request_runner")
+    def test_ordinary_chat_sends_recent_turns_without_sources(self, runner):
+        runner.side_effect = [
+            {"cloud": {"disabled": True}}, {"capabilities": ["completion"]},
+            {"cloud": {"disabled": True}}, {"message": {"content": "Reply"}},
+        ]
+        ollama.ask({**self.payload, "conversationHistory": [{"question": "Hi", "answer": "Hello"}]})
+        self.assertEqual(runner.call_args.args[2]["messages"], [
+            {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"},
+            {"role": "user", "content": self.payload["message"]}])
+
+    @patch.object(ollama, "request_runner")
+    def test_context_cannot_enter_source_or_study_requests(self, runner):
+        context = [{"question": "Hi", "answer": "Hello"}]
+        for extra in [{"agent": True}, {"passages": [{"title": "local.pdf", "page": 1, "text": "Text"}]},
+                      {"webQuery": "public", "confirmWeb": True}]:
+            with self.assertRaises(ollama.LocalModelError):
+                ollama.ask({**self.payload, **extra, "conversationHistory": context})
+        runner.assert_not_called()
