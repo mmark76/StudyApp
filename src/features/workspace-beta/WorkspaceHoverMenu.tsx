@@ -8,6 +8,7 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
   const closeTimer = useRef<number | undefined>(undefined);
   const mouseInside = useRef(false);
   const openedByHover = useRef(false);
+  const clickedNarrowDashboard = useRef(false);
 
   function cancelClose() {
     window.clearTimeout(closeTimer.current);
@@ -17,6 +18,7 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
   function close() {
     cancelClose();
     openedByHover.current = false;
+    clickedNarrowDashboard.current = false;
     if (menuRef.current) menuRef.current.open = false;
   }
 
@@ -25,6 +27,10 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
     closeTimer.current = window.setTimeout(() => {
       const menu = menuRef.current;
       if (!menu?.open || mouseInside.current || document.querySelector(modalSelector)) return;
+      // A deliberately opened narrow header menu must survive a pointer exit
+      // when asynchronous header controls reflow. Outside click, Escape and
+      // the trigger itself still close it. Desktop hover behavior is unchanged.
+      if (clickedNarrowDashboard.current && window.matchMedia("(max-width: 760px)").matches) return;
       const focused = document.activeElement;
       if (focused && menu.contains(focused) && (focused.matches(":focus-visible") || menu.hasAttribute("data-restored-focus"))) return;
       close();
@@ -69,6 +75,14 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
       }}
       onClick={(event) => {
         const summary = event.currentTarget.querySelector(":scope > summary");
+        if (event.detail > 0 && !event.defaultPrevented
+          && event.target instanceof Node && summary?.contains(event.target)
+          && event.currentTarget.classList.contains("workspace-beta-dashboard-menu")
+          && window.matchMedia("(max-width: 760px)").matches
+          && (!event.currentTarget.open || openedByHover.current)) {
+          clickedNarrowDashboard.current = true;
+          cancelClose();
+        }
         if (openedByHover.current && event.detail > 0 && !event.defaultPrevented
           && event.target instanceof Node && summary?.contains(event.target)) {
           // The first click confirms a menu that just opened under the pointer.
@@ -94,6 +108,7 @@ export function WorkspaceHoverMenu({ children, className }: { children: ReactNod
         if (!event.currentTarget.open) {
           delete event.currentTarget.dataset.restoredFocus;
           openedByHover.current = false;
+          clickedNarrowDashboard.current = false;
           cancelClose();
         }
       }}

@@ -116,3 +116,32 @@ test("Saved materials and AI options use keyboard controls on the left", async (
   await page.keyboard.press("Escape");
   await expect(options).toBeFocused();
 });
+
+test("mobile clicked dashboard menu survives delayed release version and pointer leave", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseMetadata!: () => void;
+  const gate = new Promise<void>((resolve) => { releaseMetadata = resolve; });
+  await page.route("https://api.github.com/repos/mmark76/StudyApp/releases/latest", async route => {
+    await gate;
+    await route.fulfill({ json: {
+      tag_name: "v1.7.5", draft: false, prerelease: false,
+      assets: [{ name: "StudyApp-Local-Windows-Stable-v1.7.5.zip",
+        browser_download_url: "https://github.com/mmark76/StudyApp/releases/download/v1.7.5/StudyApp-Local-Windows-Stable-v1.7.5.zip" }],
+    } });
+  });
+  await page.goto("/#/workspace-beta");
+  const menu = page.locator(".workspace-beta-dashboard-menu");
+  const trigger = menu.locator(":scope > summary");
+  await trigger.click();
+  await expect(menu).toHaveAttribute("open", "");
+  // A delayed version check can reflow a narrow header under a stationary pointer.
+  releaseMetadata();
+  await expect(page.getByRole("link", { name: "Download for Windows v1.7.5" })).toBeVisible();
+  await page.mouse.move(2, 800);
+  await page.waitForTimeout(350);
+  await expect(menu).toHaveAttribute("open", "");
+  await menu.getByRole("button", { name: "GR", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Χώρος εργασίας", exact: true })).toBeVisible();
+  await page.locator("main").click({ position: { x: 2, y: 2 } });
+  await expect(menu).not.toHaveAttribute("open", "");
+});
