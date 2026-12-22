@@ -305,6 +305,10 @@ responsive English/Greek notification. Update installation remains an explicit
 user action; choosing Later only dismisses the current notification. The
 service-worker registration and caching strategy remain owned by `src/main.tsx`.
 
+Windows Local uses a separate version-aware header notice based on the public
+GitHub release metadata already used by the download link. The notice opens
+Settings; only the existing explicit Update action can install a package.
+
 ## Routing
 
 Current stable routes include:
