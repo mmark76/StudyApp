@@ -2151,6 +2151,11 @@ body:has(.workspace-panel-embed-shell),
   flex: 0 1 auto;
 }
 
+/* Keep the lower Local panel's calendar aligned at the trailing edge. */
+.workspace-beta-left-priorities .workspace-beta-panel-heading > .workspace-beta-column-menu {
+  flex: 1 1 auto;
+}
+
 .workspace-beta-source-heading > details > summary {
   padding-inline-end: 0;
 }
