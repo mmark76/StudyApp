@@ -526,6 +526,17 @@ test("Assistant welcome types accessibly without moving its actions", async ({
     - element.closest(".assistant-content")!.firstElementChild!.getBoundingClientRect().top,
   );
   const initialActionsTop = await actionTop();
+  const expectPartialWelcome = async (expectedText: string) => {
+    // Language changes and modal restarts reset the visual typewriter in an
+    // effect. Poll one coherent frame, not the length of the previous text.
+    await expect.poll(() => panel.evaluate((element, expected) => {
+      const accessible = element.querySelector(".assistant-typewriter-accessible")?.textContent;
+      const current = element.querySelector(".assistant-typewriter-visual")?.textContent ?? "";
+      return accessible === expected && current.length > 0
+        && current.length < expected.length && expected.startsWith(current)
+        && element.querySelector(".assistant-typewriter-cursor") !== null;
+    }, expectedText)).toBe(true);
+  };
 
   await page.waitForFunction(
     ({ selector, expectedText }) =>
@@ -570,8 +581,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   await panel
     .getByRole("button", { name: "Back to Study with ChatGPT" })
     .click();
-  const restartedEnglishLength = (await visual.textContent())?.length ?? 0;
-  expect(restartedEnglishLength).toBeLessThan(englishWelcome.length);
+  await expectPartialWelcome(englishWelcome);
 
   await englishSkip.focus();
   await page.keyboard.press("Enter");
@@ -584,12 +594,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
   const greekSkip = panel.getByRole("button", {
     name: "Εμφάνιση ολόκληρου του μηνύματος υποδοχής",
   });
-  await expect(panel.locator(".assistant-typewriter-accessible"))
-    .toHaveText(greekWelcome);
-  await expect.poll(async () => (await visual.textContent())?.length ?? 0)
-    .toBeGreaterThan(0);
-  expect((await visual.textContent())?.length ?? 0)
-    .toBeLessThan(greekWelcome.length);
+  await expectPartialWelcome(greekWelcome);
 
   await greekSkip.focus();
   await page.keyboard.press("Space");
@@ -599,10 +604,7 @@ test("Assistant welcome types accessibly without moving its actions", async ({
     .evaluate((button) => {
       button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-  await expect.poll(async () => (await visual.textContent())?.length ?? 0)
-    .toBeGreaterThan(0);
-  expect((await visual.textContent())?.length ?? 0)
-    .toBeLessThan(englishWelcome.length);
+  await expectPartialWelcome(englishWelcome);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(visual).toHaveText(englishWelcome);
