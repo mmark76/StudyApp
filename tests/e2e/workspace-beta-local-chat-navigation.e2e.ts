@@ -48,7 +48,7 @@ test("connected Local conversation survives switching Workspace views", async ({
   await expect(dialog).toHaveCount(0);
   await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
   await expect(input).toHaveValue("Draft kept across navigation");
-  await expect(page.locator(".workspace-beta-tools-menu > summary")).toBeFocused();
+  await expect(page.locator(".studyapp-right-tools").getByRole("button", { name: "Learning Goals", exact: true })).toBeFocused();
   await page.setViewportSize({ width: 700, height: 600 });
   await expect(chat.getByText("This answer stays in the conversation.")).toBeVisible();
   expect(chatRequests).toBe(1);

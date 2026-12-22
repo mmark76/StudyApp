@@ -68,8 +68,11 @@ StudyApp Local can request launch of a separately installed Writer & Translator 
 ## Current workspace interaction
 
 Web and Windows Local use the same three-panel layout. The center keeps the
-Talk Bar and conversation mounted while a tool is open. Sources and Tools are
-on the left. Each tool opens a modal; tools with separate creation flows expose
+Talk Bar and conversation mounted while a tool is open. Windows Local divides
+the left panel into Sources & Material and Priorities & Calendar, with Tools
+always visible in the right panel. AI options are in the application header
+next to the connection controls and open the existing comparison table\ndirectly. The historical Web layout keeps its Tools
+menu on the left. Each tool opens a modal; tools with separate creation flows expose
 manual and AI choices in the same modal. The shared Local file selector supplies
 file-backed tools without attaching a document to ordinary ChatGPT messages.
 The existing per-action confirmation remains required before ChatGPT receives

@@ -560,3 +560,66 @@
 
 .workspace-beta-phase-one .workspace-beta-static-title { padding-block-start: .55rem; }
 .workspace-beta-phase-one .workspace-beta-static-title > h2 { display: inline; margin-block: 0; }
+
+/* Local-only layout: independently scroll source material and priorities;
+   show the complete right-hand tool list without a disclosure. */
+.workspace-beta-left-split {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  overflow: hidden;
+}
+.workspace-beta-left-split > :is(.workspace-beta-source-material, .workspace-beta-left-priorities) {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace-beta-left-split .studyapp-left-tools {
+  max-block-size: none;
+  overflow: visible;
+}
+.workspace-beta-left-priorities {
+  border-block-start: 1px solid var(--slate-500);
+  padding: .5rem .75rem;
+}
+.workspace-beta-source-material > .studyapp-left-tools { max-block-size: none; }
+.workspace-beta-source-material > .workspace-beta-ai-options-trigger { align-self: flex-start; }
+.studyapp-right-tools {
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.studyapp-right-tools .workspace-beta-tools-body {
+  position: static;
+  max-block-size: none;
+  overflow: visible;
+}
+.studyapp-right-tools .workspace-beta-tools-grid {
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+}
+.studyapp-right-tools .workspace-beta-tools-grid>button>span,
+.studyapp-right-tools .workspace-beta-tools-availability :is(a,button) {
+  font-size: var(--workspace-type-body);
+}
+.studyapp-local-workspace .workspace-beta-phase-tools:has(.studyapp-right-tools) { overflow: hidden; }
+@media (max-width: 760px) {
+  .workspace-beta-left-split { grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+}
+
+.workspace-beta-left-work:not(.workspace-beta-left-split) > .workspace-beta-source-material { display: contents; }
+
+.workspace-beta-header .workspace-beta-header-ai-options {
+  margin: 0;
+  flex: 0 0 auto;
+  font: inherit;
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header:has(.workspace-beta-header-ai-options) {
+    flex-wrap: wrap;
+  }
+}

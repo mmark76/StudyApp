@@ -40,13 +40,12 @@ test("the Local Talk Bar opens with Ollama and model controls centered below it"
 });
 
 test("Tools returns to Workspace, while Priorities expands in its own panel", async ({ page }) => {
-  const tools = page.locator("summary[aria-label='Tools']");
+  const tools = page.locator(".studyapp-right-tools").getByRole("button", { name: "Learning Goals", exact: true });
   const origin = await tools.boundingBox();
-  await page.getByText("Priorities - must do next", { exact: true }).click();
+  await page.getByText("Priorities & Calendar", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Add priority", exact: true })).toBeVisible();
   expect((await tools.boundingBox())?.y).toBe(origin?.y);
   await tools.click();
-  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const workspace = page.getByRole("region", { name: "Workspace", exact: true });
   await expect(workspace.getByRole("button", { name: "Back to AI options" })).toHaveCount(0);
   await page.getByRole("dialog", { name: "Learning Goals", exact: true }).getByRole("button", { name: "Close tool" }).click();
@@ -58,7 +57,6 @@ test("local PDF search presents matching excerpts with compact theme-aware field
   await page.route("**/api/local-pdf-search/embeddings", (route) => route.fulfill({ json: {
     vectors: (route.request().postDataJSON().input as string[]).map(() => [1, 0]),
   } }));
-  await page.locator("summary[aria-label='Tools']").click();
   await page.getByRole("button", { name: "Search selected PDFs", exact: true }).click();
   const search = page.getByRole("region", { name: "Search selected PDFs", exact: true });
   await page.evaluate(() => { document.documentElement.dataset.workspaceTheme = "dark"; });
