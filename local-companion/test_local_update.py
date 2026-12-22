@@ -1,5 +1,8 @@
 from pathlib import Path
 import tempfile
+import shutil
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -91,6 +94,39 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(launch_managed.main(), 0)
             self.assertEqual((versions / "active").read_text(), tags[-1])
             self.assertTrue((versions / tags[0]).is_dir())
+
+    def test_real_launcher_process_switches_package_under_same_interpreter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            launcher = home / "local-companion"
+            launcher.mkdir()
+            for name in ("launch_managed.py", "local_update.py"):
+                shutil.copyfile(Path(__file__).with_name(name), launcher / name)
+            versions = home / ".studyapp-versions"
+            candidate = versions / "v1.8.0"
+            (candidate / "local-companion").mkdir(parents=True)
+            (candidate / "RELEASE.txt").write_text("product=StudyApp Local Windows\nversion=1.8.0\n")
+            (launcher / "server.py").write_text(
+                "import os\nfrom pathlib import Path\n"
+                "base = Path(os.environ['STUDYAPP_MANAGED_HOME'])\n"
+                "(base / '.studyapp-versions' / 'pending').write_text('v1.8.0')\n"
+                "raise SystemExit(42)\n", encoding="ascii",
+            )
+            (candidate / "local-companion/server.py").write_text(
+                "import os, sys, time\nfrom pathlib import Path\n"
+                "base = Path(os.environ['STUDYAPP_MANAGED_HOME'])\n"
+                "(base / 'started-with.txt').write_text(sys.executable, encoding='utf-8')\n"
+                "Path(os.environ['STUDYAPP_UPDATE_READY']).touch()\n"
+                "for _ in range(50):\n"
+                "    if (base / '.studyapp-versions' / 'active').exists(): break\n"
+                "    time.sleep(0.1)\n"
+                "else: raise SystemExit(1)\n", encoding="ascii",
+            )
+            result = subprocess.run([sys.executable, str(launcher / "launch_managed.py")], capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+            self.assertEqual((versions / "active").read_text(), "v1.8.0")
+            self.assertEqual(Path((home / "started-with.txt").read_text()).resolve(), Path(sys.executable).resolve())
+            self.assertTrue((launcher / "server.py").is_file())
 
 
 if __name__ == "__main__":
