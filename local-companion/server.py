@@ -304,7 +304,7 @@ class Handler(BaseHTTPRequestHandler):
         except studyapp_ollama.SampledSummaryTimeout as error:
             self._json({"error": str(error), "code": "sampled-summary-timeout"}, HTTPStatus.GATEWAY_TIMEOUT)
         except studyapp_ollama.SampledSummaryFormatError as error:
-            self._json({"error": str(error), "code": "sampled-summary-format"}, HTTPStatus.BAD_GATEWAY)
+            self._json({"error": str(error), "code": error.code}, HTTPStatus.BAD_GATEWAY)
         except LocalModelError as error:
             self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         except ChatGptConnectionError as error:

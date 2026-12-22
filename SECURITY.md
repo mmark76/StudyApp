@@ -94,6 +94,14 @@ library records, IndexedDB content, AI prompts or generated study material.
 
 ## General boundaries
 
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
+
 Summary and Main Points reads only sources selected by the user. In StudyApp
 Local, it checks the 50 MB per-file and per-job defaults, shows complete page,
 section and chunk coverage, and blocks AI generation if extraction is incomplete.

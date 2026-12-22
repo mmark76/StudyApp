@@ -40,6 +40,14 @@ is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
 for review, and saved using the existing local Library summary storage only
 after the user chooses Save.
 
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
+
 ### 1. StudyApp AI Assistant — available
 
 The StudyApp AI Assistant is a minimal external handoff:

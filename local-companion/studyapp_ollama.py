@@ -27,15 +27,29 @@ PLAN_TOOL = {
 
 
 SAMPLED_SUMMARY_TIMEOUT = 900
-SAMPLED_SUMMARY_FORMAT = {
-    "type": "object",
-    "properties": {
-        "summary": {"type": "string"},
-        "mainPoints": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
-    },
-    "required": ["summary", "mainPoints"],
-    "additionalProperties": False,
-}
+
+
+def sampled_summary_format(source_ids: list[int]) -> dict:
+    """Constrain source IDs structurally instead of relying on inline citation syntax."""
+    cited_text = {
+        "type": "object",
+        "properties": {
+            "text": {"type": "string"},
+            "sourceIds": {"type": "array", "items": {"type": "integer", "enum": source_ids},
+                          "minItems": 1, "maxItems": len(source_ids)},
+        },
+        "required": ["text", "sourceIds"],
+        "additionalProperties": False,
+    }
+    return {
+        "type": "object",
+        "properties": {
+            "summary": cited_text,
+            "mainPoints": {"type": "array", "items": cited_text, "minItems": 1, "maxItems": 8},
+        },
+        "required": ["summary", "mainPoints"],
+        "additionalProperties": False,
+    }
 
 
 class SampledSummaryTimeout(LocalModelError):
@@ -43,7 +57,49 @@ class SampledSummaryTimeout(LocalModelError):
 
 
 class SampledSummaryFormatError(LocalModelError):
-    pass
+    def __init__(self, message: str, code: str = "sampled-summary-format"):
+        super().__init__(message)
+        self.code = code
+
+
+def validated_sampled_summary(content: str, source_ids: list[int]) -> str:
+    """Validate model-selected references, then render the existing draft contract."""
+    try:
+        value = json.loads(content)
+    except ValueError:
+        raise SampledSummaryFormatError("Ollama returned invalid summary JSON.") from None
+    if not isinstance(value, dict) or set(value) != {"summary", "mainPoints"}:
+        raise SampledSummaryFormatError("Ollama returned the wrong summary structure.")
+    points = value["mainPoints"]
+    if not isinstance(points, list) or not 1 <= len(points) <= 8:
+        raise SampledSummaryFormatError("Ollama returned an invalid list of main points.")
+
+    def render(item: object, max_chars: int) -> str:
+        if not isinstance(item, dict) or set(item) != {"text", "sourceIds"}:
+            raise SampledSummaryFormatError("Ollama returned the wrong cited-text structure.")
+        text, ids = item["text"], item["sourceIds"]
+        if not isinstance(text, str) or not text.strip():
+            raise SampledSummaryFormatError("Ollama returned empty summary text.", "sampled-summary-incomplete")
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= len(source_ids)
+                or any(type(id_) is not int or id_ not in source_ids for id_ in ids)):
+            raise SampledSummaryFormatError("Ollama returned missing or invalid source references.", "sampled-summary-citations")
+        # Tolerate redundant exact inline markers only if the model selected those
+        # same IDs structurally. Preserve their placement and reject other markers.
+        expected = [f"[S{id_}]" for id_ in dict.fromkeys(ids)]
+        inline = re.findall(r"\[[^\]]+\]", text)
+        if any(marker not in expected for marker in inline):
+            raise SampledSummaryFormatError("Ollama returned invalid inline source references.", "sampled-summary-citations")
+        # Never infer citations from text, add defaults, or substitute unknown IDs.
+        result = " ".join([text.strip(), *(marker for marker in expected if marker not in inline)])
+        if len(result) > max_chars:
+            raise SampledSummaryFormatError("Ollama returned overly long summary text.")
+        return result
+
+    result = json.dumps({"summary": render(value["summary"], 12000),
+                         "mainPoints": [render(point, 1000) for point in points]}, ensure_ascii=False)
+    if len(result) > 12000:
+        raise SampledSummaryFormatError("Ollama returned an overly long summary.")
+    return result
 
 
 def local_only(port: int) -> bool:
@@ -215,12 +271,13 @@ def chat(port: int, model: str, messages: list[dict], tools: list[dict]) -> dict
     return message
 
 
-def sampled_summary(port: int, model: str, messages: list[dict], can_disable_thinking: bool) -> dict:
+def sampled_summary(port: int, model: str, messages: list[dict], can_disable_thinking: bool,
+                    source_ids: list[int]) -> dict:
     if not local_only(port):
         raise LocalModelError("Ollama is no longer running in local-only mode.")
     payload = {
         "model": model, "messages": messages, "stream": False,
-        "format": SAMPLED_SUMMARY_FORMAT, "options": {"num_predict": 1400},
+        "format": sampled_summary_format(source_ids), "options": {"num_predict": 1400},
     }
     if can_disable_thinking:
         payload["think"] = False
@@ -232,8 +289,8 @@ def sampled_summary(port: int, model: str, messages: list[dict], can_disable_thi
     content = message.get("content") if isinstance(message, dict) else None
     if (not isinstance(content, str) or not content.strip() or len(content) > 12000
             or result.get("done_reason") == "length" or message.get("tool_calls")):
-        raise SampledSummaryFormatError("Ollama did not return a complete sampled summary.")
-    return message
+        raise SampledSummaryFormatError("Ollama did not return a complete sampled summary.", "sampled-summary-incomplete")
+    return {"content": validated_sampled_summary(content, source_ids)}
 
 
 def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[str] | None]:
@@ -299,7 +356,8 @@ def ask(body: dict) -> dict:
         raise LocalModelError("Choose an Ollama model with tool support, or turn off Study agent.")
     messages, sources = study_messages(question, selected, web_query, filenames)
     if task == "sampled-summary":
-        answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"])
+        answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"],
+                                 [source["id"] for source in sources])
         return study_reply(answer, sources, "Ollama")
     tools = [PLAN_TOOL] if agent else []
     answer = chat(port, model, messages, tools)
