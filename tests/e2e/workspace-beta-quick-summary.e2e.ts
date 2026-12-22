@@ -85,7 +85,7 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
     route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
   await page.route("**/api/local-model/ollama/ask", (route) => {
     expect(route.request().postDataJSON()).toEqual({ model: "offline-model",
-      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled",
+      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled", task: "sampled-summary",
       passages: [{ title: "biology.txt", page: 1, format: "txt", text: sourceText }] });
     return route.fulfill({ json: { answer: JSON.stringify(answer) } });
   });

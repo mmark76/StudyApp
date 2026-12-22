@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
+import { askOllamaSampledSummary, LocalCompanionError, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { localSampleSummaryPrompt, makeLocalSummarySample, readLocalSampleSummary } from "../summary/localSampleSummary";
 import { saveSummary, type SummaryDraft } from "../summary/summaryService";
@@ -60,9 +60,15 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       if (local) {
         const { passages, sources } = makeLocalSummarySample(job.chunks);
         setProgress({ phase: "summarize", completed: 0, total: 1 });
-        const result = await askLocalModel("ollama", { model, message: localSampleSummaryPrompt(language),
-          agent: false, passages, pdfOverview: "sampled" }, controller.signal);
-        const value = readLocalSampleSummary(result.answer, sources);
+        const answer = await askOllamaSampledSummary({ model, message: localSampleSummaryPrompt(language),
+          passages }, controller.signal);
+        controller.signal.throwIfAborted();
+        let value: ReturnType<typeof readLocalSampleSummary>;
+        try {
+          value = readLocalSampleSummary(answer, sources);
+        } catch {
+          throw new LocalCompanionError("The sampled summary had an invalid format or citations.", false, "sampled-summary-format");
+        }
         if (active.current === controller) setDraft({
           label: text(`Sampled summary: ${passages.length} of ${job.chunks.length} readable excerpts, not a full-document summary.`,
             `Δειγματοληπτική περίληψη: ${passages.length} από ${job.chunks.length} αναγνώσιμα αποσπάσματα, όχι περίληψη ολόκληρου του αρχείου.`),
@@ -87,8 +93,16 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           `Επεξεργάστηκαν και οι ${job.coverage.length} αναγνώσιμες σελίδες ή ενότητες. Έλεγξε το πρόχειρο σε σχέση με την πηγή.`),
         value: { ...generated, sources: job.sources, title: text(`Summary: ${fileTitle}`, `Περίληψη: ${fileTitle}`).slice(0, 200) },
       });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current !== controller || controller.signal.aborted) return;
+      if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
+          || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
+        setError(text("Ollama did not finish within 15 minutes. Try a faster local model. No draft was saved.",
+          "Το Ollama δεν ολοκλήρωσε την περίληψη μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-format") {
+        setError(text("Ollama returned an incomplete summary, invalid format or invalid citations. Try another local model. No draft was saved.",
+          "Το Ollama επέστρεψε ελλιπή περίληψη, μη έγκυρη μορφή ή μη έγκυρες παραπομπές. Δοκίμασε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else setError(text(
         "Could not create a validated summary. Check the selected file and AI, then try again. No draft was saved.",
         "Δεν δημιουργήθηκε έγκυρη περίληψη. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά. Δεν αποθηκεύτηκε πρόχειρο."));
     } finally {

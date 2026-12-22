@@ -297,6 +297,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CONNECTION.create_quiz(body.get("passages"), body.get("language"), body.get("model")))
                 return
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+        except studyapp_ollama.SampledSummaryTimeout as error:
+            self._json({"error": str(error), "code": "sampled-summary-timeout"}, HTTPStatus.GATEWAY_TIMEOUT)
+        except studyapp_ollama.SampledSummaryFormatError as error:
+            self._json({"error": str(error), "code": "sampled-summary-format"}, HTTPStatus.BAD_GATEWAY)
         except LocalModelError as error:
             self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         except ChatGptConnectionError as error:

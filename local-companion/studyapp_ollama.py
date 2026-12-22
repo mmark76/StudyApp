@@ -26,6 +26,26 @@ PLAN_TOOL = {
 }
 
 
+SAMPLED_SUMMARY_TIMEOUT = 900
+SAMPLED_SUMMARY_FORMAT = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "mainPoints": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+    },
+    "required": ["summary", "mainPoints"],
+    "additionalProperties": False,
+}
+
+
+class SampledSummaryTimeout(LocalModelError):
+    pass
+
+
+class SampledSummaryFormatError(LocalModelError):
+    pass
+
+
 def local_only(port: int) -> bool:
     try:
         policy = request_runner(port, "/api/status", timeout=2).get("cloud")
@@ -195,6 +215,27 @@ def chat(port: int, model: str, messages: list[dict], tools: list[dict]) -> dict
     return message
 
 
+def sampled_summary(port: int, model: str, messages: list[dict], can_disable_thinking: bool) -> dict:
+    if not local_only(port):
+        raise LocalModelError("Ollama is no longer running in local-only mode.")
+    payload = {
+        "model": model, "messages": messages, "stream": False,
+        "format": SAMPLED_SUMMARY_FORMAT, "options": {"num_predict": 1400},
+    }
+    if can_disable_thinking:
+        payload["think"] = False
+    try:
+        result = request_runner(port, "/api/chat", payload, timeout=SAMPLED_SUMMARY_TIMEOUT)
+    except LocalModelTimeout:
+        raise SampledSummaryTimeout("Ollama did not finish the sampled summary within 15 minutes.") from None
+    message = result.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if (not isinstance(content, str) or not content.strip() or len(content) > 12000
+            or result.get("done_reason") == "length" or message.get("tool_calls")):
+        raise SampledSummaryFormatError("Ollama did not return a complete sampled summary.")
+    return message
+
+
 def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[str] | None]:
     question, agent = body.get("message"), body.get("agent")
     if not isinstance(question, str) or not question.strip() or len(question) > 4000 or type(agent) is not bool:
@@ -247,12 +288,19 @@ def study_reply(answer: dict, sources: list[dict], provider: str) -> dict:
 
 def ask(body: dict) -> dict:
     question, agent, selected, web_query, filenames = study_request(body)
+    task = body.get("task")
+    if task is not None and (task != "sampled-summary" or body.get("pdfOverview") != "sampled"
+                             or agent or web_query is not None):
+        raise LocalModelError("The sampled summary must use local excerpts without other tools.")
     model = body.get("model")
     port = local_port()
     info = check_model(port, model, "completion")
     if agent and "tools" not in info["capabilities"]:
         raise LocalModelError("Choose an Ollama model with tool support, or turn off Study agent.")
     messages, sources = study_messages(question, selected, web_query, filenames)
+    if task == "sampled-summary":
+        answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"])
+        return study_reply(answer, sources, "Ollama")
     tools = [PLAN_TOOL] if agent else []
     answer = chat(port, model, messages, tools)
     calls = answer.get("tool_calls") or []
