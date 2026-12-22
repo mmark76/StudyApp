@@ -113,9 +113,15 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
         setError(text("Ollama did not finish within 15 minutes. Try a faster local model. No draft was saved.",
           "Το Ollama δεν ολοκλήρωσε την περίληψη μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-incomplete") {
+        setError(text("Ollama stopped without returning a complete summary. Try again or choose another local model. No draft was saved.",
+          "Το Ollama σταμάτησε χωρίς να επιστρέψει πλήρη περίληψη. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-citations") {
+        setError(text("Ollama returned missing or invalid source references. Try again or choose another local model. No draft was saved.",
+          "Το Ollama επέστρεψε ελλιπείς ή μη έγκυρες παραπομπές πηγών. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-format") {
-        setError(text("Ollama returned an incomplete summary, invalid format or invalid citations. Try another local model. No draft was saved.",
-          "Το Ollama επέστρεψε ελλιπή περίληψη, μη έγκυρη μορφή ή μη έγκυρες παραπομπές. Δοκίμασε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+        setError(text("Ollama returned a summary in an invalid format. Try again or choose another local model. No draft was saved.",
+          "Το Ollama επέστρεψε περίληψη σε μη έγκυρη μορφή. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else setError(text(
         "Could not create a validated summary. Check the selected file and AI, then try again. No draft was saved.",
         "Δεν δημιουργήθηκε έγκυρη περίληψη. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά. Δεν αποθηκεύτηκε πρόχειρο."));

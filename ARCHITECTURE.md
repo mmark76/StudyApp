@@ -124,6 +124,14 @@ summaries hierarchically. RAG-based targeted questions, including the former
 `ask-with-sources` path, are under construction and unavailable. Summary does
 not save an AI draft automatically; downloads remain client-side.
 
+For the Local sampled Ollama summary only, the companion requests separate
+structured text and source ID arrays constrained to the selected excerpt IDs.
+It validates the returned structure and references before rendering the
+existing citation markers; no source IDs are synthesized or substituted.
+Incomplete results, invalid structure and invalid references receive distinct
+messages. The 15-minute timeout, local-only boundary and explicit review/save
+are unchanged.
+
 ### Browser application
 
 IndexedDB contains:
