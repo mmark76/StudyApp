@@ -17,6 +17,7 @@
 
 .workspace-beta-functional-shell .workspace-beta-brand strong,
 .workspace-beta-functional-shell .workspace-beta-functional-panel-header h2,
+.workspace-beta-functional-shell .workspace-beta-left-priorities .workspace-beta-priorities > summary > h2,
 .workspace-beta-info-modal-header h2 {
   font-size: var(--workspace-type-heading);
   font-weight: var(--workspace-weight-heading);
