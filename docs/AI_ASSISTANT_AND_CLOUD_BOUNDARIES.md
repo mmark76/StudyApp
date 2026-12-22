@@ -32,9 +32,8 @@ ChatGPT transfer still requires
 the separate, existing per-run confirmation, and saving remains explicit.
 The ordinary Summary and Main Points workflow remains available separately.
 The quick action follows the selected Ollama or ChatGPT provider without
-fallback. Ollama receives up to five bounded excerpts through the existing
-local-only endpoint, with no tool calls or web search. The result is labeled
-sampled. Connected ChatGPT uses the existing complete-document Summary flow,
+fallback. Ollama receives all readable text in bounded batches through a dedicated
+local-only summary endpoint, with no tool calls or web search. Connected ChatGPT uses the existing complete-document Summary flow,
 including local extraction and validation, per-action confirmation of the
 selected file's extracted text and source metadata, bounded chunking, and
 `store: false`. Incomplete extraction blocks generation. A Summary-only input
@@ -42,13 +41,18 @@ is never passed to the ordinary ChatGPT composer. Drafts are validated, shown
 for review, and saved using the existing local Library summary storage only
 after the user chooses Save.
 
-For the Local sampled Ollama summary only, the companion requests separate
-structured text and source ID arrays constrained to the selected excerpt IDs.
-It validates the returned structure and references before rendering the
-existing citation markers; no source IDs are synthesized or substituted.
-Incomplete results, invalid structure and invalid references receive distinct
-messages. The 15-minute timeout, local-only boundary and explicit review/save
-are unchanged.
+For the Local full-document Ollama summary, the companion processes every
+readable chunk in bounded sequential batches (up to six 1000-character chunks
+per initial request), then combines compact intermediate summaries locally.
+Each step has a 15-minute timeout, and the complete job can take considerably
+longer. Intermediate outputs are bounded to 600 tokens; the final response
+may use up to 1400. Structured source IDs are constrained to the exact original
+chunks in each request; combinations can cite only references present in their
+validated inputs. No source ID is synthesized or substituted. Coverage means
+every readable chunk was processed, not that every detail or claim is
+guaranteed correct. Cancellation stops scheduling further requests; the
+in-flight local inference may finish. There is no sampled or cloud fallback,
+no automatic save, and no new external transfer.
 
 ### 1. StudyApp AI Assistant — available
 

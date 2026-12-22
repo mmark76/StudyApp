@@ -148,6 +148,66 @@ class OllamaTests(unittest.TestCase):
             ollama.validated_sampled_summary(json.dumps(empty), [1])
         self.assertEqual(error.exception.code, "sampled-summary-incomplete")
 
+    @patch.object(ollama, "local_port", return_value=11435)
+    @patch.object(ollama, "check_model", return_value={"capabilities": ["completion", "thinking"]})
+    @patch.object(ollama, "local_only", return_value=True)
+    @patch.object(ollama, "request_runner")
+    def test_full_summary_batch_has_bounded_output_and_globally_valid_references(self, runner, _policy, _model, _port):
+        runner.return_value = {"message": {"content": json.dumps({
+            "summary": {"text": "Summary", "sourceIds": [7, 11]},
+            "mainPoints": [{"text": "Point", "sourceIds": [11]}]})}}
+        body = {"phase": "extract", "parts": [
+            {"text": "First", "sourceIds": [7], "location": "page 3"},
+            {"text": "Last", "sourceIds": [11], "location": "page 8"}],
+            "model": "qwen3:4b", "language": "en", "final": False}
+        result = ollama.complete_summary(body)
+        self.assertEqual(json.loads(result["answer"])["summary"], "Summary [S7] [S11]")
+        payload = runner.call_args.args[2]
+        self.assertEqual(payload["format"]["properties"]["summary"]["properties"]["sourceIds"]["items"]["enum"], [7, 11])
+        self.assertEqual(payload["options"]["num_predict"], 600)
+        self.assertEqual(payload["format"]["properties"]["mainPoints"]["maxItems"], 4)
+        self.assertFalse(payload["think"])
+        self.assertNotIn("tools", payload)
+        self.assertEqual(runner.call_args.kwargs["timeout"], 900)
+        self.assertEqual(json.loads(payload["messages"][0]["content"])["sources"], body["parts"])
+
+        # Only the actual original IDs present in intermediate summaries may
+        # be cited by the final model request.
+        body.update(phase="combine", final=True, parts=[{"text": result["answer"], "sourceIds": [7, 11]}])
+        ollama.complete_summary(body)
+        payload = runner.call_args.args[2]
+        self.assertEqual(payload["options"]["num_predict"], 1400)
+        self.assertEqual(payload["format"]["properties"]["summary"]["properties"]["sourceIds"]["items"]["enum"], [7, 11])
+        runner.return_value = {"message": {"content": '{"summary":{"text":"Wrong","sourceIds":[8]},"mainPoints":[{"text":"Wrong","sourceIds":[8]}]}'}}
+        with self.assertRaises(ollama.SampledSummaryFormatError) as error:
+            ollama.complete_summary(body)
+        self.assertEqual(error.exception.code, "sampled-summary-citations")
+
+    @patch.object(ollama, "local_port")
+    def test_full_summary_rejects_bad_inputs_before_contacting_runner(self, port):
+        body = {"phase": "extract", "model": "qwen3:4b", "language": "en", "final": False}
+        good = {"text": "Synthetic", "sourceIds": [7], "location": "page 1"}
+        for parts in [[good] * 2, [{**good, "text": "x" * 1001}],
+                      [{**good, "sourceIds": [True]}], [good] * 7]:
+            with self.subTest(parts=len(parts)), self.assertRaises(ollama.LocalModelError):
+                ollama.complete_summary({**body, "parts": parts})
+        intermediate = json.dumps({"summary": "Example [S7]", "mainPoints": ["Point [S7]"]})
+        with self.assertRaises(ollama.SampledSummaryFormatError):
+            ollama.complete_summary({**body, "phase": "combine",
+                                     "parts": [{"text": intermediate, "sourceIds": [7, 8]}]})
+        port.assert_not_called()
+
+    @patch.object(ollama, "local_port", return_value=11435)
+    @patch.object(ollama, "check_model", return_value={"capabilities": ["completion"]})
+    @patch.object(ollama, "local_only", return_value=False)
+    @patch.object(ollama, "request_runner")
+    def test_full_summary_refuses_cloud_enabled_runner(self, runner, _policy, _model, _port):
+        with self.assertRaises(ollama.SampledSummaryFormatError) as error:
+            ollama.complete_summary({"phase": "extract", "parts": [{"text": "Synthetic", "sourceIds": [1], "location": "page 1"}],
+                                     "model": "qwen3:4b", "language": "en", "final": True})
+        self.assertEqual(error.exception.code, "local-summary-provider")
+        runner.assert_not_called()
+
     def test_attachment_question_passes_selected_filenames_as_data(self):
         question = "Ποια PDF έχω επιλέξει;"
         for selected in ([], ["Μάθημα.pdf"]):
