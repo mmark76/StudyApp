@@ -1,6 +1,8 @@
+param([string]$VenvPath)
+
 $ErrorActionPreference = "Stop"
 $companionRoot = Split-Path -Parent $PSCommandPath
-$venvPath = Join-Path $companionRoot ".chatgpt-plan-venv"
+if (-not $VenvPath) { $VenvPath = Join-Path $companionRoot ".chatgpt-plan-venv" }
 $requirementsPath = Join-Path $companionRoot "requirements-chatgpt-plan.txt"
 
 Write-Host ""

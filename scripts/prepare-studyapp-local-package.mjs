@@ -8,6 +8,8 @@ const requiredCompanionFiles = [
   "openai_connection.py",
   "requirements-chatgpt-plan.txt",
   "server.py",
+  "local_update.py",
+  "launch_managed.py",
   "local_model.py",
   "studyapp_ollama.py",
   "studyapp_lm_study.py",
