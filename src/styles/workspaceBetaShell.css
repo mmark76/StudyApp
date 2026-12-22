@@ -2900,6 +2900,42 @@ body:has(.workspace-panel-embed-shell),
   text-underline-offset: 0.15em;
 }
 
+/* A restrained warm accent identifies the two header actions without
+ * changing their functions, type sizes, or the rest of the navigation. */
+.workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header
+  :is(.workspace-beta-header-ai-options, .workspace-beta-windows-download) {
+  --workspace-header-accent-surface: #f6e8d0;
+  --workspace-header-accent-hover: #efddbc;
+  --workspace-header-accent-text: #735225;
+  --workspace-header-accent-border: #bca47d;
+  --workspace-header-accent-focus: #926522;
+  border: 1px solid var(--workspace-header-accent-border);
+  border-radius: 0.34rem;
+  background: var(--workspace-header-accent-surface);
+  color: var(--workspace-header-accent-text);
+}
+
+:root[data-workspace-theme="dark"] .workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header
+  :is(.workspace-beta-header-ai-options, .workspace-beta-windows-download) {
+  --workspace-header-accent-surface: #332a20;
+  --workspace-header-accent-hover: #413323;
+  --workspace-header-accent-text: #e0be82;
+  --workspace-header-accent-border: #806b49;
+  --workspace-header-accent-focus: #c89b4d;
+}
+
+.workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header
+  :is(.workspace-beta-header-ai-options, .workspace-beta-windows-download):hover {
+  background: var(--workspace-header-accent-hover);
+  color: var(--workspace-header-accent-text);
+}
+
+.workspace-beta-functional-shell.workspace-beta-phase-one .workspace-beta-header
+  :is(.workspace-beta-header-ai-options, .workspace-beta-windows-download):focus-visible {
+  outline: 2px solid var(--workspace-header-accent-focus);
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .workspace-beta-functional-shell.workspace-beta-phase-one {
     --workspace-shell-rule-inset: 14px;
