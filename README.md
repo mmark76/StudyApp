@@ -235,7 +235,11 @@ the number of extracted chunks. Missing readable text or extraction errors block
 generation and are reported. After the user explicitly approves sending the
 complete selected text over multiple requests, every chunk is processed and
 the results are combined hierarchically. The result stays editable until saved;
-AI citations still need checking against the source. RAG-based targeted questions
+AI citations still need checking against the source. For the Workspace's single-PDF
+quick Summary **With AI**, a connected ChatGPT can instead receive the original
+PDF in one request after the explicit **Agree** disclosure; its 50 MB cap is
+independent of the text-extraction limits below. Ollama stays fully local.
+RAG-based targeted questions
 in AI Studio are under construction and unavailable. Generated TXT blobs are
 excluded from the JSON backup.
 

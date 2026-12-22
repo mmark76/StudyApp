@@ -1,6 +1,7 @@
 """Focused offline checks for the StudyApp Local ChatGPT-plan boundary."""
 from __future__ import annotations
 
+import base64
 import json
 import sys
 import tempfile
@@ -409,6 +410,52 @@ class LocalConnectionTests(unittest.TestCase):
             connection.ask_with_sources("Question", [{"sourceId": "S2", "documentTitle": "Bad.pdf", "page": 1, "text": "Text"}])
         with self.assertRaises(ChatGptConnectionError):
             connection.ask_with_sources("Question", [{"sourceId": "S1", "documentTitle": "Bad.pdf", "page": True, "text": "Text"}])
+
+    def test_pdf_endpoint_requires_local_origin_and_explicit_agree(self) -> None:
+        from server import Handler, CONNECTION
+        handler = object.__new__(Handler)
+        handler.path = "/api/chatgpt-plan/summarize-pdf"
+        with patch.object(handler, "_require_local_request", return_value=False), \
+             patch.object(CONNECTION, "summarize_pdf") as send:
+            handler.do_POST()
+            send.assert_not_called()
+        with patch.object(handler, "_require_local_request", return_value=True), \
+             patch.object(handler, "_read_json", return_value={"confirmExternalRequest": False}), \
+             patch.object(handler, "_connection_error") as reject, patch.object(CONNECTION, "summarize_pdf") as send:
+            handler.do_POST()
+            reject.assert_called_once()
+            send.assert_not_called()
+
+    def test_original_pdf_is_sent_once_with_exact_bytes_and_account_binding(self) -> None:
+        captured: dict = {}
+        original = b"%PDF-1.4\nsynthetic test document"
+        data = base64.b64encode(original).decode()
+        connection = ChatGptPlanConnection(MemoryVault({"planUsageAuthorized": True, "connectionId": "test-connection"}), Path(tempfile.mkdtemp()))
+        with patch.object(connection, "_models", return_value=[{"slug": "available-model", "displayName": "Available Model"}]), \
+             patch.object(connection, "_access_token", return_value="test-token"), \
+             patch("openai_connection.build_opener", return_value=FakeOpener(captured)) as opener:
+            connection.summarize_pdf("Example.pdf", data, 4, "en", "available-model", "test-connection")
+            opener.assert_called_once()
+        self.assertIs(captured["store"], False)
+        self.assertIs(captured["stream"], True)
+        self.assertEqual(captured["input"][1]["content"][0], {
+            "type": "input_file", "filename": "Example.pdf", "file_data": "data:application/pdf;base64," + data})
+        self.assertEqual(len(captured["input"][1]["content"]), 2)
+        with patch.object(connection, "_models") as models:
+            with self.assertRaises(ChatGptConnectionError):
+                connection.summarize_pdf("Example.pdf", data, 4, "en", "available-model", "changed-connection")
+            models.assert_not_called()
+
+    def test_original_pdf_rejects_bad_filename_data_and_page_count_before_network(self) -> None:
+        connection = ChatGptPlanConnection(MissingVault(), Path(tempfile.mkdtemp()))
+        data = base64.b64encode(b"%PDF-1.4\nSynthetic").decode()
+        with patch.object(connection, "_send_response") as send:
+            for filename, encoded, pages in [("../private.pdf", data, 1), ("source.txt", data, 1),
+                                             ("source.pdf", "not-base64", 1), ("source.pdf", base64.b64encode(b"not PDF").decode(), 1),
+                                             ("source.pdf", data, 0), ("source.pdf", data, True)]:
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.summarize_pdf(filename, encoded, pages, "en", "some-model", "connected")
+            send.assert_not_called()
 
     def test_complete_summary_uses_bounded_requests_without_storage_or_truncation(self) -> None:
         captured: dict = {}

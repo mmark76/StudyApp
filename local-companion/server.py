@@ -151,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
+            body = self._read_json(68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
             if path == "/api/local-update/install":
                 self._install_local_update(body)
                 return
@@ -293,6 +293,12 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("confirmExternalRequest") is not True:
                     raise ChatGptConnectionError("Confirm sending the selected excerpts before creating flashcards.")
                 self._json(CONNECTION.create_flashcards(body.get("passages"), body.get("language"), body.get("model")))
+                return
+            if path == "/api/chatgpt-plan/summarize-pdf":
+                if body.get("confirmExternalRequest") is not True:
+                    raise ChatGptConnectionError("Agree to sending the original PDF to ChatGPT first.")
+                self._json(CONNECTION.summarize_pdf(body.get("filename"), body.get("pdfBase64"),
+                    body.get("pages"), body.get("language"), body.get("model"), body.get("connectionId")))
                 return
             if path == "/api/chatgpt-plan/summarize-parts":
                 if body.get("confirmExternalRequest") is not True:
