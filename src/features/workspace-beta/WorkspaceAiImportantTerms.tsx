@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, generateChatGptPlanImportantTerms, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanImportantTerms, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseImportantTerms, importantTermsPrompt, sampleImportantTermExcerpts, saveGeneratedImportantTerms, type ImportantTermDraft } from "./generatedImportantTerms";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
@@ -59,8 +59,8 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
       const terms = parseImportantTerms(result.answer, passages);
       if (active.current === controller) setDraft({
         title: text(`Important terms: ${fileTitle}`, `Σημαντικοί όροι: ${fileTitle}`).slice(0, 200), terms });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported important terms. Check the file and selected AI, then try again.",
         "Δεν δημιουργήθηκαν τεκμηριωμένοι σημαντικοί όροι. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά."));
     } finally {

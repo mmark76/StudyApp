@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, generateChatGptPlanKeyPoints, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanKeyPoints, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseKeyPoints, keyPointsPrompt, sampleKeyPointExcerpts, saveGeneratedKeyPoints, type KeyPointDraft } from "./generatedKeyPoints";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
@@ -59,8 +59,8 @@ export function WorkspaceAiKeyPoints({ file, provider, model, connected, connect
       const points = parseKeyPoints(result.answer, passages);
       if (active.current === controller) setDraft({
         title: text(`Key points: ${fileTitle}`, `Βασικά σημεία: ${fileTitle}`).slice(0, 200), points });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported key points. Check the file and selected AI, then try again.",
         "Δεν δημιουργήθηκαν τεκμηριωμένα βασικά σημεία. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά."));
     } finally {

@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
-import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import {
@@ -103,8 +103,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         : await askLocalModel("ollama", { model, message: roadmapPrompt(language), agent: false, passages }, controller.signal);
       const sections = parseRoadmapResponse(result.answer, passages);
       if (active.current === controller) setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create a roadmap supported by the excerpts. Try another readable source or create it manually.",
         "Δεν δημιουργήθηκε χάρτης που να τεκμηριώνεται από τα αποσπάσματα. Δοκίμασε άλλη αναγνώσιμη πηγή ή συμπλήρωσέ τον χειροκίνητα."));
     } finally { if (active.current === controller) { active.current = null; setPending(false); } }

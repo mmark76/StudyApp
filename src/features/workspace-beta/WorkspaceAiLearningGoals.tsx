@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, generateChatGptPlanGoals, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanGoals, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseLearningGoals, learningGoalsPrompt, sampleGoalExcerpts, saveGeneratedLearningGoals, type LearningGoalDraft } from "./generatedLearningGoals";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
@@ -59,8 +59,8 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
       const goals = parseLearningGoals(result.answer, passages);
       if (active.current === controller) setDraft({
         title: text(`Learning goals: ${fileTitle}`, `Στόχοι μάθησης: ${fileTitle}`).slice(0, 200), goals });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported learning goals. Check the file and selected AI, then try again.",
         "Δεν δημιουργήθηκαν τεκμηριωμένοι στόχοι μάθησης. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά."));
     } finally {

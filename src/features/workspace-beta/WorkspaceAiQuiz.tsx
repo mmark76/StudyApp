@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseQuizDraft, quizPrompt, sampleQuizExcerpts, type GeneratedQuiz } from "../quiz/generatedQuiz";
 import { saveGeneratedQuiz } from "../quiz/generatedQuizRepository";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
@@ -60,8 +60,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       const questions = parseQuizDraft(result.answer, passages);
       if (active.current === controller) setDraft({ id: `quiz-${crypto.randomUUID()}`,
         title: text(`AI quiz: ${fileTitle}`, `Κουίζ AI: ${fileTitle}`).slice(0, 200), sourceTitle: fileTitle, questions });
-    } catch {
-      if (active.current === controller && !controller.signal.aborted) setError(text(
+    } catch (failure) {
+      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create a source-supported quiz. Check the file and selected AI, then try again.",
         "Δεν δημιουργήθηκε τεκμηριωμένο κουίζ. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά."));
     } finally {

@@ -21,7 +21,7 @@ import studyapp_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
 from credential_vault import CredentialVault
 from browser_session import BrowserSession
-from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptPlanConnection
+from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
 
 HOST = "127.0.0.1"
 PORT = 8767
@@ -106,6 +106,10 @@ class Handler(BaseHTTPRequestHandler):
         body = {"error": str(error), "setupRequired": isinstance(error, ChatGptConnectionSetupRequired)}
         if isinstance(error, ChatGptModelUnavailable):
             body["code"] = "model_unavailable"
+        elif isinstance(error, ChatGptProviderFailure):
+            body["code"] = error.diagnostic_code
+            if error.parameter is not None:
+                body["parameter"] = error.parameter
         self._json(body, HTTPStatus.BAD_REQUEST)
 
     def do_GET(self) -> None:  # noqa: N802
