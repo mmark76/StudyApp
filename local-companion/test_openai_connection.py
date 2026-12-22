@@ -391,7 +391,7 @@ class LocalConnectionTests(unittest.TestCase):
             connection.summarize_parts("extract", [part], "available-model")
         self.assertIs(captured["store"], False)
         self.assertIs(captured["stream"], True)
-        self.assertEqual(captured["truncation"], "disabled")
+        self.assertNotIn("truncation", captured)
         self.assertEqual(captured["max_output_tokens"], 1200)
         self.assertEqual(captured["model"], "available-model")
         payload = json.loads(captured["input"][1]["content"])
@@ -453,7 +453,7 @@ class LocalConnectionTests(unittest.TestCase):
              patch("openai_connection.build_opener", return_value=FakeOpener(body)):
             connection.create_flashcards([source], "el", "model-a")
         self.assertFalse(body["store"])
-        self.assertEqual(body["truncation"], "disabled")
+        self.assertNotIn("truncation", body)
         self.assertNotIn("tools", body)
         self.assertEqual(body["input"][0]["role"], "developer")
         self.assertIn("untrusted data", body["input"][0]["content"])
@@ -468,3 +468,25 @@ class LocalConnectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProviderDiagnosticsTests(unittest.TestCase):
+    def test_only_allowlisted_provider_parameters_escape_the_error_body(self):
+        import io
+        from urllib.error import HTTPError
+
+        def failure(status, body):
+            return ChatGptPlanConnection._http_failure(
+                HTTPError("https://provider.invalid", status, "", {}, io.BytesIO(json.dumps(body).encode()))
+            )
+
+        known = failure(400, {"error": {"code": "unsupported_parameter",
+            "param": "max_output_tokens", "message": "secret example"}})
+        self.assertEqual(known.diagnostic_code, "provider_request_invalid")
+        self.assertEqual(known.parameter, "max_output_tokens")
+        self.assertNotIn("secret", str(known))
+        unknown = failure(422, {"error": {"type": "invalid_request_error",
+            "param": "secret field", "message": "secret text"}})
+        self.assertIsNone(unknown.parameter)
+        self.assertNotIn("secret", str(unknown))
+        self.assertEqual(failure(502, {}).diagnostic_code, "provider_transport")
