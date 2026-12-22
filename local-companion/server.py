@@ -12,9 +12,10 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
+import local_update
 import studyapp_lm_study
 import studyapp_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
@@ -26,6 +27,9 @@ HOST = "127.0.0.1"
 PORT = 8767
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
+UPDATE_LOCK = Lock()
+UPDATE_HOME = os.environ.get("STUDYAPP_MANAGED_HOME")
+UPDATE_EXIT = 0
 CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
@@ -109,6 +113,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "Invalid local host."}, HTTPStatus.FORBIDDEN)
             return
         parsed = urlparse(self.path)
+        if parsed.path == "/api/local-update/version":
+            try:
+                self._json({"tag": local_update.read_tag(ROOT), "canInstall": bool(os.name == "nt" and UPDATE_HOME)})
+            except (OSError, local_update.UpdateError):
+                self._json({"canInstall": False})
+            return
         if parsed.path == "/api/chatgpt-plan/connection":
             self._json(CONNECTION.status())
             return
@@ -138,6 +148,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             body = self._read_json(120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
+            if path == "/api/local-update/install":
+                self._install_local_update(body)
+                return
             if path == "/api/local-model/ollama/models":
                 self._json(studyapp_ollama.models())
                 return
@@ -251,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not script.is_file():
                     raise ChatGptConnectionError("The optional connection setup script is unavailable.")
                 try:
-                    subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+                    subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-VenvPath", str((Path(UPDATE_HOME) if UPDATE_HOME else ROOT) / "local-companion" / ".chatgpt-plan-venv")], cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
                 except OSError as error:
                     raise ChatGptConnectionError("The Windows setup window could not be opened.") from error
                 self._json({"state": "SETUP_STARTED"})
@@ -289,6 +302,37 @@ class Handler(BaseHTTPRequestHandler):
         except ChatGptConnectionError as error:
             self._connection_error(error)
 
+    def _install_local_update(self, body: dict) -> None:
+        global UPDATE_EXIT
+        tag = body.get("tag")
+        if (
+            os.name != "nt" or not UPDATE_HOME or set(body) != {"tag"}
+            or not isinstance(tag, str) or not local_update.TAG.fullmatch(tag)
+            or self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("Sec-Fetch-Site") != "same-origin"
+            or self.headers.get_content_type() != "application/json"
+        ):
+            self._json({"error": "Update unavailable"}, HTTPStatus.FORBIDDEN)
+            return
+        if not UPDATE_LOCK.acquire(blocking=False):
+            self._json({"error": "Update already running"}, HTTPStatus.CONFLICT)
+            return
+        try:
+            if CONNECTION.status()["approvalState"] == "pending":
+                self._json({"error": "Finish or cancel ChatGPT approval first"}, HTTPStatus.CONFLICT)
+                return
+            local_update.stage_update(ROOT, Path(UPDATE_HOME), tag)
+            UPDATE_EXIT = local_update.RESTART
+            self.server.browser_session.stop()
+            try:
+                self._json({"ok": True})
+            finally:
+                Thread(target=self.server.shutdown, daemon=True).start()
+        except (OSError, ValueError, UnicodeError, local_update.UpdateError, local_update.BadZipFile):
+            self._json({"error": "The update could not be installed"}, HTTPStatus.BAD_GATEWAY)
+        finally:
+            UPDATE_LOCK.release()
+
     def do_DELETE(self) -> None:  # noqa: N802
         if not self._require_local_request():
             return
@@ -319,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", f"{content_type}; charset=utf-8" if content_type.startswith("text/") or content_type in {"application/javascript", "application/json"} else content_type)
         self.send_header("Content-Length", str(len(payload)))
+        if target.suffix == ".html":
+            self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
@@ -350,6 +396,9 @@ def main() -> int:
             print("Keep this Terminal running. You can minimize it, but do not close it.", flush=True)
             if os.environ.get("STUDYAPP_LOCAL_SUPPRESS_BROWSER") != "1":
                 webbrowser.open(f"http://{HOST}:{PORT}")
+            ready = os.environ.get("STUDYAPP_UPDATE_READY")
+            if ready:
+                Path(ready).touch(exist_ok=False)
             try:
                 server.serve_forever()
             finally:
@@ -367,7 +416,7 @@ def main() -> int:
         except UnicodeEncodeError:
             pass  # The English instructions above remain visible on legacy consoles.
         return 1
-    return 0
+    return UPDATE_EXIT
 
 
 if __name__ == "__main__":

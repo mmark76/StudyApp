@@ -17,6 +17,14 @@ function Test-VerifiedStudyAppProcess {
     if (-not $match.Success) { return $false }
     $script = if ($match.Groups['quoted'].Success) { $match.Groups['quoted'].Value } else { $match.Groups['plain'].Value }
     $expected = [IO.Path]::GetFullPath((Join-Path $Root 'local-companion\server.py'))
+    $rootScript = [string]::Equals([IO.Path]::GetFullPath($script), $expected, [StringComparison]::OrdinalIgnoreCase)
+    if (-not $rootScript) {
+        $marker = Join-Path $Root '.studyapp-versions\active'
+        if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { return $false }
+        $tag = (Get-Content -LiteralPath $marker -Raw).Trim()
+        if ($tag -notmatch '^v\d{1,9}\.\d{1,9}\.\d{1,9}$') { return $false }
+        $expected = [IO.Path]::GetFullPath((Join-Path $Root ".studyapp-versions\$tag\local-companion\server.py"))
+    }
     return [string]::Equals([IO.Path]::GetFullPath($script), $expected, [StringComparison]::OrdinalIgnoreCase) -and
         (Test-Path -LiteralPath $expected -PathType Leaf)
 }

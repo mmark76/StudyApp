@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test scripts/windows-local-stop-check.cjs
+      - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
 
   checks:
     name: Typecheck, test, and build
