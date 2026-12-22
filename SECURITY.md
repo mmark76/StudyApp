@@ -23,6 +23,15 @@ The browser/PWA AI Assistant has three modes:
 - ChatGPT App / MCP — inactive and marked Coming soon;
 - StudyApp AI — inactive and marked Coming soon.
 
+Windows Local Settings checks public GitHub release metadata without sending
+study data or credentials. Installation requires the explicit **Update** action,
+a same-origin JSON request to the loopback companion, a newer stable version,
+and the exact official Windows ZIP and published SHA-256 checksum. The updater
+limits downloads and extraction, stages into a separate version directory,
+and does not overwrite the current version or change user data. The launcher
+uses the existing Windows user's Python environment, not administrator rights,
+and retains the last working package if the new server cannot start.
+
 The separately started StudyApp Local edition has an optional fourth connection:
 ChatGPT plan use. It is deliberately outside the browser/PWA boundary. Its
 loopback-only companion stores the connection under the current Windows user

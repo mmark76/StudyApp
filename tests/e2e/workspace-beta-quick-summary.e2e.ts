@@ -97,7 +97,7 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   await page.route("**/api/local-model/ollama/ask", (route) => {
     localCalls += 1;
     expect(route.request().postDataJSON()).toEqual({ model: "offline-model",
-      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled",
+      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled", task: "sampled-summary",
       passages: [{ title: "biology.pdf", page: 1, text: sourceText }] });
     return route.fulfill({ json: { answer: JSON.stringify(answer) } });
   });
@@ -113,4 +113,29 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   expect(externalCalls).toBe(0);
   expect(localCalls).toBe(1);
   await expect(summary.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
+});
+
+test("quick ChatGPT summary identifies a rejected provider request without saving a draft", async ({ page }) => {
+  await page.route("**/api/local-model/ollama/models", (route) =>
+    route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
+  await page.route("**/api/chatgpt-plan/models", (route) =>
+    route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({
+    json: { connected: true, connectionState: "connected", planUsageAuthorized: true,
+      scope: "current-windows-user", preparationRequired: false, connectionId: "quick-summary-test" },
+  }));
+  await page.route("**/api/chatgpt-plan/summarize-parts", (route) =>
+    route.fulfill({ status: 400, json: { code: "provider_request_invalid", error: "private diagnostic" } }));
+  await page.goto("/#/workspace-beta");
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+  await openTools(page);
+  await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("ChatGPT did not accept the request format");
+  await expect(dialog.getByRole("alert")).not.toContainText("private diagnostic");
+  await expect(dialog.getByRole("button", { name: "Save summary", exact: true })).toHaveCount(0);
 });

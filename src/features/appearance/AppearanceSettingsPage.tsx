@@ -10,6 +10,7 @@ import {
   uiDensityOptions,
   type AppearanceSettings,
 } from "./appearanceSettings";
+import { LocalUpdateSettings } from "./LocalUpdateSettings";
 import { useAppearanceSettings } from "./useAppearanceSettings";
 
 const greekOptionCopy: Record<string, { label: string; description: string }> = {
@@ -85,6 +86,7 @@ export function AppearanceSettingsPage({
         <p>{text("Adjust colours, font, text size and spacing.", "Ρύθμισε χρώματα, γραμματοσειρά, μέγεθος και αποστάσεις.")}</p>
       </header>
 
+      {localEdition ? <LocalUpdateSettings /> : null}
       {localEdition ? <section className="content-panel appearance-settings-section">
         <h3>{text("Writer & Translator folder", "Φάκελος Writer & Translator")}</h3>
         <div className="field-label appearance-settings-row">

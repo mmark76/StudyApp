@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
@@ -50,8 +50,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
           agent: false, passages, pdfOverview: "sampled" }, controller.signal);
       const cards = readAiFlashcardDrafts(answer, passages);
       if (request.current === controller) setDraft({ cards, passages });
-    } catch {
-      if (request.current === controller) setError(text(
+    } catch (failure) {
+      if (request.current === controller) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported cards. Check that the selected file has readable text and the selected AI is available, then try again.",
         "Δεν δημιουργήθηκαν κάρτες τεκμηριωμένες από το υλικό. Έλεγξε αν το αρχείο έχει αναγνώσιμο κείμενο και αν το επιλεγμένο AI είναι διαθέσιμο και δοκίμασε ξανά."));
     } finally {

@@ -43,6 +43,30 @@ export class LocalCompanionError extends Error {
   }
 }
 
+/** Fixed messages only; never render upstream-provided diagnostics. */
+export function structuredChatGptError(
+  error: unknown,
+  text: (english: string, greek: string) => string,
+): string | undefined {
+  if (!(error instanceof LocalCompanionError)) return undefined;
+  switch (error.code) {
+    case "model_unavailable":
+      return text("This ChatGPT model isn't available. Choose another model and try again.",
+        "Αυτό το μοντέλο ChatGPT δεν είναι διαθέσιμο. Επίλεξε άλλο μοντέλο και δοκίμασε ξανά.");
+    case "provider_request_invalid":
+      return text("ChatGPT did not accept the request format for this tool. Try another model.",
+        "Το ChatGPT δεν δέχτηκε τη μορφή αιτήματος αυτού του εργαλείου. Δοκίμασε άλλο μοντέλο.");
+    case "provider_transport":
+      return text("ChatGPT couldn't be reached or is temporarily unavailable. Try again later.",
+        "Η επικοινωνία με το ChatGPT απέτυχε ή η υπηρεσία δεν είναι προσωρινά διαθέσιμη. Δοκίμασε αργότερα.");
+    case "provider_response_invalid":
+      return text("ChatGPT didn't return a complete usable response. Try again.",
+        "Το ChatGPT δεν επέστρεψε πλήρη, αξιοποιήσιμη απάντηση. Δοκίμασε ξανά.");
+    default:
+      return undefined;
+  }
+}
+
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const TEST_LOCAL_PORTS = new Set(["4173", "8876"]);
 
@@ -244,6 +268,20 @@ export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestio
   const result = await localPost(endpoint, direct ? { model: body.model, message: body.message } : body, signal);
   if (typeof result.answer !== "string" || !result.answer.trim()) throw new LocalCompanionError("The model returned no answer.");
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
+}
+
+export async function askOllamaSampledSummary(
+  body: Pick<LocalStudyQuestion, "model" | "message" | "passages">, signal: AbortSignal,
+) {
+  // Allow the companion to report its 15-minute inference timeout after setup.
+  const deadline = AbortSignal.timeout(920_000);
+  const result = await localPost("/api/local-model/ollama/ask",
+    { ...body, agent: false, pdfOverview: "sampled", task: "sampled-summary" },
+    AbortSignal.any([signal, deadline]));
+  if (typeof result.answer !== "string" || !result.answer.trim()) {
+    throw new LocalCompanionError("The model returned no sampled summary.", false, "sampled-summary-format");
+  }
+  return result.answer;
 }
 
 export function generateChatGptPlanFlashcards(

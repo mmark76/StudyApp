@@ -22,7 +22,7 @@ class ProgressAiSuggestionsTests(unittest.TestCase):
                 link.progress_suggestions(metrics, "el")
             self.assertFalse(body["store"])
             self.assertNotIn("tools", body)
-            self.assertEqual(body["truncation"], "disabled")
+            self.assertNotIn("truncation", body)
             self.assertEqual(json.loads(body["input"][1]["content"]), metrics)
             with patch.object(link, "_send_response") as send:
                 for invalid in [{**metrics, "history": []}, {**metrics, "days": True},

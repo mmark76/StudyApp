@@ -88,6 +88,35 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(json.loads(messages[0]["content"]), {"question": "Summarize", "sources": sources})
         self.assertEqual(len(sources), 5)
 
+    @patch.object(ollama, "request_runner")
+    def test_sampled_summary_has_its_own_schema_timeout_and_no_tools(self, runner):
+        runner.side_effect = [
+            {"cloud": {"disabled": True}}, {"capabilities": ["completion", "thinking"]},
+            {"cloud": {"disabled": True}}, {"message": {"content": '{"summary":"Summary [S1]","mainPoints":["Point [S1]"]}'}},
+        ]
+        request = {**self.payload, "task": "sampled-summary", "pdfOverview": "sampled",
+                   "passages": [{"title": "sample.pdf", "page": 2, "text": "Excerpt"}]}
+        reply = ollama.ask(request)
+        self.assertEqual(json.loads(reply["answer"])["mainPoints"], ["Point [S1]"])
+        self.assertEqual(reply["sources"][0]["id"], 1)
+        payload = runner.call_args.args[2]
+        self.assertEqual(runner.call_args.kwargs["timeout"], 900)
+        self.assertEqual(payload["format"]["properties"]["mainPoints"]["type"], "array")
+        self.assertIs(payload["think"], False)
+        self.assertNotIn("tools", payload)
+
+    @patch.object(ollama, "local_only", return_value=True)
+    @patch.object(ollama, "request_runner")
+    def test_summary_separates_timeout_from_incomplete_output(self, runner, _policy):
+        runner.side_effect = ollama.LocalModelTimeout()
+        with self.assertRaises(ollama.SampledSummaryTimeout):
+            ollama.sampled_summary(11435, "gemma3:4b", [], False)
+        self.assertNotIn("think", runner.call_args.args[2])
+        runner.side_effect = None
+        runner.return_value = {"message": {"content": "{}"}, "done_reason": "length"}
+        with self.assertRaises(ollama.SampledSummaryFormatError):
+            ollama.sampled_summary(11435, "gemma3:4b", [], False)
+
     def test_attachment_question_passes_selected_filenames_as_data(self):
         question = "Ποια PDF έχω επιλέξει;"
         for selected in ([], ["Μάθημα.pdf"]):

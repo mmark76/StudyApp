@@ -19,7 +19,7 @@ class CreateImportantTermsTests(unittest.TestCase):
                  patch("openai_connection.build_opener", return_value=FakeOpener(body)):
                 link.create_important_terms([passage], "el", "model-a")
             self.assertFalse(body["store"])
-            self.assertEqual(body["truncation"], "disabled")
+            self.assertNotIn("truncation", body)
             self.assertNotIn("tools", body)
             self.assertIn("untrusted data", body["input"][0]["content"])
             self.assertIn("Greek", body["input"][0]["content"])

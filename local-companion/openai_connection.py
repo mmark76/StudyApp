@@ -44,6 +44,13 @@ class ChatGptApprovalEnded(ChatGptConnectionError):
         self.outcome = outcome
 
 
+class ChatGptProviderFailure(ChatGptConnectionError):
+    def __init__(self, message: str, diagnostic_code: str, parameter: str | None = None) -> None:
+        super().__init__(message)
+        self.diagnostic_code = diagnostic_code
+        self.parameter = parameter
+
+
 class ChatGptModelUnavailable(ChatGptConnectionError):
     """The selected model is no longer in this account's current catalog."""
 
@@ -379,7 +386,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=1400, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=1400,
         )
 
     def ask(self, question: str, model: str | None = None) -> dict[str, str]:
@@ -460,7 +467,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=2400, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=2400,
         )
 
     def summarize_parts(self, phase: str, parts: Any, model: str | None = None) -> dict[str, str]:
@@ -511,7 +518,6 @@ class ChatGptPlanConnection:
             model=model,
             developer_instruction=instruction,
             max_output_tokens=1200,
-            disable_truncation=True,
         )
 
     def create_quiz(self, passages: Any, language: str, model: str | None = None) -> dict[str, str]:
@@ -543,11 +549,11 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=2600, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=2600,
         )
 
     def _send_response(self, prompt: str, model: str | None = None, developer_instruction: str | None = None,
-                       max_output_tokens: int | None = None, disable_truncation: bool = False) -> dict[str, str]:
+                       max_output_tokens: int | None = None) -> dict[str, str]:
         record = self._record()
         if not record.get("planUsageAuthorized"):
             raise ChatGptConnectionError("ChatGPT plan use was not approved. Disconnect and connect again.")
@@ -563,8 +569,7 @@ class ChatGptPlanConnection:
             messages.append({"role": "developer", "content": developer_instruction})
         messages.append({"role": "user", "content": prompt})
         payload: dict[str, Any] = {"model": selected_model, "input": messages, "store": False, "stream": True}
-        if disable_truncation:
-            payload["truncation"] = "disabled"
+        # The Responses API default rejects oversized input rather than truncating it.
         if max_output_tokens is not None:
             payload["max_output_tokens"] = max_output_tokens
         request = Request("https://api.openai.com/v1/responses", data=json.dumps(payload).encode("utf-8"), method="POST", headers={"Authorization": f"Bearer {self._access_token(record)}", "Content-Type": "application/json"})
@@ -590,10 +595,12 @@ class ChatGptPlanConnection:
             raise
         except HTTPError as error:
             raise self._http_failure(error) from error
-        except Exception as error:
-            raise ChatGptConnectionError("ChatGPT could not complete the submitted question. Check the connection and try again.") from error
+        except (OSError, TimeoutError) as error:
+            raise ChatGptProviderFailure("Could not reach ChatGPT.", "provider_transport") from error
+        except (ValueError, AttributeError) as error:
+            raise ChatGptProviderFailure("ChatGPT returned an invalid response.", "provider_response_invalid") from error
         if not completed or not chunks:
-            raise ChatGptConnectionError("ChatGPT did not return a complete answer. Try the question again.")
+            raise ChatGptProviderFailure("ChatGPT did not return a complete answer.", "provider_response_invalid")
         return {"answer": "".join(chunks)}
 
     def explain_review_card(self, card: Any, language: str, model: str) -> dict[str, str]:
@@ -611,7 +618,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps(card, ensure_ascii=False), model=model, developer_instruction=instruction,
-            max_output_tokens=320, disable_truncation=True,
+            max_output_tokens=320,
         )
 
     def _record(self) -> dict[str, Any]:
@@ -650,7 +657,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=1400, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=1400,
         )
 
     def _models(self, record: dict[str, Any]) -> list[dict[str, str]]:
@@ -704,7 +711,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=1400, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=1400,
         )
 
     def _access_token(self, record: dict[str, Any]) -> str:
@@ -756,7 +763,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps(clean), developer_instruction=instruction,
-            max_output_tokens=350, disable_truncation=True,
+            max_output_tokens=350,
         )
 
     @staticmethod
@@ -810,7 +817,7 @@ class ChatGptPlanConnection:
         )
         return self._send_response(
             json.dumps({"excerpts": selected}, ensure_ascii=False), model=model,
-            developer_instruction=instruction, max_output_tokens=2450, disable_truncation=True,
+            developer_instruction=instruction, max_output_tokens=2450,
         )
 
     def _returning_hints(self, client_id: str) -> dict[str, str]:
@@ -877,15 +884,21 @@ class ChatGptPlanConnection:
     @staticmethod
     def _http_failure(error: HTTPError) -> ChatGptConnectionError:
         try:
-            body = json.loads(error.read().decode("utf-8"))
+            body = json.loads(error.read(8192).decode("utf-8"))
             detail = body.get("error", body) if isinstance(body, dict) else {}
             code = detail.get("code", "") if isinstance(detail, dict) else ""
             message = detail.get("message", "") if isinstance(detail, dict) else ""
+            parameter = detail.get("param") if isinstance(detail, dict) else None
+            kind = detail.get("type") if isinstance(detail, dict) else None
+            code = code if isinstance(code, str) else ""
         except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
             code = ""
             message = ""
+            parameter = kind = None
         finally:
             error.close()
+        if code in {"model_not_found", "model_not_available"}:
+            return ChatGptModelUnavailable("The selected ChatGPT model is unavailable for this request.")
         if code == "subscription_sharing_user_not_eligible":
             return ChatGptConnectionError("This ChatGPT account is not eligible for plan use with StudyApp Local.")
         if code in {"subscription_sharing_usage_limit_exceeded", "subscription_sharing_usage_unavailable"} or error.code == 503:
@@ -898,4 +911,12 @@ class ChatGptPlanConnection:
                                   or isinstance(message, str) and ("context window" in message.lower()
                                       or "maximum context length" in message.lower())):
             return ChatGptConnectionError("The selected ChatGPT model's context window was exceeded.")
+        if error.code in {400, 422}:
+            fields = ("input", "input[0].role", "model", "max_output_tokens", "truncation", "store", "stream")
+            field = parameter if parameter in fields else None
+            if (kind == "invalid_request_error" or code in {"unsupported_parameter", "unsupported_value",
+                    "invalid_value", "unknown_parameter", "invalid_request_error"}):
+                return ChatGptProviderFailure("ChatGPT rejected the request format.", "provider_request_invalid", field)
+        if error.code in {408, 429} or 500 <= error.code < 600:
+            return ChatGptProviderFailure("ChatGPT is temporarily unavailable.", "provider_transport")
         return ChatGptConnectionError("ChatGPT could not complete the submitted question. Check the connection and try again.")
