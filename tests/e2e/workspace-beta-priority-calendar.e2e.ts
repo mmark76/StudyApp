@@ -42,10 +42,10 @@ for (const { width, theme } of [{ width: 1440, theme: "light" }, { width: 320, t
     await expect(calendar).toBeFocused();
     await expect(summary).toContainText("Read chapter 3");
 
-    const hide = page.getByRole("button", { name: "Hide Timeline panel" });
+    const hide = page.getByRole("button", { name: "Hide sources panel" });
     await hide.press("Enter");
     await expect(calendar).toBeHidden();
-    const restore = page.getByRole("button", { name: "Show Timeline panel" });
+    const restore = page.getByRole("button", { name: "Show sources panel" });
     await expect(restore).toBeFocused();
     await restore.press("Space");
     await expect(calendar).toBeVisible();

@@ -330,7 +330,7 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
     name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
   });
   await openTools(page);
-  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Flashcards", exact: true }).click();
   const flashcards = page.getByRole("dialog", { name: "Flashcards", exact: true });
   await flashcards.getByRole("button", { name: "With AI", exact: true }).click();
   const create = flashcards.getByRole("button", { name: "Create flashcards with AI" });
@@ -391,7 +391,7 @@ test("selected Ollama creates flashcard draft without sending selected files to 
     name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(quote),
   });
   await openTools(page);
-  await tools.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Flashcards", exact: true }).click();
   const flashcards = page.getByRole("dialog", { name: "Flashcards", exact: true });
   await flashcards.getByRole("button", { name: "With AI", exact: true }).click();
   await flashcards.getByRole("button", { name: "Create flashcards with AI" }).click();
