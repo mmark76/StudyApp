@@ -96,13 +96,18 @@ library records, IndexedDB content, AI prompts or generated study material.
 
 ## General boundaries
 
-For the Local sampled Ollama summary only, the companion requests separate
-structured text and source ID arrays constrained to the selected excerpt IDs.
-It validates the returned structure and references before rendering the
-existing citation markers; no source IDs are synthesized or substituted.
-Incomplete results, invalid structure and invalid references receive distinct
-messages. The 15-minute timeout, local-only boundary and explicit review/save
-are unchanged.
+For the Local full-document Ollama summary, the companion processes every
+readable chunk in bounded sequential batches (up to six 1000-character chunks
+per initial request), then combines compact intermediate summaries locally.
+Each step has a 15-minute timeout, and the complete job can take considerably
+longer. Intermediate outputs are bounded to 600 tokens; the final response
+may use up to 1400. Structured source IDs are constrained to the exact original
+chunks in each request; combinations can cite only references present in their
+validated inputs. No source ID is synthesized or substituted. Coverage means
+every readable chunk was processed, not that every detail or claim is
+guaranteed correct. Cancellation stops scheduling further requests; the
+in-flight local inference may finish. There is no sampled or cloud fallback,
+no automatic save, and no new external transfer.
 
 Summary and Main Points reads only sources selected by the user. In StudyApp
 Local, it checks the 50 MB per-file and per-job defaults, shows complete page,

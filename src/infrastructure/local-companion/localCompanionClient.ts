@@ -270,6 +270,31 @@ export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestio
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
 
+export interface LocalSummaryPart {
+  text: string;
+  sourceIds: number[];
+  location?: string;
+}
+
+export interface LocalSummaryRequest {
+  phase: "extract" | "combine";
+  parts: LocalSummaryPart[];
+  final: boolean;
+}
+
+export async function summarizeOllamaDocumentParts(
+  body: LocalSummaryRequest & { model: string; language: "en" | "el" }, signal: AbortSignal,
+) {
+  // One bounded inference receives a fresh deadline; there is no 15-minute
+  // deadline for the entire multi-batch document.
+  const result = await localPost("/api/local-model/ollama/summarize-parts", body,
+    AbortSignal.any([signal, AbortSignal.timeout(920_000)]));
+  if (typeof result.answer !== "string" || !result.answer.trim()) {
+    throw new LocalCompanionError("The model returned no local summary.", false, "sampled-summary-incomplete");
+  }
+  return result.answer;
+}
+
 export async function askOllamaSampledSummary(
   body: Pick<LocalStudyQuestion, "model" | "message" | "passages">, signal: AbortSignal,
 ) {

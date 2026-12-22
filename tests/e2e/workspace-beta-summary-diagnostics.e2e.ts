@@ -7,16 +7,17 @@ const failures = [
   ["sampled-summary-incomplete", "Ollama stopped without returning a complete summary."],
   ["sampled-summary-format", "Ollama returned a summary in an invalid format."],
   ["sampled-summary-citations", "Ollama returned missing or invalid source references."],
+  ["local-summary-provider", "Ollama could not complete a local summary request."],
 ] as const;
 
 for (const [code, message] of failures) {
-  test(`sampled summary displays ${code} without saving`, async ({ page }) => {
+  test(`complete local summary displays ${code} without saving`, async ({ page }) => {
     let calls = 0;
     await page.route("**/api/local-model/ollama/models", (route) =>
       route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
-    await page.route("**/api/local-model/ollama/ask", (route) => {
+    await page.route("**/api/local-model/ollama/summarize-parts", (route) => {
       calls += 1;
-      expect(route.request().postDataJSON().message).toContain("sourceIds");
+      expect(route.request().postDataJSON()).toMatchObject({ phase: "extract", final: true, parts: [{ sourceIds: [1] }] });
       return route.fulfill({ status: 502, json: { code, error: "Synthetic provider detail must not be shown" } });
     });
     await page.goto("/#/workspace-beta");

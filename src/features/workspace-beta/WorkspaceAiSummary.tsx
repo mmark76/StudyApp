@@ -1,8 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askOllamaSampledSummary, LocalCompanionError, structuredChatGptError, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
+import { summarizeOllamaDocumentParts, LocalCompanionError, structuredChatGptError, summarizeCompleteDocumentParts } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
-import { localSampleSummaryPrompt, makeLocalSummarySample, readLocalSampleSummary } from "../summary/localSampleSummary";
+import { generateLocalCompleteSummary, LOCAL_COMPLETE_SUMMARY_LIMITS } from "../summary/localCompleteSummary";
 import { saveSummary, type SummaryDraft } from "../summary/summaryService";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
@@ -22,6 +22,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<SummaryProgress | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [cancelled, setCancelled] = useState(false);
@@ -34,6 +35,13 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   }, [provider, model, connected, connectionId, file]);
   useEffect(() => { setDraft(null); setMessage(""); setError(""); setCancelled(false); }, [file, provider, connectionId, connected, model]);
 
+  useEffect(() => {
+    if (!pending) return;
+    const start = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending]);
+
   const supported = file && isLocalStudyFileName(file.name);
   const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
 
@@ -45,13 +53,14 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setPending(true);
     setDraft(null);
     setProgress(null);
+    setElapsed(0);
     setMessage("");
     setError("");
     setCancelled(false);
     let extracted = false;
     try {
       const fileTitle = file.name.slice(0, 240);
-      const limits = local ? { ...DEFAULT_SUMMARY_LIMITS, maxChunkCharacters: 1000 } : DEFAULT_SUMMARY_LIMITS;
+      const limits = local ? LOCAL_COMPLETE_SUMMARY_LIMITS : DEFAULT_SUMMARY_LIMITS;
       const report = (next: SummaryProgress) => { if (active.current === controller) setProgress(next); };
       const job = await prepareCompleteSummary([{ kind: "file", file: {
         id: "workspace-summary-source", title: fileTitle, fileName: file.name,
@@ -65,21 +74,13 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       }
       extracted = true;
       if (local) {
-        const { passages, sources } = makeLocalSummarySample(job.chunks);
-        setProgress({ phase: "summarize", completed: 0, total: 1 });
-        const answer = await askOllamaSampledSummary({ model, message: localSampleSummaryPrompt(language),
-          passages }, controller.signal);
-        controller.signal.throwIfAborted();
-        let value: ReturnType<typeof readLocalSampleSummary>;
-        try {
-          value = readLocalSampleSummary(answer, sources);
-        } catch {
-          throw new LocalCompanionError("The sampled summary had an invalid format or citations.", false, "sampled-summary-format");
-        }
+        const generated = await generateLocalCompleteSummary(job,
+          (request) => summarizeOllamaDocumentParts({ ...request, model, language }, controller.signal),
+          report, controller.signal);
         if (active.current === controller) setDraft({
-          label: text(`Sampled summary: ${passages.length} of ${job.chunks.length} readable excerpts, not a full-document summary.`,
-            `Δειγματοληπτική περίληψη: ${passages.length} από ${job.chunks.length} αναγνώσιμα αποσπάσματα, όχι περίληψη ολόκληρου του αρχείου.`),
-          value: { ...value, sources, title: text(`Sampled summary: ${fileTitle}`, `Δειγματοληπτική περίληψη: ${fileTitle}`).slice(0, 200) },
+          label: text(`All ${job.coverage.length} readable pages or sections (${job.chunks.length} chunks) were processed locally. Review the draft against the source.`,
+            `Επεξεργάστηκαν τοπικά και οι ${job.coverage.length} αναγνώσιμες σελίδες ή ενότητες (${job.chunks.length} αποσπάσματα). Έλεγξε το πρόχειρο σε σχέση με την πηγή.`),
+          value: { ...generated, title: text(`Summary: ${fileTitle}`, `Περίληψη: ${fileTitle}`).slice(0, 200) },
         });
         return;
       }
@@ -111,8 +112,11 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
         setError(`${chatGptError} ${text("No draft was saved.", "Δεν αποθηκεύτηκε πρόχειρο.")}`);
       } else if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
           || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
-        setError(text("Ollama did not finish within 15 minutes. Try a faster local model. No draft was saved.",
-          "Το Ollama δεν ολοκλήρωσε την περίληψη μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+        setError(text("Ollama did not finish one summary step within 15 minutes. Try a faster local model. No draft was saved.",
+          "Το Ollama δεν ολοκλήρωσε ένα στάδιο της περίληψης μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (local && failure instanceof LocalCompanionError && failure.code === "local-summary-provider") {
+        setError(text("Ollama could not complete a local summary request. Check the local runner and selected model. No draft was saved.",
+          "Το Ollama δεν ολοκλήρωσε ένα τοπικό αίτημα περίληψης. Έλεγξε ότι εκτελείται το Ollama και το επιλεγμένο μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else if (local && failure instanceof LocalCompanionError && failure.code === "sampled-summary-incomplete") {
         setError(text("Ollama stopped without returning a complete summary. Try again or choose another local model. No draft was saved.",
           "Το Ollama σταμάτησε χωρίς να επιστρέψει πλήρη περίληψη. Δοκίμασε ξανά ή επίλεξε άλλο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
@@ -155,16 +159,26 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
-        : provider === "ollama" ? text("Ollama receives up to five sampled excerpts on this computer.", "Το Ollama λαμβάνει έως πέντε αποσπάσματα σε αυτόν τον υπολογιστή.")
+        : provider === "ollama" ? text("Ollama processes all readable text on this computer in batches. Large documents may take a long time.", "Το Ollama επεξεργάζεται όλο το αναγνώσιμο κείμενο σε ομάδες στον υπολογιστή σου. Τα μεγάλα έγγραφα μπορεί να χρειαστούν αρκετό χρόνο.")
         : text("ChatGPT receives all extracted readable text from this file only after you confirm.", "Το ChatGPT λαμβάνει όλο το αναγνώσιμο κείμενο από αυτό το αρχείο μόνο αφού επιβεβαιώσεις.")}</p>
     </>}
     {pending && <>
       <p role="status">{progress?.phase === "extract" ? text("Reading the selected file locally…", "Ανάγνωση του αρχείου τοπικά…")
+        : provider === "ollama" && progress?.phase === "summarize"
+          ? text(`Preparing a draft summary… Local batches: ${progress.completed}/${progress.total} completed (${progress.total - progress.completed} remaining).`,
+            `Δημιουργία πρόχειρης περίληψης… Τοπικές ομάδες: ${progress.completed}/${progress.total} ολοκληρώθηκαν (${progress.total - progress.completed} απομένουν).`)
+        : provider === "ollama" && progress?.phase === "combine"
+          ? text(`Combining local summaries: ${progress.completed}/${progress.total} groups completed in this pass.`,
+            `Σύνθεση τοπικών περιλήψεων: ${progress.completed}/${progress.total} ομάδες ολοκληρώθηκαν σε αυτό το στάδιο.`)
         : text("Preparing a draft summary…", "Δημιουργία πρόχειρης περίληψης…")}</p>
+      {provider === "ollama" && <p>{text("Elapsed", "Χρόνος που πέρασε")}: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</p>}
       <button type="button" className="button secondary" onClick={() => {
         active.current?.abort(); active.current = null; setPending(false);
         setCancelled(true);
-        setMessage(text("Cancelled. Any text already sent cannot be recalled. Nothing was saved.", "Ακυρώθηκε. Τυχόν κείμενο που έχει σταλεί δεν ανακαλείται. Δεν αποθηκεύτηκε τίποτα."));
+        setMessage(provider === "ollama"
+          ? text("Cancelled. No further local batches will run; the current model request may still be finishing. Nothing was saved.",
+            "Ακυρώθηκε. Δεν θα εκτελεστούν άλλες τοπικές ομάδες· το τρέχον αίτημα του μοντέλου μπορεί ακόμη να ολοκληρώνεται. Δεν αποθηκεύτηκε τίποτα.")
+          : text("Cancelled. Any text already sent cannot be recalled. Nothing was saved.", "Ακυρώθηκε. Τυχόν κείμενο που έχει σταλεί δεν ανακαλείται. Δεν αποθηκεύτηκε τίποτα."));
       }}>{text("Cancel summary", "Ακύρωση περίληψης")}</button>
     </>}
     {message && <p role="status">{message}</p>}

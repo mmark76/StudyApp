@@ -355,9 +355,11 @@ In the Windows Local Summary dialog, **With AI** prepares the selected file imme
 The mode choices disappear during AI work; a failed or cancelled run can be retried.
 Close and reopen the tool to return to the manual workflow. ChatGPT still asks
 for consent before transfer; the resulting draft is saved only by an explicit action.
-The sampled Ollama summary validates structured source references against the
-selected local excerpts and distinguishes incomplete, malformed and
-invalid-reference results. Drafts are not saved automatically.
+Ollama processes all readable text locally in bounded batches, then combines
+the drafts; every result uses validated original source references. Large
+documents may take considerably longer than a single request. Coverage means
+every readable chunk was processed, not that every detail is guaranteed
+correct. No sampled fallback or automatic save.
 
 The Workspace menu consolidates supporting information into Installation & Update Guide, User Guide, and Privacy & Analytics. The existing guide and legal routes remain available; the manual import instructions and analytics disclosure also appear in their respective combined guides. Server stop and ZIP release actions remain separate controls.
 

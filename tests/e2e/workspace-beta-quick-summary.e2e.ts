@@ -14,7 +14,7 @@ const file = { name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from(
 test("quick summaries reuse the selected file and require specific ChatGPT consent before saving", async ({ page }) => {
   const calls: unknown[] = [];
   let ollamaCalls = 0;
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
+  await page.route("**/api/local-model/ollama/summarize-parts", async (route) => {
     ollamaCalls += 1;
     await route.abort();
   });
@@ -87,26 +87,31 @@ test("quick summaries reuse the selected file and require specific ChatGPT conse
   await expect(toolDialog.locator("iframe")).toHaveAttribute("src", "/#/summary?workspace=beta");
 });
 
-test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async ({ page }) => {
-  let externalCalls = 0;
-  let localCalls = 0;
+test("quick Ollama summary processes all PDF pages and combines without ChatGPT or sampling", async ({ page }) => {
+  let externalCalls = 0, sampledCalls = 0;
+  const requests: { model: string; language: string; phase: string; final: boolean; parts: { text: string; sourceIds: number[]; location?: string }[] }[] = [];
   const pdf = await PDFDocument.create();
-  const pdfPage = pdf.addPage();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  pdfPage.drawText(sourceText, { x: 20, y: 700, size: 12, font });
+  const texts = Array.from({ length: 8 }, (_, index) => `Synthetic topic ${index + 1}: ${sourceText}`);
+  for (const text of texts) pdf.addPage().drawText(text, { x: 20, y: 700, size: 12, font });
   const pdfFile = { name: "biology.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) };
   await page.route("**/api/chatgpt-plan/summarize-parts", (route) => {
-    externalCalls += 1;
-    return route.abort();
+    externalCalls += 1; return route.abort();
+  });
+  await page.route("**/api/local-model/ollama/ask", (route) => {
+    sampledCalls += 1; return route.abort();
   });
   await page.route("**/api/local-model/ollama/models", (route) =>
     route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
-  await page.route("**/api/local-model/ollama/ask", (route) => {
-    localCalls += 1;
-    expect(route.request().postDataJSON()).toEqual({ model: "offline-model",
-      message: expect.stringContaining("This is a sampled summary"), agent: false, pdfOverview: "sampled", task: "sampled-summary",
-      passages: [{ title: "biology.pdf", page: 1, text: sourceText }] });
-    return route.fulfill({ json: { answer: JSON.stringify(answer) } });
+  await page.route("**/api/local-model/ollama/summarize-parts", (route) => {
+    const request = route.request().postDataJSON();
+    requests.push(request);
+    expect(request.model).toBe("offline-model");
+    expect(request.language).toBe("en");
+    const ids = request.parts.flatMap((part: { sourceIds: number[] }) => part.sourceIds);
+    return route.fulfill({ json: { answer: JSON.stringify({
+      summary: `Details [S${ids[0]}] [S${ids.at(-1)}]`, mainPoints: [`Point [S${ids[0]}]`],
+    }) } });
   });
   await page.goto("/#/workspace-beta");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
@@ -116,9 +121,19 @@ test("quick Ollama summary is labeled as sampled and never uses ChatGPT", async 
   const toolDialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   const summary = toolDialog.getByRole("region", { name: "AI summary", exact: true });
-  await expect(summary.getByText("Sampled summary: 1 of 1 readable excerpts, not a full-document summary.")).toBeVisible();
+  await expect(summary.getByText("All 8 readable pages or sections (8 chunks) were processed locally.")).toBeVisible();
   expect(externalCalls).toBe(0);
-  expect(localCalls).toBe(1);
+  expect(sampledCalls).toBe(0);
+  expect(requests.map(({ phase, final }) => ({ phase, final }))).toEqual([
+    { phase: "extract", final: false }, { phase: "extract", final: false }, { phase: "combine", final: true },
+  ]);
+  expect(requests.slice(0, 2).flatMap(({ parts }) => parts.map(({ text }) => text))).toEqual(texts);
+  expect(requests.slice(0, 2).flatMap(({ parts }) => parts.flatMap(({ sourceIds }) => sourceIds))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  await expect(summary.getByText("Details [S1] [S8]", { exact: true })).toBeVisible();
+  await summary.getByText("Source references", { exact: true }).click();
+  await expect(summary.getByText("[S1] biology.pdf · page 1 · excerpt 1", { exact: true })).toBeVisible();
+  await expect(summary.getByText("[S8] biology.pdf · page 8 · excerpt 8", { exact: true })).toBeVisible();
+  await expect(summary.getByRole("button", { name: "Save summary", exact: true })).toBeVisible();
   await expect(summary.getByRole("button", { name: "Create summary with AI" })).toHaveCount(0);
   await expect(summary.getByRole("button", { name: "Retry summary" })).toHaveCount(0);
   await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
@@ -159,7 +174,7 @@ test("AI summary is a single choice while generation is running and cancellation
   const held = new Promise<void>((resolve) => { releaseRequest = resolve; });
   await page.route("**/api/local-model/ollama/models", (route) =>
     route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
+  await page.route("**/api/local-model/ollama/summarize-parts", async (route) => {
     signalRequest();
     await held;
     await route.fulfill({ json: { answer: JSON.stringify(answer) } }).catch(() => undefined);
