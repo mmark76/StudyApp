@@ -246,6 +246,20 @@ export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestio
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
 
+export async function askOllamaSampledSummary(
+  body: Pick<LocalStudyQuestion, "model" | "message" | "passages">, signal: AbortSignal,
+) {
+  // Allow the companion to report its 15-minute inference timeout after setup.
+  const deadline = AbortSignal.timeout(920_000);
+  const result = await localPost("/api/local-model/ollama/ask",
+    { ...body, agent: false, pdfOverview: "sampled", task: "sampled-summary" },
+    AbortSignal.any([signal, deadline]));
+  if (typeof result.answer !== "string" || !result.answer.trim()) {
+    throw new LocalCompanionError("The model returned no sampled summary.", false, "sampled-summary-format");
+  }
+  return result.answer;
+}
+
 export function generateChatGptPlanFlashcards(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
 ): Promise<ChatGptPlanAnswer> {
