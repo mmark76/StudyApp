@@ -37,7 +37,9 @@ and retains the last working package if the new server cannot start.
 The separately started StudyApp Local edition has an optional fourth connection:
 ChatGPT plan use. It is deliberately outside the browser/PWA boundary. Its
 loopback-only companion stores the connection under the current Windows user
-with DPAPI and sends only an explicitly submitted question. It neither receives
+with DPAPI and sends explicitly submitted questions; the Talk Bar may include
+recent turns only after an explicit per-session history opt-in for the same
+current connection. It neither receives
 nor automatically reads Library/IndexedDB material. No PWA real AI request,
 credit purchase or charge is enabled.
 
@@ -72,7 +74,13 @@ The model picker receives only the signed-in account's displayable model names
 and slugs from the companion. OAuth credentials remain in protected Windows
 storage. The companion rejects a selected model missing from the account's
 current catalog before sending the question to OpenAI. The ChatGPT composer
-accepts explicitly submitted questions. The companion rejects the former
+accepts explicitly submitted questions. Its optional prior-turn replay requires
+explicit consent, matches the connection ID against the protected record,
+validates at most four complete question/answer pairs and a total of 6,000
+characters, and assigns user/assistant roles itself. Declining or turning off
+consent sends only the current question. History is session-only and isolated
+by provider; no source or tool data travels in the cloud history. The companion
+rejects the former
 `ask-with-sources` route. Direct requests use `store: false` and the answer
 remains in the active page state.
 

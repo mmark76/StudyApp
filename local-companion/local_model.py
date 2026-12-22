@@ -16,6 +16,29 @@ class LocalModelError(Exception):
 class LocalModelTimeout(LocalModelError):
     pass
 
+MAX_CONVERSATION_TURNS = 4
+MAX_CONVERSATION_CHARACTERS = 6_000
+
+
+def conversation_messages(history: object) -> list[dict[str, str]]:
+    """Validate bounded ordinary question/answer pairs and assign trusted roles."""
+    if history is None:
+        return []
+    if not isinstance(history, list) or not 1 <= len(history) <= MAX_CONVERSATION_TURNS:
+        raise LocalModelError("The conversation context is invalid or too long.")
+    messages = []
+    total = 0
+    for turn in history:
+        if (not isinstance(turn, dict) or set(turn) != {"question", "answer"}
+                or any(not isinstance(value, str) or not value.strip() for value in turn.values())):
+            raise LocalModelError("The conversation context is invalid or too long.")
+        total += len(turn["question"]) + len(turn["answer"])
+        if total > MAX_CONVERSATION_CHARACTERS:
+            raise LocalModelError("The conversation context is invalid or too long.")
+        messages.extend([{"role": "user", "content": turn["question"]},
+                         {"role": "assistant", "content": turn["answer"]}])
+    return messages
+
 
 def request_runner(port: int, path: str, body: dict | None = None, *, timeout: int = 20) -> dict:
     # HTTPConnection does not use environment proxies or follow redirects.
@@ -89,11 +112,12 @@ def lm_studio_reply(body: dict) -> dict:
     message = body.get("message")
     if not isinstance(model, str) or not isinstance(message, str) or not message.strip() or len(message) > 4_000:
         raise LocalModelError("Select a model and enter a valid question.")
+    history = conversation_messages(body.get("conversationHistory"))
     if model not in loaded_lm_studio_models():
         raise LocalModelError("This model is no longer loaded in LM Studio.")
     result = request_runner(1234, "/v1/chat/completions", {
         "model": model,
-        "messages": [{"role": "user", "content": message}],
+        "messages": [*history, {"role": "user", "content": message}],
         "max_tokens": 512,
         "stream": False,
     })

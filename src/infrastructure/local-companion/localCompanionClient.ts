@@ -159,10 +159,15 @@ export function removeChatGptPlanConnection(): Promise<ChatGptPlanConnectionStat
   });
 }
 
-export function askChatGptPlan(question: string, model?: string, signal?: AbortSignal): Promise<ChatGptPlanAnswer> {
+export type TalkContextTurn = { question: string; answer: string };
+export type ApprovedTalkContext = { turns: TalkContextTurn[]; connectionId: string };
+
+export function askChatGptPlan(question: string, model?: string, signal?: AbortSignal, context?: ApprovedTalkContext): Promise<ChatGptPlanAnswer> {
   return request("/api/chatgpt-plan/ask", {
     method: "POST", signal,
-    body: JSON.stringify({ confirmExternalRequest: true, question, ...(model ? { model } : {}) }),
+    body: JSON.stringify({ confirmExternalRequest: true, question, ...(model ? { model } : {}),
+      ...(context?.turns.length ? { conversationHistory: context.turns,
+        confirmConversationHistory: true, connectionId: context.connectionId } : {}) }),
   });
 }
 
@@ -190,6 +195,7 @@ export interface LocalStudyQuestion {
   selectedPdfs?: string[];
   webQuery?: string;
   confirmWeb?: true;
+  conversationHistory?: TalkContextTurn[];
 }
 
 function localPost(path: string, body: object, signal?: AbortSignal) {
@@ -265,7 +271,8 @@ function isStudySource(value: unknown): value is LocalStudySource {
 export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestion, signal: AbortSignal) {
   const direct = runner === "lm-studio" && !body.agent && !body.passages.length && !body.webQuery && !body.selectedPdfs;
   const endpoint = `/api/local-model/${runner}/${runner === "ollama" || direct ? "ask" : "study"}`;
-  const result = await localPost(endpoint, direct ? { model: body.model, message: body.message } : body, signal);
+  const result = await localPost(endpoint, direct ? { model: body.model, message: body.message,
+    ...(body.conversationHistory?.length ? { conversationHistory: body.conversationHistory } : {}) } : body, signal);
   if (typeof result.answer !== "string" || !result.answer.trim()) throw new LocalCompanionError("The model returned no answer.");
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }

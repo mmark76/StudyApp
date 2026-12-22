@@ -18,6 +18,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from credential_vault import CredentialVault, CredentialVaultError
+from local_model import LocalModelError, conversation_messages
 
 AUTHORIZATION_ENDPOINT = "https://auth.openai.com/api/accounts/authorize"
 TOKEN_ENDPOINT = "https://auth.openai.com/api/accounts/oauth/token"
@@ -389,10 +390,20 @@ class ChatGptPlanConnection:
             developer_instruction=instruction, max_output_tokens=1400,
         )
 
-    def ask(self, question: str, model: str | None = None) -> dict[str, str]:
+    def ask(self, question: str, model: str | None = None, history: object = None,
+            confirm_history: object = None, connection_id: object = None) -> dict[str, str]:
         if not isinstance(question, str) or not question.strip() or len(question) > 12_000:
             raise ChatGptConnectionError("Provide a question of up to 12,000 characters.")
-        return self._send_response(question.strip(), model=model)
+        if history is None:
+            return self._send_response(question.strip(), model=model)
+        if confirm_history is not True or not isinstance(connection_id, str) or not 0 < len(connection_id) <= 128:
+            raise ChatGptConnectionError("Approve conversation context for the current ChatGPT connection.")
+        try:
+            messages = conversation_messages(history)
+        except LocalModelError as error:
+            raise ChatGptConnectionError("The conversation context is invalid or too long.") from error
+        return self._send_response(question.strip(), model=model, prior_messages=messages,
+                                   expected_connection_id=connection_id)
 
     def ask_with_sources(self, question: str, passages: Any, model: str | None = None) -> dict[str, str]:
         if not isinstance(question, str) or not question.strip() or len(question) > 12_000:
@@ -553,8 +564,11 @@ class ChatGptPlanConnection:
         )
 
     def _send_response(self, prompt: str, model: str | None = None, developer_instruction: str | None = None,
-                       max_output_tokens: int | None = None) -> dict[str, str]:
+                       max_output_tokens: int | None = None, prior_messages: list[dict[str, str]] | None = None,
+                       expected_connection_id: str | None = None) -> dict[str, str]:
         record = self._record()
+        if expected_connection_id is not None and record.get("connectionId") != expected_connection_id:
+            raise ChatGptConnectionError("The ChatGPT connection changed. Send the question again.")
         if not record.get("planUsageAuthorized"):
             raise ChatGptConnectionError("ChatGPT plan use was not approved. Disconnect and connect again.")
         models = self._models(record)
@@ -567,6 +581,8 @@ class ChatGptPlanConnection:
         messages = []
         if developer_instruction:
             messages.append({"role": "developer", "content": developer_instruction})
+        if prior_messages:
+            messages.extend(prior_messages)
         messages.append({"role": "user", "content": prompt})
         payload: dict[str, Any] = {"model": selected_model, "input": messages, "store": False, "stream": True}
         # The Responses API default rejects oversized input rather than truncating it.

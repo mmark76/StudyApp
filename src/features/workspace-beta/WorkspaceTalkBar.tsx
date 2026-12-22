@@ -42,6 +42,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   useEffect(() => {
     if (!chatReady) setDrafts((value) => ({ ...value, chatgpt: "" }));
   }, [chatReady]);
+  useEffect(() => { setDrafts((value) => ({ ...value, chatgpt: "" })); }, [talk?.connectionId]);
 
   function setDraft(value: string) {
     if (provider) setDrafts((current) => ({ ...current, [provider]: value }));
@@ -154,6 +155,11 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
+            {provider === "chatgpt" && talk.chatContextAvailable && <label>
+              <input type="checkbox" checked={talk.chatContextAllowed} disabled={Boolean(talk.pending)}
+                onChange={(event) => talk.changeChatContext(event.target.checked)} />
+              {text("Use recent ChatGPT turns", "Χρήση πρόσφατης συνομιλίας ChatGPT")}
+            </label>}
             {talk.pending && <button className="button secondary" type="button" onClick={() => {
               restoreDraft(talk.pending);
               talk.cancel();

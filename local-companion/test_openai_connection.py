@@ -343,6 +343,37 @@ class LocalConnectionTests(unittest.TestCase):
         self.assertNotIn("truncation", captured)
         self.assertNotIn("max_output_tokens", captured)
 
+    def test_approved_history_is_bounded_and_scoped_to_the_current_connection(self) -> None:
+        captured: dict = {}
+        record = {"planUsageAuthorized": True, "connectionId": "session-a"}
+        connection = ChatGptPlanConnection(MemoryVault(record), Path(tempfile.mkdtemp()))
+        history = [{"question": "Hi", "answer": "Hello"}]
+        with patch.object(connection, "_record", return_value=record), \
+             patch.object(connection, "_models", return_value=[{"slug": "available-model", "displayName": "Available Model"}]), \
+             patch.object(connection, "_access_token", return_value="test-token"), \
+             patch("openai_connection.build_opener", return_value=FakeOpener(captured)):
+            connection.ask("Next", "available-model", history, True, "session-a")
+        self.assertEqual(captured["input"], [
+            {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"},
+            {"role": "user", "content": "Next"}])
+        self.assertIs(captured["store"], False)
+
+    def test_unapproved_or_stale_history_never_reaches_inference(self) -> None:
+        record = {"planUsageAuthorized": True, "connectionId": "session-b"}
+        connection = ChatGptPlanConnection(MemoryVault(record), Path(tempfile.mkdtemp()))
+        history = [{"question": "Hi", "answer": "Hello"}]
+        with patch.object(connection, "_record", return_value=record), \
+             patch.object(connection, "_models") as models, \
+             patch("openai_connection.build_opener") as opener:
+            for extra in [(history, False, "session-b"), (history, True, "session-a"),
+                          ([{"question": "Hi", "answer": "x", "sources": []}], True, "session-b"),
+                          (history * 5, True, "session-b"),
+                          ([{"question": "Hi", "answer": "x" * 6000}], True, "session-b")]:
+                with self.assertRaises(ChatGptConnectionError):
+                    connection.ask("Next", "available-model", *extra)
+            models.assert_not_called()
+            opener.assert_not_called()
+
     def test_study_sources_send_only_approved_passages_without_storage(self) -> None:
         captured: dict = {}
         connection = ChatGptPlanConnection(MemoryVault({"planUsageAuthorized": True}), Path(tempfile.mkdtemp()))

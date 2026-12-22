@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { recentTalkContext } from "./talkConversationContext";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
@@ -14,6 +15,8 @@ type Turn = {
   sources: LocalStudySource[];
   sampled: boolean;
   structured: boolean;
+  contextEligible: boolean;
+  connectionId?: string;
 };
 
 export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "lm-studio": "LM Studio" };
@@ -31,6 +34,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [pending, setPending] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
   const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "lm-studio": [] });
+  const [chatContextDecision, setChatContextDecision] = useState<{ connectionId: string; allowed: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   // Dedicated Summary input: it never flows into the general ChatGPT composer.
   const [summaryFile, setSummaryFile] = useState<File | null>(null);
@@ -69,6 +73,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     if (!chatReady) setProvider((current) => current === "chatgpt" ? "ollama" : current);
     setHistory((previous) => ({ ...previous, chatgpt: [] }));
+    setChatContextDecision(null);
   }, [chatReady, connectionId]);
 
   useEffect(() => {
@@ -123,6 +128,19 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setFileError("");
   }
 
+  const chatContextAllowed = Boolean(connectionId && chatContextDecision?.connectionId === connectionId && chatContextDecision.allowed);
+  const chatContextAvailable = Boolean(chatReady && connectionId);
+  function approveChatContext() {
+    return window.confirm(text(
+      "Use up to four recent question-and-answer pairs from this ChatGPT conversation (6,000 characters total) for replies in this session? No attachments, study-tool results or local-model conversations are included. You can turn this off at any time.",
+      "Να χρησιμοποιούνται έως τέσσερα πρόσφατα ζεύγη ερώτησης και απάντησης από αυτή τη συνομιλία ChatGPT (6.000 χαρακτήρες συνολικά) για τις απαντήσεις της τρέχουσας συνεδρίας; Δεν περιλαμβάνονται αρχεία, αποτελέσματα εργαλείων μελέτης ή συνομιλίες με τοπικά μοντέλα. Μπορείς να το απενεργοποιήσεις οποιαδήποτε στιγμή.",
+    ));
+  }
+  function changeChatContext(allowed: boolean) {
+    if (!chatReady || !connectionId) return;
+    setChatContextDecision({ connectionId, allowed: allowed && approveChatContext() });
+  }
+
   const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && (!webReady || !webQuery.trim())));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
     if (request.current || loading || sourceBlocked || !model || !question) return;
@@ -135,8 +153,18 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     try {
       let turn: Turn;
       if (provider === "chatgpt") {
-        const result = await askChatGptPlan(question, model, controller.signal);
-        turn = { question, answer: result.answer, sources: [], sampled: false, structured: false };
+        const previous = connectionId ? recentTalkContext(history.chatgpt.filter((item) => item.connectionId === connectionId)) : [];
+        let allowed = chatContextAllowed;
+        if (previous.length && connectionId && chatContextDecision?.connectionId !== connectionId) {
+          allowed = approveChatContext();
+          setChatContextDecision({ connectionId, allowed });
+        }
+        const result = await askChatGptPlan(question, model, controller.signal,
+          allowed && previous.length && connectionId ? { turns: previous, connectionId } : undefined);
+        if (typeof result.answer !== "string" || !result.answer.trim()) throw new LocalCompanionError(
+          text("ChatGPT returned no answer.", "Το ChatGPT δεν επέστρεψε απάντηση."));
+        turn = { question, answer: result.answer, sources: [], sampled: false, structured: false,
+          contextEligible: true, connectionId: connectionId ?? undefined };
       } else {
         const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
         const pdf = selectedPdfs ? { passages: [], overview: undefined } : await prepareLocalPdfStudy(
@@ -148,11 +176,15 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
             "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα αρχεία. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
         }
         setStage(web ? "web" : "answer");
+        // Source-bearing, web and study-agent turns are not carried forward as ordinary chat.
+        const contextEligible = !files.length && !selectedPdfs && !agent && !web;
+        const previous = contextEligible ? recentTalkContext(history[provider]) : [];
         const result = await askLocalModel(provider, {
           model, message: question, agent, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
+          ...(previous.length ? { conversationHistory: previous } : {}),
           ...(web ? { webQuery: webQuery.trim(), confirmWeb: true } : {}),
         }, controller.signal);
-        turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question) };
+        turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;
       setHistory((previous) => ({ ...previous, [provider]: [...previous[provider], turn] }));
@@ -178,8 +210,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
-    messages: history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+    messages: provider === "chatgpt" ? history.chatgpt.filter((turn) => turn.connectionId === (connectionId ?? undefined)) : history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
+    chatReady, connectionId, chatContextAvailable, chatContextAllowed, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }
 
