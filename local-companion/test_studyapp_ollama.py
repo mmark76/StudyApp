@@ -79,9 +79,22 @@ class OllamaTests(unittest.TestCase):
     @patch.object(ollama, "local_only", return_value=True)
     @patch.object(ollama, "request_runner", side_effect=ollama.LocalModelTimeout())
     def test_slow_chat_reports_answer_timeout(self, runner, _policy):
-        with self.assertRaisesRegex(ollama.LocalModelError, "qwen3:8b in three minutes"):
+        with self.assertRaisesRegex(ollama.LocalModelError, "did not finish in 15 minutes"):
             ollama.chat(11435, "qwen3:8b", [], [])
-        self.assertEqual(runner.call_args.kwargs["timeout"], 180)
+        self.assertEqual(runner.call_args.kwargs["timeout"], 900)
+
+    @patch("local_model.monotonic", side_effect=[0, 0, 200])
+    @patch.object(ollama, "request_runner")
+    def test_agent_has_one_time_budget_and_survives_old_cutoff(self, runner, _clock):
+        call = {"function": {"name": "plan_study_session", "arguments": {"minutes": 30}}}
+        runner.side_effect = [
+            {"cloud": {"disabled": True}}, {"capabilities": ["completion", "tools"]},
+            {"cloud": {"disabled": True}}, {"message": {"tool_calls": [call]}},
+            {"cloud": {"disabled": True}}, {"message": {"content": "Answer after 200 seconds"}},
+        ]
+        self.assertEqual(ollama.ask({**self.payload, "agent": True})["answer"], "Answer after 200 seconds")
+        calls = [call for call in runner.call_args_list if call.args[1] == "/api/chat"]
+        self.assertEqual([call.kwargs["timeout"] for call in calls], [900, 700])
 
     def test_sampled_pdf_summary_passes_question_and_excerpts_without_instructions(self):
         passages = [{"title": "sample.pdf", "page": page, "text": "Excerpt"} for page in [1, 3, 5, 7, 9]]
