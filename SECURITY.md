@@ -396,7 +396,7 @@ runtime or rollback version folders, or sends file data to another service.
 
 ### Windows Local Ollama web-search credential
 
-Only the explicit masked Paste API key / Manage API key controls may store
+Only the explicit masked API Keys form controls may store
 or remove an Ollama web-search credential. The fixed, separate local
 credential record uses the same current-Windows-user DPAPI protection as the
 existing ChatGPT vault, bounded key and encrypted blob sizes, regular-file
