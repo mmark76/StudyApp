@@ -411,3 +411,14 @@ The only external key transfer is the Authorization header of the existing
 Ollama HTTPS web-search request, made after the separate query is explicitly
 submitted. Echoed key content is rejected before exposing web results to
 models or the UI. Removal is local only and does not revoke the Ollama key.
+
+### Dedicated Windows Ollama lifecycle
+
+Connections → Ollama can explicitly start only a separate local-only Ollama
+server at `127.0.0.1:11435`; it never starts or stops the global server at
+`11434`. Same-origin JSON POST validation and a per-run confirmation guard
+Stop. Ownership is never adopted from a listener, and readiness requires the
+IPv4 listener PID to match the child plus the local-only Ollama policy. The
+Windows Job Object is retained by the companion and closes only its own child
+and descendants at stop or companion shutdown. No web-search API key is passed
+to the child. Existing manual instances on 11435 are shown but never stopped.

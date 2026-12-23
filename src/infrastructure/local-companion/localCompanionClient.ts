@@ -524,3 +524,18 @@ export async function readChatHistory(provider: ChatHistoryProvider, connectionI
 export function appendChatHistory(provider: ChatHistoryProvider, connectionId: string | null | undefined, pair: SavedChatPair, generation: string): Promise<{ saved: boolean }> {
   return chatHistoryRequest("append", { provider, connectionId: provider === "chatgpt" ? connectionId : null, generation, ...pair });
 }
+
+export type ManagedOllamaState =
+  | { state: "off" | "external" | "external-ready" | "unavailable" }
+  | { state: "starting" | "ready"; runId: string };
+
+export async function managedOllamaAction(action: "status" | "start" | "stop", runId?: string): Promise<ManagedOllamaState> {
+  const result = await localPost(`/api/local-model/ollama/runner/${action}`,
+    action === "stop" ? { runId, confirmStop: true } : {}, AbortSignal.timeout(10_000));
+  const { state, runId: id } = result;
+  if (state === "off" || state === "external" || state === "external-ready" || state === "unavailable") return { state };
+  if ((state === "starting" || state === "ready") && typeof id === "string" && /^[a-f0-9]{32}$/u.test(id)) {
+    return { state, runId: id };
+  }
+  throw new LocalCompanionError("Invalid StudyApp Ollama state.");
+}
