@@ -10,6 +10,7 @@ import {
   uiDensityOptions,
   type AppearanceSettings,
 } from "./appearanceSettings";
+import { LocalChatHistorySettings } from "./LocalChatHistorySettings";
 import { LocalUpdateSettings } from "./LocalUpdateSettings";
 import { useAppearanceSettings } from "./useAppearanceSettings";
 
@@ -87,6 +88,7 @@ export function AppearanceSettingsPage({
       </header>
 
       {localEdition ? <LocalUpdateSettings /> : null}
+      {localEdition ? <LocalChatHistorySettings /> : null}
       {localEdition ? <section className="content-panel appearance-settings-section">
         <h3>{text("Writer & Translator folder", "Φάκελος Writer & Translator")}</h3>
         <div className="field-label appearance-settings-row">

@@ -49,6 +49,12 @@ export const legalPages = {
         ],
       },
       {
+        heading: copy("Optional local chat history", "Προαιρετικό τοπικό ιστορικό συνομιλιών"),
+        paragraphs: [
+          copy("When explicitly enabled in Windows Local, ordinary completed chat pairs are stored as readable JSON in Documents / StudyApp / Chat History or another selected parent. Folder permissions and synchronization (for example OneDrive) apply. Disable keeps existing files; confirmed deletion removes the current archive only. Provider and connection archives remain separate, and saved messages are not automatically sent to a cloud AI. Resuming ChatGPT requires explicit session consent.", "Όταν ενεργοποιείται ρητά στο Windows Local, ολοκληρωμένες απλές συνομιλίες αποθηκεύονται σε αναγνώσιμο JSON στα Έγγραφα / StudyApp / Chat History ή σε άλλον επιλεγμένο γονικό φάκελο. Ισχύουν τα δικαιώματα και ο συγχρονισμός φακέλου (π.χ. OneDrive). Η απενεργοποίηση διατηρεί τα αρχεία· η επιβεβαιωμένη διαγραφή αφαιρεί μόνο το τρέχον ιστορικό. Τα ιστορικά παρόχων και συνδέσεων μένουν χωριστά και δεν αποστέλλονται αυτόματα σε AI cloud. Η συνέχιση ChatGPT απαιτεί ρητή συγκατάθεση για τη συνεδρία."),
+        ],
+      },
+      {
         heading: copy("Optional plugins", "Προαιρετικά πρόσθετα"),
         paragraphs: [
           copy("Plugin preferences and the configured Writer folder stay on this device. Checking the Writer installer contacts its official public GitHub release repository only on request, without sending study material or credentials. Opening the installer or an external download is a separate user action.", "Οι επιλογές προσθέτων και ο ρυθμισμένος φάκελος Writer παραμένουν σε αυτή τη συσκευή. Ο έλεγχος εγκαταστάτη Writer επικοινωνεί με το επίσημο δημόσιο αποθετήριο εκδόσεων GitHub μόνο κατόπιν αιτήματος, χωρίς αποστολή υλικού μελέτης ή διαπιστευτηρίων. Το άνοιγμα εγκαταστάτη ή εξωτερικής λήψης είναι ξεχωριστή ενέργεια του χρήστη."),

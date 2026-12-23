@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+import { useChatHistoryArchive } from "./useChatHistoryArchive";
+import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
 import { recentTalkContext } from "./talkConversationContext";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
@@ -17,6 +19,7 @@ type Turn = {
   structured: boolean;
   contextEligible: boolean;
   connectionId?: string;
+  archiveId?: string;
 };
 
 export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "lm-studio": "LM Studio" };
@@ -48,6 +51,39 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const cache: PdfIndexRef = useRef(null);
   const scope = `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}`;
   activeScope.current = scope;
+  const archive = useChatHistoryArchive(enabled, provider, connectionId);
+  const [resumeScope, setResumeScope] = useState("");
+  const [historyNotice, setHistoryNotice] = useState("");
+  const resumeKey = archive ? scope + ":" + archive.generation : "";
+  const savedContextResumed = Boolean(resumeKey && resumeScope === resumeKey);
+  useEffect(() => { setResumeScope(""); setHistoryNotice(""); }, [scope, archive?.generation]);
+
+  const liveTurns = useMemo(() => provider === "chatgpt"
+    ? history.chatgpt.filter((turn) => turn.connectionId === (connectionId ?? undefined)) : history[provider],
+  [history, provider, connectionId]);
+  const savedTurns = useMemo<Turn[]>(() => {
+    const liveIds = new Set(liveTurns.map((turn) => turn.archiveId));
+    return (archive?.turns ?? []).filter((pair) => !liveIds.has(pair.id)).map((pair) => ({
+      ...pair, archiveId: pair.id, sources: [], sampled: false, structured: false,
+      contextEligible: true, connectionId: provider === "chatgpt" ? connectionId ?? undefined : undefined,
+    }));
+  }, [archive, liveTurns, provider, connectionId]);
+  const visibleMessages = useMemo(() => [...savedTurns, ...liveTurns], [savedTurns, liveTurns]);
+  function turnsForContext() {
+    return savedContextResumed ? [...savedTurns, ...liveTurns] : liveTurns;
+  }
+  function changeSavedContext(allowed: boolean) {
+    if (!allowed) { setResumeScope(""); return; }
+    if (!resumeKey || !savedTurns.length) return;
+    if (provider === "chatgpt") {
+      if (!chatReady || !connectionId || !window.confirm(text(
+        "Resume this saved ChatGPT conversation? Up to four recent question-and-answer pairs (6,000 characters total) may be sent to this connected ChatGPT account for replies in this session. No other providers, attachments, or study-tool results are included. You can stop this at any time.",
+        "Συνέχιση της αποθηκευμένης συνομιλίας ChatGPT; Έως τέσσερα πρόσφατα ζεύγη ερώτησης και απάντησης (6.000 χαρακτήρες συνολικά) μπορεί να αποσταλούν στον συνδεδεμένο λογαριασμό ChatGPT για απαντήσεις σε αυτή τη συνεδρία. Δεν περιλαμβάνονται άλλοι πάροχοι, αρχεία ή αποτελέσματα εργαλείων μελέτης. Μπορείς να το διακόψεις οποτεδήποτε.",
+      ))) return;
+      setChatContextDecision({ connectionId, allowed: true });
+    }
+    setResumeScope(resumeKey);
+  }
 
   function cancel() {
     request.current?.abort();
@@ -140,7 +176,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
   function changeChatContext(allowed: boolean) {
     if (!chatReady || !connectionId) return;
-    setChatContextDecision({ connectionId, allowed: allowed && approveChatContext() });
+    const agreed = allowed && approveChatContext();
+    if (!agreed) setResumeScope("");
+    setChatContextDecision({ connectionId, allowed: agreed });
   }
 
   const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && (!webReady || !webQuery.trim())));
@@ -153,9 +191,20 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setError("");
     onAccepted();
     try {
+      // Snapshot storage preference at send time, even while the initial archive is loading.
+      // A settings change invalidates this generation on the companion.
+      let generationAtSend = archive?.generation;
+      if (!generationAtSend && (provider === "chatgpt" || (!files.length && !agent && !web))) {
+        try {
+          const settings = await getChatHistorySettings(AbortSignal.any([controller.signal, AbortSignal.timeout(1000)]));
+          if (settings.enabled) generationAtSend = settings.generation;
+        } catch { /* Older/unavailable companions must not prevent ordinary chat. */ }
+      }
+      controller.signal.throwIfAborted();
+      const archiveId = generationAtSend ? crypto.randomUUID().replace(/-/g, "") : undefined;
       let turn: Turn;
       if (provider === "chatgpt") {
-        const previous = connectionId ? recentTalkContext(history.chatgpt.filter((item) => item.connectionId === connectionId)) : [];
+        const previous = connectionId ? recentTalkContext(turnsForContext().filter((item) => item.connectionId === connectionId)) : [];
         let allowed = chatContextAllowed;
         if (previous.length && connectionId && chatContextDecision?.connectionId !== connectionId) {
           allowed = approveChatContext();
@@ -180,7 +229,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         setStage(web ? "web" : "answer");
         // Source-bearing, web and study-agent turns are not carried forward as ordinary chat.
         const contextEligible = !files.length && !selectedPdfs && !agent && !web;
-        const previous = contextEligible ? recentTalkContext(history[provider]) : [];
+        const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
         const result = await askLocalModel(provider, {
           model, message: question, agent, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
           ...(previous.length ? { conversationHistory: previous } : {}),
@@ -189,6 +238,19 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;
+      const ordinary = turn.contextEligible && !turn.structured && !turn.sources.length
+        && typeof turn.answer === "string" && Boolean(turn.answer.trim());
+      if (archiveId && generationAtSend && ordinary) {
+        turn = { ...turn, archiveId };
+        void appendChatHistory(provider, connectionId, { id: archiveId, question: turn.question, answer: turn.answer }, generationAtSend)
+          .then((result) => {
+            if (activeScope.current === scope && result.saved !== true) setHistoryNotice(text(
+              "This answer was not saved because history settings changed.", "Η απάντηση δεν αποθηκεύτηκε επειδή άλλαξαν οι ρυθμίσεις ιστορικού."));
+          }).catch(() => {
+            if (activeScope.current === scope) setHistoryNotice(text(
+              "Answer received, but local history could not be saved. Check Settings.", "Η απάντηση λήφθηκε, αλλά το τοπικό ιστορικό δεν αποθηκεύτηκε. Έλεγξε τις Ρυθμίσεις."));
+          });
+      }
       setHistory((previous) => ({ ...previous, [provider]: [...previous[provider], turn] }));
       setWeb(false);
       setWebQuery("");
@@ -212,7 +274,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
-    messages: provider === "chatgpt" ? history.chatgpt.filter((turn) => turn.connectionId === (connectionId ?? undefined)) : history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
+    messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
+    savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
     chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }

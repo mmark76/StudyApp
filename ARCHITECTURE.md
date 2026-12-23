@@ -63,7 +63,7 @@ No PWA production AI request, real credit operation or payment is enabled.
 
 StudyApp Local has one Talk Bar for Ollama, LM Studio and the optional ChatGPT
 plan connection. The composer and conversation share in-memory state, and
-provider or connection changes cancel active requests. The browser extracts text from selected PDF, DOCX, PPTX, TXT and Markdown files and ranks selected passages. It calls the Local companion for model
+provider or connection changes cancel active requests. Optional local chat history is a separate companion-owned archive: preferences in the per-user app-data root, readable bounded JSON under the Windows Documents Known Folder's `StudyApp/Chat History` or an explicitly chosen parent. Successful ordinary pairs only, partitioned by provider and a one-way hash of the exact current ChatGPT connection ID. Atomic writes, configuration generations and the existing Host/Origin checks guard mutations. Restoration is a display operation, separate from the live context buffer; explicit Resume may include saved pairs within the unchanged four-pair/6,000-character window. Cloud resume requires fresh session approval. No app files or credentials are moved. The browser extracts text from selected PDF, DOCX, PPTX, TXT and Markdown files and ranks selected passages. It calls the Local companion for model
 discovery, embeddings, inference and the optional web query. The three desktop
 panels lay out their contents independently.
 

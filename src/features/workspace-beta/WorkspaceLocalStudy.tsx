@@ -100,6 +100,13 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
   }
 
   return <section className="studyapp-talk-answers" aria-label={text("Answers in Workspace", "Απαντήσεις στον χώρο εργασίας")}>
+    {talk.hasSavedHistory && <div className="studyapp-chat-history-controls">
+      <small>{text("Saved local conversation", "Αποθηκευμένη τοπική συνομιλία")}</small>
+      <button className="button secondary" type="button" disabled={Boolean(talk.pending)} onClick={() => talk.changeSavedContext(!talk.savedContextResumed)}>
+        {talk.savedContextResumed ? text("Stop using saved context", "Διακοπή χρήσης αποθηκευμένου ιστορικού") : text("Resume saved conversation", "Συνέχιση αποθηκευμένης συνομιλίας")}
+      </button>
+    </div>}
+    {talk.historyNotice && <p role="status">{talk.historyNotice}</p>}
     <div className="studyapp-talk-conversation" role="log" aria-label={text("Conversation", "Συνομιλία")} ref={scroll}>
       {talk.messages.map((turn, index) => <div className="studyapp-chat-turn" key={index}>
         {userMessage(turn.question)}

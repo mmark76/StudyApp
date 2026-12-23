@@ -159,6 +159,13 @@ Direct Local ChatGPT requests use `store: false`; they do not include Library
 material. The Talk Bar includes bounded same-connection conversation history
 only with explicit session opt-in.
 
+### Optional local chat history
+
+In Windows Local, **Settings → Chat history** is off by default. Enable it to save completed ordinary question/answer pairs in the Windows Documents Known Folder under `StudyApp/Chat History` (or choose another existing parent folder). Saved messages are readable JSON; Windows folder redirection/synchronization such as OneDrive may copy them online. Disable stops future saves without removing files. Changing the parent keeps the previous archive untouched. Open folder lets you copy the archive; Delete saved history confirms deletion of the current archive only. Limits: 200 pairs or 4 MiB without overwriting existing pairs.
+
+Saved conversations restore for their own provider and exact active ChatGPT connection only. They are displayed without automatic replay. **Resume saved conversation** explicitly allows the existing four-pair/6,000-character context window; ChatGPT requires fresh confirmation before any saved pairs are sent and keeps `store: false`. Attachments, source-bearing, structured study, web, tool-result, failed and canceled turns are never automatically saved. Local settings and archive remain separate from application updates and credential storage.
+
+
 Each compatible release provides two separate downloads:
 
 - `StudyApp-v…zip` is the browser/PWA package; it remains static and has no
