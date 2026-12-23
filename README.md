@@ -29,6 +29,8 @@ embed credentials. Setup creates no uninstaller and never deletes sibling
 history/data or browser storage. Back up your study data before manually
 retiring an old app folder. Keep the Chat History/Data folders separate.
 
+In Local Settings, **Review obsolete files** can check the original known managed installation after an update. Nothing moves until you explicitly choose backup. Only exact, verified obsolete files are moved; data, history, modified files and rollback packages stay intact.
+
 See the [Windows setup guide](local-companion/README.md) for details.
 
 ## Historical production checkpoint

@@ -11,6 +11,7 @@ const requiredCompanionFiles = [
   "server.py",
   "writer_plugin.py",
   "local_update.py",
+  "legacy_cleanup.py",
   "launch_managed.py",
   "local_model.py",
   "studyapp_ollama.py",

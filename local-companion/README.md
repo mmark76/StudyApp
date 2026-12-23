@@ -156,3 +156,36 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 You can ask using PDF sources, web sources or both. Switching modes does not
 send a request. Cancel stops the browser from waiting; the runner may finish an
 already-started inference.
+
+## Optional obsolete file review / backup (Windows Local)
+
+In Settings, **Review obsolete files** checks only the original managed
+installation of known Windows releases v1.7.3 through v1.7.8, after a newer
+managed version is active. This requires the original release metadata,
+exact launcher anchor hashes, the original managed interpreter and the active
+version marker to agree. A standalone or unrecognized installation is not
+eligible. The older v1.7.0–v1.7.2 package manifests were also reviewed, but
+those versions predate this managed updater and are not modified.
+
+Candidate names are exact historical release filenames with SHA-256 values
+computed from committed Git blobs used by the Linux release packaging script:
+the two obsolete Enable/Disable Launch Button batch wrappers (through v1.7.7)
+and unused bundled developer test modules (through v1.7.8). No other file is
+a candidate. The internal guarded protocol handlers remain available; if a
+protocol registration may exist, both old wrappers are kept. Registry checks
+are read-only. No cleanup is applied to active or rollback version folders,
+local configuration, Python environment, credentials, personal material,
+browser data or sibling chat history.
+
+The review is read-only and requires a separate explicit click to move the
+offered matching files into a uniquely named local backup folder in the
+original installation. The confirmation is valid for one review only; files
+are rechecked before moving. Missing, modified, linked, unsafe or unverified
+files remain in place. A backup review manifest records source release,
+filenames and hashes. The result shows moved and retained files. No bytes are
+sent over the network and no files or directories are recursively deleted.
+If restoration is needed, stop the app first and copy the corresponding
+backup file to its original relative path only if that location is free; do
+not overwrite any newer or modified file. This action is independent of the
+online Update mechanism and can run offline in an eligible already-updated
+installation.

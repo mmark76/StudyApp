@@ -377,3 +377,19 @@ Writer folder verification and install use local Host + Origin gated POST endpoi
 ### Optional local chat history
 
 History saving is off by default and requires explicit user agreement. The companion resolves Windows Documents using its Known Folder identifier; the user may choose another existing local parent. All archive writes stay under the fixed `StudyApp/Chat History` child directory and reject unexpected or linked managed entries. The readable JSON archive is not encrypted by StudyApp; folder permissions and Windows redirection/sync apply. Disclose this before enabling and offer another folder. The settings file is separate from credentials in the existing per-user data root. A lock, bounded schema, atomic replacement and configuration generation prevent partial or stale writes; invalid files are not overwritten or removed. Deletion is confirmed and limited to the validated archive in the selected folder; changing folders or disabling never deletes previous data. All history requests are same-origin loopback POSTs. Exact ChatGPT connection IDs are checked server-side, stored only as partition hashes, and never permit reads of another connection. Archived content does not go to any AI until the user expressly resumes; ChatGPT requires fresh explicit consent, the existing context cap and `store: false`. Failed/canceled, file/source-bearing, study-agent and web/tool turns are excluded.
+
+### Explicit obsolete-installation backup
+
+The Windows Local obsolete-file action performs no automatic cleanup. A
+same-origin loopback JSON review creates a short-lived, single-use token
+bound to the exact eligible list. The separate move request requires explicit
+confirmation and that exact list; it shares the local update lock. The
+companion derives the original managed root from its launcher, verifies
+historical release metadata, exact launcher hashes, interpreter and active
+marker, then matches candidates solely against a static per-release
+SHA-256 allowlist. It rejects modified, oversized, hardlinked, symbolic or
+reparse-point files and directories; legacy registration checks are read-only
+and conservatively keep wrappers when registration may exist. Original bytes
+are moved into a unique local backup without overwriting existing files.
+The companion never scans or deletes user data, history, credentials,
+runtime or rollback version folders, or sends file data to another service.

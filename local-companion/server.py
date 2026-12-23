@@ -5,6 +5,9 @@ import errno
 import json
 import mimetypes
 import os
+import secrets
+import sys
+import time
 import socket
 import subprocess
 import shutil
@@ -16,6 +19,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
 import local_update
+import legacy_cleanup
 import chat_history
 import writer_plugin
 import studyapp_lm_study
@@ -30,6 +34,7 @@ PORT = 8767
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 UPDATE_LOCK = Lock()
+CLEANUP_REVIEW = None
 WRITER_INSTALLER = writer_plugin.Installer()
 UPDATE_HOME = os.environ.get("STUDYAPP_MANAGED_HOME")
 UPDATE_EXIT = 0
@@ -197,6 +202,9 @@ class Handler(BaseHTTPRequestHandler):
                 except (chat_history.HistoryError, OSError, RuntimeError, ValueError):
                     # Never expose local paths, archive content, account labels or exception diagnostics.
                     raise ChatGptConnectionError("Local chat history operation failed. Check the History settings.") from None
+                return
+            if path in {"/api/local-cleanup/preview", "/api/local-cleanup/move"}:
+                self._cleanup_obsolete_files(path, body)
                 return
             if path == "/api/local-update/install":
                 self._install_local_update(body)
@@ -377,6 +385,52 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         except ChatGptConnectionError as error:
             self._connection_error(error)
+
+    def _cleanup_obsolete_files(self, path: str, body: dict) -> None:
+        global CLEANUP_REVIEW
+        if (
+            os.name != "nt" or not UPDATE_HOME
+            or self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("Sec-Fetch-Site") != "same-origin"
+            or self.headers.get_content_type() != "application/json"
+        ):
+            self._json({"error": "Cleanup unavailable"}, HTTPStatus.FORBIDDEN)
+            return
+        if not UPDATE_LOCK.acquire(blocking=False):
+            self._json({"error": "Installation operation already running"}, HTTPStatus.CONFLICT)
+            return
+        try:
+            if path == "/api/local-cleanup/preview":
+                if body:
+                    self._json({"error": "Invalid cleanup review"}, HTTPStatus.BAD_REQUEST)
+                    return
+                CLEANUP_REVIEW = None
+                result = legacy_cleanup.preview(Path(UPDATE_HOME), ROOT, Path(sys.executable))
+                eligible = [file["path"] for file in result["files"] if file["status"] == "eligible"]
+                review_id = secrets.token_urlsafe(24)
+                CLEANUP_REVIEW = (review_id, time.monotonic() + 300, result["sourceTag"], eligible)
+                self._json({"available": True, **result, "reviewId": review_id})
+                return
+            review = CLEANUP_REVIEW
+            CLEANUP_REVIEW = None  # One explicit review permits one move only.
+            if (
+                set(body) != {"sourceTag", "reviewId", "files", "confirm"}
+                or body.get("confirm") is not True
+                or not review
+                or time.monotonic() > review[1]
+                or body.get("reviewId") != review[0]
+                or body.get("sourceTag") != review[2]
+                or not review[3]
+                or body.get("files") != review[3]
+            ):
+                self._json({"error": "Review the verified files again before moving"}, HTTPStatus.BAD_REQUEST)
+                return
+            result = legacy_cleanup.quarantine(Path(UPDATE_HOME), ROOT, Path(sys.executable), review[2], review[3])
+            self._json({"available": True, **result})
+        except legacy_cleanup.CleanupError:
+            self._json({"available": False})
+        finally:
+            UPDATE_LOCK.release()
 
     def _install_local_update(self, body: dict) -> None:
         global UPDATE_EXIT
