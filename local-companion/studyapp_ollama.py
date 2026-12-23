@@ -241,15 +241,41 @@ def search_web(query: str) -> list[dict]:
         connection.request("POST", "/api/web_search", json.dumps({"query": query, "max_results": 3}),
                            {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
         response = connection.getresponse()
+        status = response.status
+        if status != 200:
+            # Error bodies can contain upstream metadata or echoed credentials.
+            # Do not read, forward, or log them; use the status alone.
+            if status in (401, 403):
+                message = "Ollama web search denied access. Check that the saved Ollama API key is active and authorized for web search."
+            elif status == 402:
+                message = "Ollama web search requires account access or payment. Check your Ollama account."
+            elif status == 429:
+                message = "Ollama web search reached an account or request limit. Wait and try again, or check your Ollama account limits."
+            elif status in (408, 504):
+                message = "Ollama web search timed out. Try again."
+            elif 500 <= status < 600:
+                message = "The Ollama web search service is temporarily unavailable. Try again later."
+            else:
+                message = "Ollama web search rejected the request."
+            raise LocalModelError(f"{message} (HTTP {status})")
         data = response.read(MAX_WEB_RESPONSE + 1)
-        if response.status != 200 or len(data) > MAX_WEB_RESPONSE:
-            raise LocalModelError("Ollama web search failed. Check the API key, connection and account limits.")
-        result = json.loads(data)
-    except (OSError, ValueError, http.client.HTTPException):
-        raise LocalModelError("Ollama web search could not be completed.") from None
+        if len(data) > MAX_WEB_RESPONSE:
+            raise LocalModelError("Ollama web search returned an oversized response.")
+        try:
+            result = json.loads(data)
+        except (ValueError, RecursionError):
+            raise LocalModelError("Ollama web search returned an invalid response.") from None
+    except TimeoutError:
+        raise LocalModelError("Ollama web search timed out. Try again.") from None
+    except (OSError, http.client.HTTPException):
+        raise LocalModelError("Could not connect to Ollama web search. Check your internet connection and try again.") from None
     finally:
         connection.close()
-    rows = result.get("results") if isinstance(result, dict) else None
+    if not isinstance(result, dict) or "results" not in result:
+        raise LocalModelError("Ollama web search returned invalid results.")
+    rows = result["results"]
+    if rows is None:
+        return []
     if not isinstance(rows, list):
         raise LocalModelError("Ollama web search returned invalid results.")
     sources = []
