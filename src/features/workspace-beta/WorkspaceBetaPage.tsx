@@ -13,6 +13,7 @@ import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspacePlugins } from "./WorkspacePlugins";
+import { WorkspaceUnderConsideration } from "./WorkspaceUnderConsideration";
 import { pluginEnabled, savePluginEnabled, type OptionalPlugin, pluginPreferenceKey } from "./pluginPreferences";
 import { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
@@ -895,7 +896,7 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {localEdition && toolsPanelExpanded && <div className="studyapp-right-tools" id="workspace-beta-right-tools">{toolsBody}</div>}
+              {localEdition && toolsPanelExpanded && <div className="studyapp-right-tools" id="workspace-beta-right-tools">{toolsBody}<WorkspaceUnderConsideration /></div>}
             </section>
           </div>
         </main>
