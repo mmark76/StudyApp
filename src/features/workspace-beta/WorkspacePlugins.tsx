@@ -87,9 +87,8 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     return <article className="workspace-plugin-card" aria-label={label}>
       <strong>{label}</strong>
       <span>{text("External application", "Εξωτερική εφαρμογή")} · {state}</span>
-      <p>{id === "ollama" ? text("Start Ollama locally with cloud inference disabled and install a conversation model.", "Εκκίνησε το Ollama τοπικά χωρίς επεξεργασία cloud και εγκατάστησε μοντέλο συνομιλίας.")
-        : text("Start the local server in LM Studio and load a conversation model. Disconnect LM Link for fully local processing.", "Εκκίνησε τον τοπικό server LM Studio και φόρτωσε μοντέλο συνομιλίας. Αποσύνδεσε το LM Link για πλήρως τοπική επεξεργασία.")}</p>
-      <p>{text("Unavailable does not necessarily mean uninstalled. Manage installation and removal in the external app or Windows.", "Μη διαθέσιμο δεν σημαίνει απαραίτητα μη εγκατεστημένο. Η εγκατάσταση και η αφαίρεση γίνονται στην εξωτερική εφαρμογή ή στα Windows.")}</p>
+      <p>{id === "ollama" ? text("Start Ollama locally with cloud inference off; install a chat model.", "Εκκίνησε το Ollama τοπικά χωρίς cloud και εγκατάστησε μοντέλο συνομιλίας.")
+        : text("Start the local server and load a chat model. Disconnect LM Link for fully local processing.", "Εκκίνησε τον τοπικό server και φόρτωσε μοντέλο συνομιλίας. Αποσύνδεσε το LM Link για τοπική επεξεργασία.")}</p>
       <div className="workspace-plugin-actions">
         <a href={homepage} target="_blank" rel="noopener noreferrer">{text("Official download", "Επίσημη λήψη")}</a>
         {serverConfirmed && <button className="button secondary" type="button" disabled={providers.checking} onClick={providers.refresh}>{text("Check connection", "Έλεγχος σύνδεσης")}</button>}
@@ -100,7 +99,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
   return <section className="workspace-plugins" aria-label={text("Optional plugins", "Προαιρετικά πρόσθετα")}>
     <p>{text("Choose only what you need. Nothing is installed automatically.", "Επίλεξε μόνο ό,τι χρειάζεσαι. Τίποτα δεν εγκαθίσταται αυτόματα.")}</p>
     <p role="status">{preferenceMessage}</p>
-    <article className="workspace-plugin-card" aria-label="Writer & Translator">
+    <article className="workspace-plugin-card workspace-plugin-writer" aria-label="Writer & Translator">
       <strong>Writer &amp; Translator</strong>
       <span>{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")} · {
         !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
@@ -108,7 +107,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         : !savedFolder ? text("Not configured", "Χωρίς ρύθμιση")
         : folderState === "checking" ? text("Checking folder…", "Έλεγχος φακέλου…")
         : text("Folder unconfirmed", "Ανεπιβεβαίωτος φάκελος")}</span>
-      <p>{text("Write and translate text in a separate local application. Disabling hides its StudyApp shortcut and keeps your files and installation.", "Σύνταξη και μετάφραση κειμένου σε ξεχωριστή τοπική εφαρμογή. Η απενεργοποίηση κρύβει τη συντόμευση StudyApp χωρίς να πειράζει αρχεία ή εγκατάσταση.")}</p>
+      <p>{text("Write and translate locally. Disable hides the shortcut and keeps your installation and files.", "Σύνταξη και μετάφραση τοπικά. Η απενεργοποίηση κρύβει τη συντόμευση και διατηρεί την εγκατάσταση και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
         <button className="button secondary" type="button" disabled={busy !== null} onClick={() => toggle("writer", !writerEnabled)}>{writerEnabled ? text("Disable", "Απενεργοποίηση") : text("Enable", "Ενεργοποίηση")}</button>
         {writerEnabled && folderState === "valid" && <button className="button secondary" type="button" onClick={onOpenWriter}>{text("Open Writer", "Άνοιγμα Writer")}</button>}
@@ -123,12 +122,12 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         <input id="writer-plugin-folder" value={folder} onChange={(event) => setFolder(event.target.value)} />
         <button className="button secondary" type="button" onClick={saveFolder}>{text("Save folder", "Αποθήκευση φακέλου")}</button>
       </div>}
-      <p>{text("For removal, use the Writer's own uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Για αφαίρεση χρησιμοποίησε το πρόγραμμα απεγκατάστασης Writer (αν υπάρχει) ή τις ρυθμίσεις Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
+      <p>{text("Remove via Writer’s uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Αφαίρεση μέσω απεγκατάστασης Writer (αν υπάρχει) ή ρυθμίσεων Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
     </article>
     <article className="workspace-plugin-card" aria-label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}>
       <strong>{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}</strong>
       <span>{text("Bundled plugin", "Ενσωματωμένο πρόσθετο")} · {pdfEnabled ? text("Enabled", "Ενεργοποιημένο") : text("Disabled", "Απενεργοποιημένο")}</span>
-      <p>{text("Split PDFs locally. No separate installation needed; disabling keeps existing PDFs and split files.", "Χώρισε PDF τοπικά. Δεν χρειάζεται ξεχωριστή εγκατάσταση· η απενεργοποίηση διατηρεί τα υπάρχοντα PDF και αρχεία.")}</p>
+      <p>{text("Split PDFs locally, without installation. Disable keeps existing PDFs and split files.", "Χωρισμός PDF τοπικά, χωρίς εγκατάσταση. Η απενεργοποίηση διατηρεί τα PDF και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
         <button className="button secondary" type="button" onClick={() => toggle("pdf-split", !pdfEnabled)}>{pdfEnabled ? text("Disable", "Απενεργοποίηση") : text("Enable", "Ενεργοποίηση")}</button>
         {pdfEnabled && <button className="button secondary" type="button" onClick={onOpenPdf}>{text("Open Split PDF", "Άνοιγμα εργαλείου PDF")}</button>}
@@ -136,5 +135,6 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     </article>
     {provider("ollama", "Ollama", "https://ollama.com/download/windows")}
     {provider("lm-studio", "LM Studio", "https://lmstudio.ai/download")}
+    <p>{text("Ollama and LM Studio: unavailable does not mean uninstalled. Manage installation and removal in the external app or Windows.", "Οllama και LM Studio: μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στα Windows.")}</p>
   </section>;
 }
