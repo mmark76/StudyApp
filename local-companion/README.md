@@ -95,7 +95,7 @@ Open Chat selects ChatGPT and focuses that field. ChatGPT sends only your
 current question and model after you approve plan use. LM Studio continues to
 run on your computer. Choose the provider and model in the Talk Bar. Use
 **Tools** under **Sources and Material** in the left panel to select files,
-enable Study mode, search the web or open the Tools menu. The Workspace
+search the web or open the Tools menu. The Workspace
 shows your messages on the right and replies on the left.
 Each question and each reply has its own **Copy message** button.
 In the Talk Bar, the selected model receives your message without a StudyApp
@@ -120,8 +120,7 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 ### LM Studio setup
 
 1. In LM Studio, open **Model Server** (called Developer in some versions) and
-   start its server on loopback port 1234. Load a conversation model. Choose
-   one with tool calling support if you want to use Study mode.
+   start its server on loopback port 1234. Load a conversation model.
 2. To ask about PDFs, load `text-embedding-nomic-embed-text-v1.5` in LM Studio
    as well. Choose LM Studio in the Talk Bar and pick your loaded model.
 3. Use models loaded on this device for private material. LM Link can route
@@ -142,10 +141,6 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 - **Ask for structured study:** say “φτιάξε δομημένη μελέτη” or “create a
   structured study guide”. You can specify sections, key concepts, or
   self-check questions in your message. The model's draft stays in the chat.
-- **Study mode:** a tool-capable model can use a bounded study-plan tool
-  to divide a session into recall, practice and review. It can run at most two
-  validated tool calls in a single round and has no access to the shell or your
-  filesystem. Use this checkbox only when you want the model to use tools.
 - **Search web:** use **API Keys** beside Search web in the Local
   Sources panel. Open the official [Ollama keys page](https://ollama.com/settings/keys)
   if needed, paste your own key in the masked field, and Save. No restart is

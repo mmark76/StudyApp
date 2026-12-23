@@ -113,11 +113,16 @@ test("ordinary local conversations save only after opt-in, reopen and resume exp
     { question: "New session question", answer: "Answer to New session question" },
   ]);
   await expect.poll(() => fixture.appended.length).toBe(3);
-  await page.getByRole("checkbox", { name: "Study mode" }).check();
-  await ask(page, "Study mode question");
-  await expect(page.getByText("Answer to Study mode question", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Study mode" })).toHaveCount(0);
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
+    name: "private-fixture.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic source material"),
+  });
+  await ask(page, "Which files did I select?");
+  await expect(page.getByText("Answer to Which files did I select?", { exact: true })).toBeVisible();
+  expect(fixture.payloads.at(-1)?.selectedPdfs).toEqual(["private-fixture.txt"]);
+  expect(fixture.payloads.at(-1)?.agent).toBe(false);
   expect(fixture.appended.length).toBe(3);
-  await page.getByRole("checkbox", { name: "Study mode" }).uncheck();
+  await page.getByRole("button", { name: "Clear files" }).click();
   await ask(page, "Fail");
   await expect(page.getByText("Synthetic failure")).toBeVisible();
   expect(fixture.appended.length).toBe(3);

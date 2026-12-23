@@ -39,7 +39,6 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
           <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined} disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
           {text("Search web", "Αναζήτηση στον ιστό")}
         </label>
-        <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
       </div>
       {!talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint">{text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")}</small>}
       <WorkspaceWebSearchKey ready={talk.webReady} onStatus={talk.updateWebReady} />
