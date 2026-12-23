@@ -8,6 +8,7 @@ import plistlib
 import socket
 import stat
 import subprocess
+import tempfile
 import sys
 import time
 from http.client import HTTPConnection
@@ -79,16 +80,19 @@ def main() -> None:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8767))
     print("Network preflight: direct loopback bind/connect succeeded, application port is free.", flush=True)
-    env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1")
+    env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1", STUDYAPP_MAC_SMOKE_IMPORT_TIME="1")
     env.pop("OLLAMA_API_KEY", None)
-    process = subprocess.Popen([str(launcher)], env=env, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True)
+    log = tempfile.TemporaryFile(mode="w+b")
+    def diagnostics():
+        log.seek(max(0, log.seek(0, os.SEEK_END) - 24000))
+        return log.read().decode("utf-8", errors="replace")
+    process = subprocess.Popen([str(launcher)], env=env, stdout=log, stderr=subprocess.STDOUT)
     finished = False
     try:
         deadline = time.monotonic() + 30
         while True:
             if process.poll() is not None:
-                raise RuntimeError("The package launcher exited during startup: " + process.communicate()[0])
+                raise RuntimeError("The package launcher exited during startup: " + diagnostics())
             try:
                 html = request("/")
                 break
@@ -101,6 +105,17 @@ def main() -> None:
                         fields = line.strip().split(maxsplit=3)
                         if len(fields) == 4 and str(process.pid) in fields[:2]:
                             print("Launcher/child process:", line.strip(), file=sys.stderr)
+                            if fields[1] == str(process.pid) and Path("/usr/bin/sample").is_file():
+                                # Only the synthetic CI companion, never an unrelated user process.
+                                try:
+                                    with tempfile.TemporaryDirectory() as temp:
+                                        report = Path(temp) / "sample.txt"
+                                        subprocess.run(["/usr/bin/sample", fields[0], "1", "-file", str(report)],
+                                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, check=False)
+                                        if report.is_file():
+                                            print("Native child sample:", report.read_text(errors="replace")[:16000], file=sys.stderr)
+                                except (OSError, subprocess.SubprocessError):
+                                    pass
                     raise RuntimeError("StudyApp did not respond at its expected loopback endpoint.")
                 time.sleep(0.25)
 
@@ -128,8 +143,8 @@ def main() -> None:
         assert process.poll() is None
         request("/api/local-session", data={"state": "active"}, headers={"Origin": ORIGIN})
         subprocess.run(["node", str(Path(__file__).with_name("test-studyapp-macos-browser.mjs"))], check=True, timeout=90)
-        output, _ = process.communicate(timeout=20)
-        assert process.returncode == 0, output
+        process.wait(timeout=20)
+        assert process.returncode == 0, diagnostics()
         # The listener stopped, not just the launcher.
         with socket.socket() as sock:
             sock.settimeout(1)
@@ -141,12 +156,13 @@ def main() -> None:
             # Only the directly started launcher, whose trap stops its child.
             process.terminate()
             try:
-                output, _ = process.communicate(timeout=10)
+                process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
-                output, _ = process.communicate()
+                process.wait()
             if not finished:
-                print("Launcher diagnostic output:", output, file=sys.stderr)
+                print("Launcher diagnostic output:", diagnostics(), file=sys.stderr)
+        log.close()
 
 
 if __name__ == "__main__":
