@@ -12,7 +12,10 @@ describe("private-to-public Windows release boundary", () => {
   it("uses a separate credential, immutable public draft and no source push", () => {
     const text = readFileSync(new URL("../.github/workflows/publish-public-downloads.yml", import.meta.url), "utf8");
     expect(text).toContain("github.repository == 'mmark76/StudyApp'");
-    expect(text).toContain("windows-installer");
+    const gate = readFileSync(new URL("../scripts/reviewed-release-gate.py", import.meta.url), "utf8");
+    expect(gate).toContain("windows-installer");
+    expect(text).toContain("reviewed-release-gate.py mirror");
+    expect(text).toContain("if: steps.resolve.outputs.should_publish == 'true'");
     expect(text).toContain("secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN");
     expect(text).toContain('repo="mmark76/StudyApp-Releases"');
     expect(text).toContain("verify-public-release.py private");
