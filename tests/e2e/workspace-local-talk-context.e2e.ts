@@ -1,3 +1,4 @@
+import { streamFixture, localTalkPayload } from "./localTalkStreamFixture";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
@@ -31,14 +32,14 @@ async function setup(page: Page) {
     return route.fulfill({ json: { answer: "Cloud answer " + body.question } });
   });
   for (const [provider, calls] of [["ollama", ollama], ["lm-studio", lm]] as const) {
-    await page.route(`**/api/local-model/${provider}/ask`, async (route) => {
-      const body = route.request().postDataJSON(); calls.push(body);
-      if (body.message === "failed") return route.fulfill({ status: 400, json: { error: "Synthetic failure" } });
+    await page.route(`**/api/local-model/${provider}/stream`, async (route) => {
+      const body = localTalkPayload(route.request().postDataJSON()); calls.push(body);
+      if (body.message === "failed") return route.fulfill({ contentType: "application/x-ndjson", body: '{"type":"start"}\n{"type":"error","message":"Synthetic failure"}\n' });
       if (body.message === "cancelled") {
         await new Promise((resolve) => setTimeout(resolve, 300));
-        return route.fulfill({ json: { answer: "Cancelled answer", sources: [] } }).catch(() => undefined);
+        return route.fulfill(streamFixture("Cancelled answer")).catch(() => undefined);
       }
-      return route.fulfill({ json: { answer: "Local answer " + body.message, sources: [] } });
+      return route.fulfill(streamFixture("Local answer " + body.message));
     });
   }
   await page.goto("/#/workspace-beta");
@@ -66,7 +67,7 @@ test("Ollama and LM Studio maintain only their own successful bounded turns", as
   await selectProvider(page, "lm-studio");
   await submit(page, "different provider", "LM Studio");
   await expect(page.getByText("Local answer different provider", { exact: true })).toBeVisible();
-  expect(lm[0]).toEqual({ model: "lm-studio-fixture", message: "different provider" });
+  expect(lm[0]).toEqual({ model: "lm-studio-fixture", message: "different provider", agent: false, passages: [] });
   await submit(page, "follow up", "LM Studio");
   await expect(page.getByText("Local answer follow up", { exact: true })).toBeVisible();
   expect(lm[1].conversationHistory).toEqual([{ question: "different provider", answer: "Local answer different provider" }]);
