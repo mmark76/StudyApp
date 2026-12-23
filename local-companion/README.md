@@ -146,12 +146,12 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
   to divide a session into recall, practice and review. It can run at most two
   validated tool calls in a single round and has no access to the shell or your
   filesystem. Use this checkbox only when you want the model to use tools.
-- **Search web:** use **Paste API key** beside Search web in the Local
+- **Search web:** use **API Keys** beside Search web in the Local
   Sources panel. Open the official [Ollama keys page](https://ollama.com/settings/keys)
   if needed, paste your own key in the masked field, and Save. No restart is
   required. The Local companion protects the saved key with Windows DPAPI for
   the current Windows user; the stored key is never returned to the browser or
-  included in a ZIP. Manage API key lets you replace or remove the saved key.
+  included in a ZIP. The same API Keys panel lets you replace or remove the saved key.
   A saved key takes precedence over a valid `OLLAMA_API_KEY` environment variable;
   removing it restores that fallback, if one exists. Removing it locally does
   not revoke the key in your Ollama account. An unreadable saved key must be

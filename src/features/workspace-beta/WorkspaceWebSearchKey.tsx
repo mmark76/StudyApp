@@ -66,14 +66,14 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
       <button className="workspace-beta-nav-link" type="button" aria-expanded={open}
         onClick={() => { setOpen(!open); setNotice(null); }}>
         {open ? text("Close key settings", "Κλείσιμο ρυθμίσεων κλειδιού")
-          : ready || status?.stored ? text("Manage API key", "Διαχείριση κλειδιού API")
-          : text("Paste API key", "Επικόλληση κλειδιού API")}
+          : text("API Keys", "Κλειδιά API")}
       </button>
       {(!ready || open) && <a href="https://ollama.com/settings/keys" target="_blank" rel="noopener noreferrer">
         {text("Set up Ollama Web Search", "Ρύθμιση αναζήτησης ιστού Ollama")}
       </a>}
     </div>
     {open && <form className="studyapp-talk-web-key-form" onSubmit={(event) => void change("save", event)} autoComplete="off">
+      <small>{text("One Ollama web-search key works with both Ollama and LM Studio.", "Ένα κλειδί αναζήτησης Ollama λειτουργεί με Ollama και LM Studio.")}</small>
       <small>{text("The key is protected for your Windows user and stays on this computer until used to search the web with Ollama’s online service.",
         "Το κλειδί προστατεύεται για τον χρήστη Windows και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία Ollama.")}</small>
       {status?.stored && !status.configured && <small role="status">{text("The saved key is unavailable. Replace or remove it.", "Το αποθηκευμένο κλειδί δεν είναι διαθέσιμο. Αντικατάστησε ή αφαίρεσέ το.")}</small>}

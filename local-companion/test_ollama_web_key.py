@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 import credential_vault
 from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
 import studyapp_ollama as ollama
+import studyapp_lm_study as lm
 import server
 
 
@@ -119,6 +120,53 @@ class ResolutionTests(unittest.TestCase):
             https.assert_not_called()
             ollama.search_web("another query")
             self.assertEqual(connection.request.call_args.args[3]["Authorization"], "Bearer synthetic-environment-key")
+
+    def test_one_key_serves_both_local_models_without_provider_fallback(self):
+        with patch.dict(os.environ, {"OLLAMA_API_KEY": ""}), \
+                patch.object(ollama.http.client, "HTTPSConnection") as https, \
+                patch.object(ollama, "local_port", return_value=11435) as local_port, \
+                patch.object(ollama, "check_model", return_value={"capabilities": ["completion"]}), \
+                patch.object(ollama, "chat", return_value={"content": "Ollama answer"}) as chat, \
+                patch.object(lm, "loaded_lm_studio_models", return_value=["lm-fixture"]), \
+                patch.object(lm, "complete", return_value={"content": "LM Studio answer"}) as lm_complete:
+            self.assertFalse(lm.models()["webReady"])
+            body = {"message": "Private question", "agent": False,
+                    "passages": [{"title":"Private.pdf", "page":1, "text":"Private excerpt"}],
+                    "selectedPdfs": ["Private.pdf"], "webQuery":"public query", "confirmWeb":True}
+            for provider, model in ((ollama, "ollama-fixture"), (lm, "lm-fixture")):
+                with self.assertRaises(ollama.LocalModelError):
+                    provider.ask({**body, "model": model})
+            https.assert_not_called()
+            self.assertTrue(ollama.save_web_key(KEY)["configured"])
+            self.assertTrue(lm.models()["webReady"])
+            connection = https.return_value
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps({"results":[{"title":"Public source",
+                "url":"https://example.com/public", "content":"Public excerpt"}]}).encode()
+            for provider, model in ((ollama, "ollama-fixture"), (lm, "lm-fixture")):
+                https.reset_mock()
+                with self.assertRaisesRegex(ollama.LocalModelError, "Confirm the specific web query"):
+                    provider.ask({**body, "model": model, "confirmWeb":False})
+                https.assert_not_called()
+                local_only = {k:v for k,v in body.items() if k not in ("webQuery", "confirmWeb")}
+                provider.ask({**local_only, "model": model})
+                https.assert_not_called()
+                result = provider.ask({**body, "model": model})
+                self.assertEqual(len(result["sources"]), 2)
+                self.assertNotIn(KEY, json.dumps(result))
+                https.assert_called_once_with("ollama.com", timeout=12)
+                method, path, payload, headers = connection.request.call_args.args
+                self.assertEqual((method, path), ("POST", "/api/web_search"))
+                self.assertEqual(json.loads(payload), {"query":"public query", "max_results":3})
+                self.assertEqual(headers["Authorization"], "Bearer " + KEY)
+            self.assertEqual(chat.call_args.args[1], "ollama-fixture")
+            self.assertEqual(lm_complete.call_args.args[0], "lm-fixture")
+            self.assertNotIn(KEY, str(chat.call_args_list))
+            self.assertNotIn(KEY, str(lm_complete.call_args_list))
+            self.assertEqual(local_port.call_count, 3)  # LM Studio never requires an Ollama runner.
+            self.assertFalse(ollama.remove_web_key()["configured"])
+            self.assertFalse(lm.models()["webReady"])
 
     def test_damaged_saved_key_blocks_fallback_until_removed(self):
         self.vault._directory.mkdir(parents=True)
