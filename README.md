@@ -142,9 +142,10 @@ lets the user choose one for the session. The companion verifies that choice
 again before each request; a changed connection reloads the list. See
 `docs/LOCAL_MODEL_SELECTOR.md` for the pending public-distribution review.
 The ChatGPT provider in the Local Talk Bar accepts direct questions and rejects
-the former passage endpoint. The **Use recent ChatGPT turns** checkbox can
-withdraw the session opt-in; a changed connection resets it. Without opt-in,
-only the current question is sent. Ollama and LM Studio ordinary chats use the
+the former passage endpoint. **Use recent conversation** is selected by default;
+prior questions and answers are sent only after explicit session consent, and
+unchecking withdraws consent. A changed connection requires a fresh decision.
+Without consent, only the current question is sent. Ollama and LM Studio ordinary chats use the
 same bounded recent-turn window within their own provider. Source-bearing, web
 and study-agent turns are not carried forward into ordinary chat. Use Ollama or LM Studio for selected PDF, DOCX, PPTX, TXT or Markdown files.
 When connected, ChatGPT replies appear in the Workspace. Disconnect removes the

@@ -155,10 +155,10 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
-            {provider === "chatgpt" && talk.chatContextAvailable && <label>
-              <input type="checkbox" checked={talk.chatContextAllowed} disabled={Boolean(talk.pending)}
+            {provider === "chatgpt" && talk.chatContextAvailable && <label title={text("Include recent questions and answers from this chat, only after you agree.", "Συμπερίληψη πρόσφατων ερωτήσεων και απαντήσεων από αυτή τη συνομιλία, μόνο με τη συγκατάθεσή σου.")}>
+              <input type="checkbox" checked={talk.chatContextSelected} disabled={Boolean(talk.pending)}
                 onChange={(event) => talk.changeChatContext(event.target.checked)} />
-              {text("Use recent ChatGPT turns", "Χρήση πρόσφατης συνομιλίας ChatGPT")}
+              {text("Use recent conversation", "Χρήση πρόσφατης συνομιλίας")}
             </label>}
             {talk.pending && <button className="button secondary" type="button" onClick={() => {
               restoreDraft(talk.pending);
