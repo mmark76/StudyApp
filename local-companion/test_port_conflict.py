@@ -9,6 +9,12 @@ import server
 
 
 class PortConflictTests(unittest.TestCase):
+    def test_loopback_bind_does_not_resolve_dns(self):
+        with patch.object(socket, "getfqdn", side_effect=AssertionError("unexpected reverse DNS")):
+            with server.StudyAppLocalServer(("127.0.0.1", 0), server.Handler) as httpd:
+                self.assertEqual(httpd.server_name, "127.0.0.1")
+                self.assertGreater(httpd.server_port, 0)
+
     def test_real_unrelated_listener_is_left_running(self):
         for exclusive in (False, True):
             if exclusive and not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):

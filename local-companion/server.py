@@ -9,6 +9,7 @@ import secrets
 import sys
 import time
 import socket
+from socketserver import TCPServer
 import subprocess
 import webbrowser
 from http import HTTPStatus
@@ -94,7 +95,11 @@ class StudyAppLocalServer(ThreadingHTTPServer):
     def server_bind(self) -> None:
         if os.name == "nt":
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        # HTTPServer.server_bind resolves a hostname via reverse DNS before
+        # listen(). Our fixed loopback interface needs no resolver at all.
+        TCPServer.server_bind(self)
+        self.server_name = self.server_address[0]
+        self.server_port = self.server_address[1]
 
 
 class Handler(BaseHTTPRequestHandler):

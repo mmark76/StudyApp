@@ -44,13 +44,7 @@ done
 unset STUDYAPP_MANAGED_HOME STUDYAPP_UPDATE_READY
 cd "$resources"
 printf "%s\n" "StudyApp: starting local companion."
-# Isolated CI startup diagnosis only; not enabled for ordinary app launches.
-if [ "${STUDYAPP_LOCAL_SUPPRESS_BROWSER:-0}" = 1 ] && [ "${STUDYAPP_MAC_SMOKE_IMPORT_TIME:-0}" = 1 ]; then
-  set -- -X importtime
-else
-  set --
-fi
-"$python" -E -s -B -u "$@" "$resources/local-companion/server.py" &
+"$python" -E -s -B -u "$resources/local-companion/server.py" &
 child=$!
 printf "%s\n" "StudyApp: local companion process started."
 stop_child() {

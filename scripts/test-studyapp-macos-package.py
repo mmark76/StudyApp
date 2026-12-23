@@ -80,7 +80,7 @@ def main() -> None:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8767))
     print("Network preflight: direct loopback bind/connect succeeded, application port is free.", flush=True)
-    env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1", STUDYAPP_MAC_SMOKE_IMPORT_TIME="1")
+    env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1")
     env.pop("OLLAMA_API_KEY", None)
     log = tempfile.TemporaryFile(mode="w+b")
     def diagnostics():
@@ -105,17 +105,6 @@ def main() -> None:
                         fields = line.strip().split(maxsplit=3)
                         if len(fields) == 4 and str(process.pid) in fields[:2]:
                             print("Launcher/child process:", line.strip(), file=sys.stderr)
-                            if fields[1] == str(process.pid) and Path("/usr/bin/sample").is_file():
-                                # Only the synthetic CI companion, never an unrelated user process.
-                                try:
-                                    with tempfile.TemporaryDirectory() as temp:
-                                        report = Path(temp) / "sample.txt"
-                                        subprocess.run(["/usr/bin/sample", fields[0], "1", "-file", str(report)],
-                                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, check=False)
-                                        if report.is_file():
-                                            print("Native child sample:", report.read_text(errors="replace")[:16000], file=sys.stderr)
-                                except (OSError, subprocess.SubprocessError):
-                                    pass
                     raise RuntimeError("StudyApp did not respond at its expected loopback endpoint.")
                 time.sleep(0.25)
 
