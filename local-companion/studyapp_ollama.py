@@ -7,7 +7,7 @@ import re
 from threading import RLock
 from urllib.parse import urlsplit
 
-from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages
+from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages, remaining_talk_timeout, talk_deadline, talk_timeout_message
 from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
 
 LOCAL_PORTS = (11435, 11434)
@@ -304,16 +304,16 @@ def run_tool(name: str, args: dict) -> dict:
     raise LocalModelError("The model requested an unsupported study tool or invalid arguments.")
 
 
-def chat(port: int, model: str, messages: list[dict], tools: list[dict]) -> dict:
+def chat(port: int, model: str, messages: list[dict], tools: list[dict], *, deadline: float | None = None) -> dict:
     if not local_only(port):
         raise LocalModelError("Ollama is no longer running in local-only mode.")
     payload = {"model": model, "messages": messages, "stream": False}
     if tools:
         payload["tools"] = tools
     try:
-        message = request_runner(port, "/api/chat", payload, timeout=180).get("message")
+        message = request_runner(port, "/api/chat", payload, timeout=remaining_talk_timeout(deadline)).get("message")
     except LocalModelTimeout:
-        raise LocalModelError(f"Ollama did not finish its answer with {model} in three minutes. Try qwen3:4b or a shorter question.") from None
+        raise LocalModelError(talk_timeout_message(f"Ollama ({model})")) from None
     except LocalModelError:
         raise LocalModelError(f"Ollama could not generate an answer with {model}. Check the Ollama window and try a smaller model.") from None
     if not isinstance(message, dict):
@@ -494,7 +494,8 @@ def ask(body: dict) -> dict:
                                  [source["id"] for source in sources])
         return study_reply(answer, sources, "Ollama")
     tools = [PLAN_TOOL] if agent else []
-    answer = chat(port, model, messages, tools)
+    deadline = talk_deadline()
+    answer = chat(port, model, messages, tools, deadline=deadline)
     calls = answer.get("tool_calls") or []
     if calls:
         if not agent or not isinstance(calls, list) or len(calls) > 2:
@@ -509,7 +510,7 @@ def ask(body: dict) -> dict:
             normalized.append({"function": {"name": name, "arguments": args}})
             results.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
         follow_up = [*messages, {"role": "assistant", "content": "", "tool_calls": normalized}, *results]
-        answer = chat(port, model, follow_up, [])
+        answer = chat(port, model, follow_up, [], deadline=deadline)
         if answer.get("tool_calls"):
             raise LocalModelError("The study agent reached its tool limit.")
     return study_reply(answer, sources, "Ollama")
