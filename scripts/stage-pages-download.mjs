@@ -95,6 +95,8 @@ export async function stageDownloadPage(release, output) {
     writeFile(join(output, "index.html"), page),
     writeFile(join(output, "404.html"), page),
     writeFile(join(output, "sw.js"), await readFile(retiredWorker)),
+    writeFile(join(output, "CNAME"), "studyapp.markellosecosystem.com\n"),
+    writeFile(join(output, ".nojekyll"), ""),
   ]);
 }
 

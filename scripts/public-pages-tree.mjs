@@ -1,0 +1,50 @@
+import { lstat, readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const paths = [".nojekyll", "404.html", "CNAME", "el/index.html", "index.html", "sw.js"];
+
+export async function makePublicPagesTree(directory) {
+  async function walk(folder, prefix = "") {
+    const found = [];
+    for (const name of await readdir(folder)) {
+      const file = join(folder, name);
+      const path = prefix + name;
+      const stat = await lstat(file);
+      if (stat.isDirectory() && path === "el") {
+        found.push(...await walk(file, path + "/"));
+      } else if (stat.isFile() && paths.includes(path) && stat.size <= 64 * 1024) {
+        found.push(path);
+      } else {
+        throw new Error("Unexpected public landing entry: " + path);
+      }
+    }
+    return found;
+  }
+  if (!(await lstat(directory)).isDirectory()) throw new Error("Expected landing directory.");
+  const found = (await walk(directory)).sort();
+  if (JSON.stringify(found) !== JSON.stringify(paths)) throw new Error("Incomplete landing.");
+  const files = Object.fromEntries(await Promise.all(paths.map(async path => {
+    const bytes = await readFile(join(directory, path));
+    return [path, new TextDecoder("utf-8", { fatal: true }).decode(bytes)];
+  })));
+  if (files.CNAME !== "studyapp.markellosecosystem.com\n" || files[".nojekyll"] !== "" ||
+      files["404.html"] !== files["index.html"] ||
+      files["sw.js"] !== await readFile(new URL("../ops/pages-maintenance-sw.js", import.meta.url), "utf8")) {
+    throw new Error("Unexpected public landing metadata.");
+  }
+  for (const [file, language] of [["index.html", "en"], ["el/index.html", "el"]]) {
+    const page = files[file];
+    if (!page.includes('<html lang="' + language + '">') ||
+        !page.includes("https://github.com/mmark76/StudyApp-Releases/releases/download/") ||
+        /__STUDYAPP_|<script|<iframe|github\.com\/mmark76\/StudyApp\//iu.test(page)) {
+      throw new Error("Unexpected content in public landing.");
+    }
+  }
+  return { tree: paths.map(path => ({ path, mode: "100644", type: "blob", content: files[path] })) };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.argv[2]) throw new Error("Usage: node scripts/public-pages-tree.mjs DIRECTORY");
+  console.log(JSON.stringify(await makePublicPagesTree(process.argv[2])));
+}

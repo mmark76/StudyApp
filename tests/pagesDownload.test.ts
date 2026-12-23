@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderDownloadPage, stageDownloadPage } from "../scripts/stage-pages-download.mjs";
+import { makePublicPagesTree } from "../scripts/public-pages-tree.mjs";
 
 const tag = "v1.7.1";
 const name = `StudyApp-Local-Windows-Stable-${tag}.zip`;
@@ -63,11 +64,25 @@ describe("StudyApp download-only site", () => {
     const output = join(dir, "pages");
     try {
       await stageDownloadPage(release, output);
-      expect((await readdir(output)).sort()).toEqual(["404.html", "el", "index.html", "sw.js"]);
+      expect((await readdir(output)).sort()).toEqual([".nojekyll", "404.html", "CNAME", "el", "index.html", "sw.js"]);
       expect(await readFile(join(output, "404.html"), "utf8")).toBe(await readFile(join(output, "index.html"), "utf8"));
       expect(await readdir(join(output, "el"))).toEqual(["index.html"]);
+    expect(await readFile(join(output, "CNAME"), "utf8")).toBe("studyapp.markellosecosystem.com\n");
+    expect(await readFile(join(output, ".nojekyll"), "utf8")).toBe("");
     expect(await readFile(join(output, "el", "index.html"), "utf8")).toContain('<html lang="el">');
     expect(await readFile(join(output, "sw.js"), "utf8")).toContain("self.registration.unregister()");
+      const tree = await makePublicPagesTree(output);
+      expect(tree.tree.map(entry => entry.path)).toEqual([".nojekyll", "404.html", "CNAME", "el/index.html", "index.html", "sw.js"]);
+      expect(tree.tree.every(entry => entry.mode === "100644" && entry.type === "blob")).toBe(true);
+      await writeFile(join(output, "private-source.ts"), "do not publish");
+      await expect(makePublicPagesTree(output)).rejects.toThrow("Unexpected public landing entry");
+      await rm(join(output, "private-source.ts"));
+      await writeFile(join(output, "CNAME"), "attacker.example\n");
+      await expect(makePublicPagesTree(output)).rejects.toThrow("Unexpected public landing metadata");
+      await writeFile(join(output, "CNAME"), "studyapp.markellosecosystem.com\n");
+      await rm(join(output, "sw.js"));
+      await symlink(join(output, "index.html"), join(output, "sw.js"));
+      await expect(makePublicPagesTree(output)).rejects.toThrow("Unexpected public landing entry");
       await expect(stageDownloadPage(release, output)).rejects.toThrow();
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
