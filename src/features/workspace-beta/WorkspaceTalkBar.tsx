@@ -155,6 +155,12 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
+            {provider !== "chatgpt" && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text("Configure your Ollama web-search key in Connections.", "Ρύθμισε το κλειδί αναζήτησης Ollama στις Συνδέσεις.") : undefined}>
+              <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
+                disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
+                onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
+              {text("Search web", "Αναζήτηση στον ιστό")}
+            </label>}
             {provider === "chatgpt" && talk.chatContextAvailable && <label title={text("Include recent questions and answers from this chat, only after you agree.", "Συμπερίληψη πρόσφατων ερωτήσεων και απαντήσεων από αυτή τη συνομιλία, μόνο με τη συγκατάθεσή σου.")}>
               <input type="checkbox" checked={talk.chatContextSelected} disabled={Boolean(talk.pending)}
                 onChange={(event) => talk.changeChatContext(event.target.checked)} />
@@ -164,6 +170,16 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               restoreDraft(talk.pending);
               talk.cancel();
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
+          </div>}
+          {talk && provider !== "chatgpt" && !talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint studyapp-talk-web-help">
+            {text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")} {text("Manage it in Connections → Web search.", "Διαχείριση στις Συνδέσεις → Αναζήτηση στον ιστό.")}
+          </small>}
+          {talk && provider !== "chatgpt" && talk.web && talk.webReady && <div className="studyapp-talk-web-query-controls">
+            <label className="studyapp-talk-web-query">
+              {text("Web search", "Αναζήτηση στο διαδίκτυο")}
+              <input type="search" maxLength={300} disabled={Boolean(talk.pending)} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
+            </label>
+            <small className="studyapp-talk-web-key-hint">{text("Only the search query is shared with Ollama’s online search service. The selected model stays local.", "Μόνο το ερώτημα αναζήτησης κοινοποιείται στη διαδικτυακή υπηρεσία Ollama. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</small>
           </div>}
           <p className="workspace-beta-talk-label workspace-beta-talk-hint" id="workspace-talk-hint">
             {talk ? text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.") : text(

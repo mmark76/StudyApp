@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openConnections } from "./workspace-dashboard";
 
 const latestApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest";
 const releaseIndex = "https://github.com/mmark76/StudyApp-Releases/releases";
@@ -13,9 +14,9 @@ const verified = {
 test.use({ serviceWorkers: "block" });
 
 for (const language of ["en", "el"] as const) {
-  for (const width of [1440, 320]) {
+  for (const width of [1917, 390, 320]) {
     test(`Local Server and verified Windows version remain accessible (${language}, ${width}px)`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width === 1917 ? 1077 : 900 });
       await page.addInitScript((language) => localStorage.setItem("studyapp.language.v1", language), language);
       await page.route(latestApi, (route) => route.fulfill({ json: verified }));
       await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: {
@@ -26,6 +27,9 @@ for (const language of ["en", "el"] as const) {
       await page.goto("/#/workspace-beta");
 
       const header = page.locator(".workspace-beta-header");
+      const connections = header.locator(".studyapp-connections-trigger");
+      await expect(connections).toHaveAttribute("aria-expanded", "false");
+      await openConnections(page);
       const label = language === "en" ? "Local Server" : "Τοπικός Server";
       const on = language === "en" ? "On" : "Ενεργός";
       const server = header.getByRole("button", { name: `${label} · ${on}`, exact: true });
@@ -52,6 +56,9 @@ for (const language of ["en", "el"] as const) {
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
       await page.keyboard.press("Escape");
+      await expect(connections).toHaveAttribute("aria-expanded", "false");
+      await expect(connections).toBeFocused();
+      await openConnections(page);
       await expect(server.locator("strong")).toHaveText(label);
       await expect(server.locator(".studyapp-header-state")).toHaveText(on);
       await expect(download).toBeInViewport();
@@ -64,7 +71,7 @@ for (const language of ["en", "el"] as const) {
       await expect(disclosure.getByRole("button", { name: language === "en" ? "Stop server" : "Διακοπή server", exact: true })).toBeEnabled();
       await page.keyboard.press("Escape");
       await expect(disclosure).toBeHidden();
-      await expect(server).toBeFocused();
+      await expect(connections).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     });
   }
@@ -102,6 +109,7 @@ test("Local status row leaves dashboard controls operable when it wraps", async 
   await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
   await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ status: 503, json: { error: "runner unavailable" } }));
   await page.goto("/#/workspace-beta");
+  await openConnections(page);
   await expect(page.getByRole("button", { name: "Ollama · Available", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "LM Studio · Unavailable", exact: true })).toBeVisible();
   const menu = page.locator(".workspace-beta-dashboard-menu");

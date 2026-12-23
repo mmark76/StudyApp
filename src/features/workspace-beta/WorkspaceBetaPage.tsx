@@ -775,7 +775,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">

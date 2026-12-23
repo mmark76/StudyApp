@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openLocalChatMenu, openAppMenu } from "./workspace-dashboard";
+import { openConnections, openLocalChatMenu, openAppMenu } from "./workspace-dashboard";
 
 test("Web presents guidance instead of invoking the retired protocol and cannot infer an Off state", async ({ page, baseURL }) => {
   if (!baseURL) throw new Error("The Workspace test server is required");
@@ -17,6 +17,7 @@ test("Web presents guidance instead of invoking the retired protocol and cannot 
     }
   });
   await page.goto(`${webOrigin}/#/workspace-beta`);
+  await openConnections(page);
   const local = page.getByRole("button", { name: "Local Server · Unconfirmed" });
   await expect(local).toBeVisible();
   await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
@@ -67,6 +68,7 @@ test("Local header uses the existing separate Prepare, Connect and Disconnect ac
     } });
   });
   await page.goto("/#/workspace-beta");
+  await openConnections(page);
   const local = page.getByRole("button", { name: "Local Server · On" });
   await local.click();
   const server = page.getByRole("region", { name: "Local Server", exact: true });
@@ -101,6 +103,7 @@ test("both controls stay visible on a narrow viewport in Greek", async ({ page }
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.keyboard.press("Escape");
+  await openConnections(page);
   const server = page.getByRole("button", { name: "Τοπικός Server · Ανεπιβεβαίωτο" });
   const chat = page.getByRole("button", { name: "Σύνδεση με ChatGPT · Μη διαθέσιμο" });
   await expect(server).toBeInViewport();
@@ -131,6 +134,7 @@ test("Local runner status is independent, refreshes safely and does not change t
     return route.abort();
   });
   await page.goto("/#/workspace-beta");
+  await openConnections(page);
   const server = page.getByRole("button", { name: "Local Server · On", exact: true });
   const ollamaAvailable = page.getByRole("button", { name: "Ollama · Available", exact: true });
   const lmUnavailable = page.getByRole("button", { name: "LM Studio · Unavailable", exact: true });
@@ -140,6 +144,7 @@ test("Local runner status is independent, refreshes safely and does not change t
   await expect(ollamaAvailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "on");
   await expect(lmUnavailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
   await page.getByLabel("Model", { exact: true }).selectOption("qwen3:4b");
+  await openConnections(page);
   await lmUnavailable.click();
   const details = page.getByRole("region", { name: "LM Studio", exact: true });
   await expect(details).toContainText("Start the local server in LM Studio.");
@@ -157,7 +162,8 @@ test("Local runner status is independent, refreshes safely and does not change t
   await expect(details).toContainText("Disconnect LM Link");
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
-  await expect(page.getByRole("button", { name: "LM Studio · Available", exact: true })).toBeFocused();
+  await expect(page.locator(".studyapp-connections-trigger")).toBeFocused();
+  await openConnections(page);
   // Losing the companion must clear both previously green provider indicators.
   companion = false;
   await expect(page.getByRole("button", { name: "Local Server · Unconfirmed", exact: true })).toBeVisible({ timeout: 8000 });

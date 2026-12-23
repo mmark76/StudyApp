@@ -54,7 +54,21 @@ export async function openAiOptions(page: Page) {
   await page.locator(".workspace-beta-ai-options-trigger").click();
 }
 
+export async function openConnections(page: Page) {
+  const trigger = page.locator(".studyapp-connections-trigger");
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  return page.locator(".studyapp-connections-panel");
+}
+
+export async function openWebSearchMenu(page: Page) {
+  await openConnections(page);
+  const trigger = page.getByRole("button", { name: /^(?:Web search|Αναζήτηση στον ιστό) · /u });
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  return page.getByRole("region", { name: /^(?:Web search|Αναζήτηση στον ιστό)$/u });
+}
+
 export async function openLocalChatMenu(page: Page) {
+  await openConnections(page);
   const trigger = page.getByRole("button", { name: /^(?:Sign in with |Σύνδεση με )?ChatGPT · /u });
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
   return page.getByRole("region", { name: "ChatGPT", exact: true });

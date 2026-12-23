@@ -4,7 +4,6 @@ import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/loc
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
-import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 
 export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange }: { talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
   const { text } = useLanguage();
@@ -33,24 +32,7 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
         {source?.name ?? talk.files.map((file) => file.name).join(", ")}
       </span>}
-      {talk.provider !== "chatgpt" && <>
-      <div className="studyapp-talk-source-modes">
-        <label title={!talk.webReady ? text("Paste your Ollama web-search API key.", "Επικόλλησε το κλειδί API αναζήτησης Ollama.") : undefined}>
-          <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined} disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
-          {text("Search web", "Αναζήτηση στον ιστό")}
-        </label>
-      </div>
-      {!talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint">{text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")}</small>}
-      <WorkspaceWebSearchKey ready={talk.webReady} onStatus={talk.updateWebReady} />
-      {talk.web && talk.webReady && <>
-      <label className="studyapp-talk-web-query">
-        {text("Web search", "Αναζήτηση στο διαδίκτυο")}
-        <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
-      </label>
-      <small className="studyapp-talk-web-key-hint">{text("Only the search query is shared with Ollama’s online search service. The selected model stays local.", "Μόνο το ερώτημα αναζήτησης κοινοποιείται στη διαδικτυακή υπηρεσία Ollama. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</small>
-      </>}
-      {talk.fileError && <span role="alert">{talk.fileError}</span>}
-      </>}
+      {talk.provider !== "chatgpt" && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
     {sourceError && (talk.provider === "chatgpt" || !talk.fileError) && <p role="alert">{sourceError}</p>}
     {status && <p role="status">{status}</p>}

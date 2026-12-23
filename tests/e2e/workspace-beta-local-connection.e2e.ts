@@ -1,4 +1,4 @@
-import { openLocalChat, openLocalChatMenu, openTools } from "./workspace-dashboard";
+import { openLocalChat, openLocalChatMenu, openTools, openWebSearchMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -284,8 +284,8 @@ test("Local web search shows setup guidance only when unavailable", async ({ pag
   let webReady = false;
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady } }));
   await page.goto("/#/workspace-beta");
-  const tools = page.locator(".studyapp-left-tools");
-  const checkbox = tools.getByRole("checkbox", { name: "Search web" });
+  const tools = await openWebSearchMenu(page);
+  const checkbox = page.locator(".workspace-beta-talk-bar").getByRole("checkbox", { name: "Search web" });
   const setup = tools.getByRole("link", { name: "Set up Ollama Web Search" });
   await expect(checkbox).toBeDisabled();
   await expect(setup).toHaveAttribute("href", "https://ollama.com/settings/keys");
@@ -293,10 +293,11 @@ test("Local web search shows setup guidance only when unavailable", async ({ pag
   webReady = true;
   await page.getByRole("button", { name: "Refresh models" }).click();
   await expect(checkbox).toBeEnabled();
+  await openWebSearchMenu(page);
   await expect(setup).toHaveCount(0);
 });
 
-test("Local Tools keeps Search web and one scrollbar, without Study mode or agent requests", async ({ page }) => {
+test("Local Talk Bar keeps Search web below the composer, with one tools scrollbar and no agent requests", async ({ page }) => {
   const requests: { model: string; agent?: boolean; endpoint: string }[] = [];
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: false } }));
   await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["lm-fixture"], webReady: false } }));
@@ -310,13 +311,15 @@ test("Local Tools keeps Search web and one scrollbar, without Study mode or agen
   await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
   const tools = page.locator(".studyapp-left-tools");
-  const web = tools.getByRole("checkbox", { name: "Search web" });
-  const study = tools.getByRole("checkbox", { name: "Study mode" });
+  const talkBar = page.locator(".workspace-beta-talk-bar");
+  const web = talkBar.getByRole("checkbox", { name: "Search web" });
+  const study = page.getByRole("checkbox", { name: "Study mode" });
   await expect(web).toBeVisible();
   await expect(study).toHaveCount(0);
-  const pdfBox = (await tools.getByRole("button", { name: "Choose files" }).boundingBox())!;
+  await expect(tools.getByRole("checkbox", { name: "Search web" })).toHaveCount(0);
+  const composerBox = (await talkBar.locator(".workspace-beta-talk-input").boundingBox())!;
   const webBox = (await web.boundingBox())!;
-  expect(webBox.y).toBeGreaterThan(pdfBox.y);
+  expect(webBox.y).toBeGreaterThanOrEqual(composerBox.y + composerBox.height);
   const right = page.locator(".studyapp-right-tools");
   await expect(right.getByRole("button", { name: "Learning Goals", exact: true })).toBeVisible();
   await expect(right.locator(".workspace-beta-tools-menu")).toHaveCount(0);

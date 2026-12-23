@@ -120,18 +120,12 @@
 }
 
 .studyapp-header-services {
+  position: relative;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: clamp(.15rem,.75vw,.65rem);
+  flex: 0 0 auto;
   margin-inline-start: auto;
   min-inline-size: 0;
-}
-
-.studyapp-header-disclosure {
-  position: relative;
-  min-inline-size: 0;
-  flex: none;
 }
 
 .workspace-beta-header .studyapp-header-pill {
@@ -149,7 +143,7 @@
   white-space: nowrap!important;
 }
 
-.workspace-beta-header .studyapp-header-pill:is(:hover,[aria-expanded=true]) {
+.workspace-beta-header .studyapp-header-pill:not(:disabled):is(:hover,[aria-expanded=true]) {
   background: var(--workspace-action-highlight);
   color: var(--workspace-action-highlight-text);
 }
@@ -175,9 +169,69 @@
   opacity: 1;
 }
 
-.studyapp-header-state {
+.studyapp-header-state,
+.studyapp-connections-trigger-state {
   opacity: .82;
   font-weight: 400;
+}
+
+.studyapp-header-chevron {
+  display: inline-block;
+  flex: none;
+  font-size: .9em;
+  line-height: 1;
+}
+
+.studyapp-header-pill[aria-expanded=true] > .studyapp-header-chevron {
+  transform: rotate(180deg);
+}
+
+.studyapp-connections-panel:not([hidden]) {
+  display: grid;
+  align-items: start;
+  gap: .32rem;
+  position: absolute;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-end: 0;
+  z-index: 15;
+  box-sizing: border-box;
+  inline-size: min(25rem,calc(100vw - .9rem));
+  max-block-size: min(70dvh,calc(100dvh - 7rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--workspace-menu-surface);
+  color: inherit;
+  box-shadow: var(--workspace-menu-shadow);
+  border: 1px solid color-mix(in srgb,currentColor 15%,transparent);
+  border-radius: .5rem;
+  padding: .5rem;
+}
+
+.studyapp-connections-panel[hidden],
+.studyapp-header-details[hidden] {
+  display: none;
+}
+
+.studyapp-header-disclosure {
+  min-inline-size: 0;
+}
+
+.workspace-beta-header .studyapp-connections-panel .studyapp-header-pill {
+  inline-size: 100%;
+  min-inline-size: 0;
+  justify-content: flex-start;
+  min-block-size: 2.4rem!important;
+  text-align: start;
+  white-space: normal!important;
+}
+
+.studyapp-connections-panel .studyapp-header-pill > strong {
+  overflow-wrap: anywhere;
+}
+
+.studyapp-connections-panel .studyapp-header-state {
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 /* A future service is visible but has no active controls or connection. */
@@ -192,25 +246,11 @@
   display: grid;
   align-items: start;
   gap: .22rem;
-  position: absolute;
-  inset-block-start: calc(100% + .35rem);
-  inset-inline-end: 0;
-  z-index: 5;
+  position: static;
+  min-inline-size: 0;
   box-sizing: border-box;
-  inline-size: min(18rem,calc(100vw - 1.4rem));
-  max-inline-size: none;
-  max-block-size: 65dvh;
-  overflow: auto;
-  background: var(--workspace-menu-surface);
-  color: inherit;
-  box-shadow: var(--workspace-menu-shadow);
-  border: 1px solid color-mix(in srgb,currentColor 15%,transparent);
-  border-radius: .5rem;
-  padding: .65rem;
-}
-
-.studyapp-header-details[hidden] {
-  display: none;
+  overflow-wrap: anywhere;
+  padding: .45rem .25rem .25rem;
 }
 
 .studyapp-header-details>strong,.studyapp-header-details>p {
@@ -228,16 +268,15 @@
   line-height: 1.15;
 }
 
-/* Keep the last dashboard action at the right edge even when a wider
-   Local-only service row causes the header to wrap. This also keeps its
-   disclosure inside the viewport and prevents it covering neighbouring controls. */
-.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-provider) .workspace-beta-dashboard-menu {
+/* The separate dashboard action remains at the right edge when the
+   narrow header wraps. Connections stays within the viewport. */
+.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-services) .workspace-beta-dashboard-menu {
   margin-inline-start: auto;
   flex: none;
   position: static;
 }
 
-.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-provider) .workspace-beta-dashboard-menu > .workspace-beta-info-popover {
+.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-services) .workspace-beta-dashboard-menu > .workspace-beta-info-popover {
   position: absolute;
   inset-block-start: calc(100% + .3rem);
   inset-inline-end: .45rem;
@@ -246,27 +285,30 @@
   max-block-size: min(65dvh, calc(100dvh - 9rem));
 }
 
-/* Multiple service buttons may wrap; keep open menus within the header. */
-@media (max-width: 1600px) {
-  .studyapp-header-disclosure {
+@media (max-width: 1180px) {
+  .studyapp-header-services {
     position: static;
   }
 
-  .studyapp-header-details:not([hidden]) {
+  .studyapp-connections-panel:not([hidden]) {
     inset-inline-end: .45rem;
     inset-block-start: calc(100% + .3rem);
   }
 }
 
 @media (max-width: 640px) {
-  .studyapp-header-disclosure:not(.studyapp-header-provider) .studyapp-header-state {
+  .studyapp-connections-trigger-state {
     display: none;
+  }
+
+  .workspace-beta-header .studyapp-connections-trigger,
+  .workspace-beta-header .studyapp-connections-panel .studyapp-header-pill {
+    min-block-size: 44px!important;
   }
 
   .workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-services) {
     padding-inline: .45rem;
   }
-
 }
 
 .studyapp-talk-answers {
@@ -875,4 +917,46 @@
   min-inline-size: 0;
   font-size: var(--workspace-type-small);
   overflow-wrap: anywhere;
+}
+
+/* Search controls belong below the Talk Bar, not in Sources & Material.
+   The query is a separate field and never copies text from the composer. */
+.studyapp-talk-models .studyapp-talk-web-toggle {
+  flex: 0 0 auto;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.studyapp-talk-models .studyapp-talk-web-toggle input[type="checkbox"] {
+  flex: none;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+.studyapp-talk-web-help {
+  display: block;
+  text-align: center;
+  line-height: 1.25;
+}
+.studyapp-talk-web-query-controls {
+  display: grid;
+  min-inline-size: 0;
+  gap: .22rem;
+}
+.studyapp-talk-web-query-controls .studyapp-talk-web-query {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.studyapp-talk-web-query-controls .studyapp-talk-web-query input {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.studyapp-connections-panel .studyapp-talk-web-key {
+  padding: .2rem .35rem;
+}
+.studyapp-connections-panel .studyapp-talk-web-key-form input[type="password"] {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
