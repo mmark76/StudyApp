@@ -9,9 +9,10 @@ runner. Ollama must report cloud inference disabled and the companion checks the
 model capabilities before inference. LM Studio can use remote models through
 LM Link, so disconnect LM Link when study material must stay on the PC. The
 study tool accepts only a validated duration and returns a study schedule.
-For Web search the companion sends the separately confirmed query to Ollama
-and reads the API key from its process environment. The PDF text, private
-question and API key are excluded from the web query payload. The Talk Bar
+For Web search the companion sends only the exact Talk Bar query the user
+explicitly confirms to Ollama. Selected study files, other conversation history
+and the API key are excluded from the web-query payload; the key is used only
+as an authorization credential. The Talk Bar
 renders model replies as text and accepts only HTTP(S) source links.
 The separate Ollama and LM Studio header status checks reuse only the existing
 loopback model-list endpoints, with empty JSON bodies. They never start a runner,
@@ -408,8 +409,8 @@ never call an external service. A saved local key overrides the valid
 `OLLAMA_API_KEY` environment fallback until removed; a damaged saved record
 must be replaced or removed rather than silently using a different account.
 The only external key transfer is the Authorization header of the existing
-Ollama HTTPS web-search request, made after the separate query is explicitly
-submitted. Echoed key content is rejected before exposing web results to
+Ollama HTTPS web-search request, made after the exact Talk Bar query is explicitly
+submitted and confirmed. Echoed key content is rejected before exposing web results to
 models or the UI. Removal is local only and does not revoke the Ollama key.
 
 ### Dedicated Windows Ollama lifecycle

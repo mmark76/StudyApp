@@ -29,7 +29,9 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await page.route("**/api/local-model/ollama/ask", route => {
     asks += 1;
     const body = route.request().postDataJSON();
+    expect(body.message).toBe("public web query");
     expect(body.webQuery).toBe("public web query");
+    expect(body.conversationHistory).toBeUndefined();
     expect(body.confirmWeb).toBe(true);
     expect(JSON.stringify(body)).not.toContain(fakeKey);
     return route.fulfill({ json: { answer: "Web answer", sources: [] } });
@@ -39,7 +41,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
     asks += 1;
     const body = route.request().postDataJSON();
     expect(body.model).toBe("lm-fixture");
-    expect(body.message).toBe("Private LM question");
+    expect(body.message).toBe("public LM query");
     expect(body.webQuery).toBe("public LM query");
     expect(body.confirmWeb).toBe(true);
     expect(body.conversationHistory).toBeUndefined();
@@ -87,10 +89,16 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await page.getByLabel("Model", { exact: true }).selectOption("fixture");
   await web.check();
   const composer = page.getByRole("textbox", { name: "Talk Bar" });
-  await composer.fill("Private local question");
   const send = page.getByRole("button", { name: "Send to Ollama" });
   await expect(send).toBeDisabled();
-  await composerControls.getByLabel("Web search", { exact: true }).fill("public web query");
+  await expect(composerControls.getByRole("searchbox")).toHaveCount(0);
+  await expect(composerControls.getByRole("textbox")).toHaveCount(1);
+  await composer.fill("public web query");
+  page.once("dialog", async dialog => { expect(dialog.message()).toContain("public web query"); await dialog.dismiss(); });
+  await send.click();
+  await expect(composer).toHaveValue("public web query");
+  expect(asks).toBe(0);
+  page.once("dialog", async dialog => { expect(dialog.message()).toContain("public web query"); await dialog.accept(); });
   await send.click();
   await expect(page.getByText("Web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(1);
@@ -101,11 +109,11 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await expect(web).toBeEnabled();
   await expect(web).not.toBeChecked();
   await web.check();
-  await composer.fill("Private LM question");
+  await composer.fill("public LM query");
   const lmSend = page.getByRole("button", { name: "Send to LM Studio" });
-  await expect(lmSend).toBeDisabled();
-  await composerControls.getByLabel("Web search", { exact: true }).fill("public LM query");
-  await lmSend.click();
+  await expect(lmSend).toBeEnabled();
+  page.once("dialog", async dialog => { expect(dialog.message()).toContain("public LM query"); await dialog.accept(); });
+  await composer.press("Enter");
   await expect(page.getByText("LM web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(2);
   expect(saves).toBe(1);
@@ -171,6 +179,69 @@ test("A failed key replacement keeps settings open and a successful retry collap
   await tools.getByRole("button", { name: "API Keys" }).click();
   await expect(key).toHaveValue("");
   expect(saves).toBe(2);
+});
+
+
+test("One Talk Bar guards web search readiness, composition and duplicate submissions", async ({ page }) => {
+  let requests: unknown[] = [];
+  let onlineRequests = 0;
+  let chatRequests = 0;
+  let allowResponse!: () => void;
+  const responseGate = new Promise<void>(resolve => { allowResponse = resolve; });
+  await page.route("https://ollama.com/**", route => { onlineRequests++; return route.abort(); });
+  await page.route("**/api/chatgpt-plan/ask", route => { chatRequests++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
+  await page.route("**/api/local-model/ollama/ask", async route => {
+    requests.push(route.request().postDataJSON());
+    await responseGate;
+    await route.fulfill({ json: { answer: "Confirmed query answer", sources: [] } });
+  });
+  await page.goto("/#/workspace-beta");
+  const controls = page.locator(".workspace-beta-talk-bar");
+  const composer = controls.getByRole("textbox", { name: "Talk Bar" });
+  const send = controls.getByRole("button", { name: "Send to Ollama" });
+  const web = controls.getByRole("checkbox", { name: "Search web" });
+  await expect(web).toBeEnabled();
+  await web.check();
+  await expect(controls.getByRole("textbox")).toHaveCount(1);
+  await expect(controls.getByRole("searchbox")).toHaveCount(0);
+  await expect(send).toBeDisabled();
+  await composer.fill("public query");
+  await expect(send).toBeDisabled();
+  await expect(controls.getByText("Choose a local model before searching.")).toBeVisible();
+  await composer.press("Enter");
+  expect(requests).toEqual([]);
+
+  await controls.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await composer.fill(" ");
+  await expect(send).toBeDisabled();
+  await composer.fill("x".repeat(301));
+  await expect(send).toBeDisabled();
+  await expect(controls.getByText("Shorten your search query to 300 characters.")).toBeVisible();
+  await composer.fill("public query");
+  await composer.dispatchEvent("keydown", { key: "Enter", code: "Enter", isComposing: true });
+  await expect(composer).toHaveValue("public query");
+  expect(requests).toEqual([]);
+
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("public query");
+    expect(dialog.message()).toContain("Selected files and conversation history are not sent");
+    await dialog.accept();
+  });
+  await composer.press("Enter");
+  try {
+    await expect.poll(() => requests.length).toBe(1);
+    await expect(send).toBeDisabled();
+    await expect(web).toBeDisabled();
+    await composer.fill("new unsent draft");
+    await composer.press("Enter");
+    expect(requests).toEqual([{ model: "fixture", message: "public query", agent: false, passages: [], webQuery: "public query", confirmWeb: true }]);
+  } finally { allowResponse(); }
+  await expect(page.getByText("Confirmed query answer", { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("new unsent draft");
+  await expect(web).not.toBeChecked();
+  expect(chatRequests).toBe(0);
+  expect(onlineRequests).toBe(0);
 });
 
 webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {

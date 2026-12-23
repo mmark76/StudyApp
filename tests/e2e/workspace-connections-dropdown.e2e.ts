@@ -59,7 +59,8 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
 
     const talk = page.locator(".workspace-beta-talk-bar");
     const checkbox = talk.getByRole("checkbox", { name: "Search web" });
-    const query = talk.getByLabel("Web search", { exact: true });
+    const composer = talk.getByRole("textbox", { name: "Talk Bar" });
+    const query = talk.getByRole("searchbox");
     await expect(checkbox).toBeEnabled();
     await expect(page.locator(".studyapp-left-tools").getByRole("checkbox", { name: "Search web" })).toHaveCount(0);
     const composerBox = (await talk.locator(".workspace-beta-talk-input").boundingBox())!;
@@ -71,11 +72,16 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     await talk.getByRole("textbox", { name: "Talk Bar" }).fill("Private question");
     await talk.getByLabel("Model", { exact: true }).selectOption("local-model");
     await checkbox.check();
-    await expect(query).toHaveValue("");
-    await expect(talk.getByRole("button", { name: "Send to Ollama" })).toBeDisabled();
-    await query.fill("Only this query would be shared");
-    await expect(talk.getByRole("button", { name: "Send to Ollama" })).toBeEnabled();
-    await expect(query).toBeInViewport();
+    await expect(query).toHaveCount(0);
+    await expect(talk.getByRole("textbox")).toHaveCount(1);
+    await expect(composer).toHaveValue("Private question");
+    await expect(composer).toBeInViewport();
+    const send = talk.getByRole("button", { name: "Send to Ollama" });
+    await expect(send).toBeEnabled();
+    page.once("dialog", async dialog => { expect(dialog.message()).toContain("Private question"); await dialog.dismiss(); });
+    await send.click();
+    await expect(composer).toHaveValue("Private question");
+    expect(inference).toEqual([]);
     await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "API Keys" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width + 1);
     await checkbox.uncheck();

@@ -16,10 +16,10 @@ The Windows Local Talk Bar defaults to Ollama and also offers LM Studio and
 connected ChatGPT. For local models, StudyApp sends the question and selected
 source data as one user message. The reply is held in the active Workspace
 session. There is no saved index or automatic file scan. Ordinary Talk Bar requests do not activate the legacy bounded study session planner. Selecting
-Search web and entering a separate query authorizes sending that query to
-Ollama's HTTPS web service when the message is submitted. The web service
-receives that query and the user's API key for authentication, not their study
-files or ordinary local question. In Windows Local, API Keys accepts a
+Search web uses the same Talk Bar message as the online query when the user
+submits it and explicitly confirms that exact query. The web service receives
+that confirmed query and the user's API key for authentication, not their study
+files or conversation history. In Windows Local, API Keys accepts a
 password-style input once and stores it in a separate current-user DPAPI record.
 The input is cleared after submission; no raw saved key is returned, stored in
 browser storage, included in prompts or logged. A saved key takes precedence

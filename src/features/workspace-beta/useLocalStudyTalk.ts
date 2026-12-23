@@ -47,14 +47,12 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [summaryFile, setSummaryFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
   const [web, setWeb] = useState(false);
-  const [webQuery, setWebQuery] = useState("");
   const updateWebReady = useCallback((configured: boolean, resetSearch = false) => {
     webStatusRevision.current += 1;
     setWebReady(configured);
     setWebKeyConfigured(configured);
     if (!configured || resetSearch) {
       setWeb(false);
-      setWebQuery("");
     }
   }, []);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -114,7 +112,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setFileError("");
     cache.current = null;
     setWeb(false);
-    setWebQuery("");
   }
 
   useEffect(() => {
@@ -147,7 +144,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (revision === webStatusRevision.current) {
         setWebReady(webReady);
         if (provider !== "chatgpt") setWebKeyConfigured(webReady);
-        if (!webReady) { setWeb(false); setWebQuery(""); }
+        if (!webReady) setWeb(false);
       }
       if (provider === "chatgpt") setModel(items[0]?.slug ?? "");
       if (!items.length) setError(text("No conversation models available.", "Δεν υπάρχουν διαθέσιμα μοντέλα συνομιλίας."));
@@ -197,9 +194,14 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setChatContextDecision({ connectionId, allowed: agreed });
   }
 
-  const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && (!webReady || !webQuery.trim())));
+  const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
     if (request.current || loading || sourceBlocked || !model || !question) return;
+    const webQuery = provider !== "chatgpt" && web ? question : undefined;
+    if (webQuery && (webQuery.length > 300 || !window.confirm(text(
+      `Send this exact query to Ollama’s online search service?\n\n${webQuery}\n\nSelected files and conversation history are not sent to the search service. The answer uses your selected local model.`,
+      `Αποστολή αυτού ακριβώς του ερωτήματος στη διαδικτυακή υπηρεσία αναζήτησης Ollama;\n\n${webQuery}\n\nΤα επιλεγμένα αρχεία και το ιστορικό συνομιλίας δεν αποστέλλονται στην υπηρεσία αναζήτησης. Η απάντηση χρησιμοποιεί το επιλεγμένο τοπικό μοντέλο.`,
+    )))) return;
     const controller = new AbortController();
     request.current = controller;
     setPending(question);
@@ -249,7 +251,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         const result = await askLocalModel(provider, {
           model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
           ...(previous.length ? { conversationHistory: previous } : {}),
-          ...(web ? { webQuery: webQuery.trim(), confirmWeb: true } : {}),
+          ...(webQuery ? { webQuery, confirmWeb: true } : {}),
         }, controller.signal);
         turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question), contextEligible };
       }
@@ -269,7 +271,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       }
       setHistory((previous) => ({ ...previous, [provider]: [...previous[provider], turn] }));
       setWeb(false);
-      setWebQuery("");
     } catch (failure) {
       if (request.current !== controller || activeScope.current !== scope) return;
       onFailed();
@@ -292,7 +293,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady, webQuery, setWebQuery,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady,
   };
 }
 

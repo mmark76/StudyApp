@@ -150,11 +150,11 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
   removing it restores that fallback, if one exists. Removing it locally does
   not revoke the key in your Ollama account. An unreadable saved key must be
   replaced or removed rather than silently switching accounts. Save and status
-  checks are local and do not verify the key online. Select Search web below the Talk Bar, enter
-  the separate query, then send your message. This authorizes only the query
-  to Ollama's HTTPS web-search service (with the key for authentication),
-  shared by the Ollama and LM Studio conversation options. Study files and
-  the ordinary local question are not transmitted to that web service.
+  checks are local and do not verify the key online. Select Search web below the Talk Bar, enter a query in the Talk Bar, then send
+  with Enter or the arrow and approve the exact query in the confirmation.
+  Only that query goes to Ollama's HTTPS web-search service (with the key for
+  authentication), shared by the Ollama and LM Studio conversation options.
+  Study files and conversation history are not transmitted to that web service.
 
 You can ask using PDF sources, web sources or both. Switching modes does not
 send a request. Cancel stops the browser from waiting; the runner may finish an
