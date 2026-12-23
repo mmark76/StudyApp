@@ -12,11 +12,11 @@ Adopts the reviewed principles of Markellos Ecosystem AI Agents Lab. StudyApp ke
 
 ## Two distinct publication paths
 
-**Continuous deployment:** successful CI or successful public release mirroring may refresh the bilingual download page from the public release-only feed. The page is not the application source. No private release URL is used for unauthenticated downloads.
+**Continuous deployment:** successful exact-main CI or successful public release mirroring refreshes the bilingual download page from the public release-only feed. The static landing is hosted from the `gh-pages` branch of `mmark76/StudyApp-Releases`, with the custom domain `studyapp.markellosecosystem.com`. The source repository remains private and does not run its own GitHub Pages deployment. The workflow renders and validates exactly six static files (English, Greek, fallback, retired Web worker, CNAME, and .nojekyll), then uses the scoped public token to write only the public `gh-pages` branch without force. Public main stays README-only and release tags/assets remain untouched. No private release URL is used for unauthenticated downloads.
 
 **Formal releases:** owner-approved manual workflow against a reviewed `main` commit. It requires a matching version, matching tag absent, the reviewed commit still at `main`, completed successful main CI, then builds a source-matched distributable ZIP, checks SHA-256, creates an immutable `vX.Y.Z` tag and GitHub Release asset with checksum. Release archives never include users' browser IndexedDB data. The workflow cannot initiate a new release from an unreviewed feature branch.
 
-Release publication is separate from GitHub Pages deployment; it never automatically rewrites the site's current build. Existing releases and assets must not be overwritten.
+Release publication is separate from static download landing deployment; successful release mirroring can refresh only the download page, never publish an application build. Existing releases and assets must not be overwritten.
 
 ## Human approval and gates
 
