@@ -27,6 +27,45 @@ jobs:
       - run: node --test scripts/windows-local-stop-check.cjs
       - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
 
+  windows-installer:
+    name: Verify Windows first-install EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package exact reviewed runtime and verify compiled Setup
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content VERSION -Raw).Trim()
+          $root = Join-Path $env:RUNNER_TEMP 'studyapp-installer-ci'
+          $out = Join-Path $root 'verified'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $package = Join-Path $root 'StudyApp-Local-Windows'
+          node scripts/prepare-studyapp-local-package.mjs "$package"
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime package failed.' }
+          [IO.File]::AppendAllText((Join-Path $package 'RELEASE.txt'), "source_sha=$env:GITHUB_SHA" + [char]10)
+          $base = Join-Path $root "StudyApp-Local-Windows-Stable-v$version"
+          py -3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', root_dir=sys.argv[2], base_dir='StudyApp-Local-Windows')" "$base" "$root"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP creation failed.' }
+          $zip = "$base.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$zip.sha256", "$hash  $(Split-Path -Leaf $zip)" + [char]10, [Text.Encoding]::ASCII)
+          ./installer/Verify-Installer.ps1 -SourceRef $env:GITHUB_SHA -PackageZip "$zip" -ChecksumFile "$zip.sha256" -OutputDirectory $out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-studyapp-windows-installer
+          path: |
+            ${{ runner.temp }}/studyapp-installer-ci/verified/*.exe
+            ${{ runner.temp }}/studyapp-installer-ci/verified/*.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+
   checks:
     name: Typecheck, test, and build
     runs-on: ubuntu-latest
@@ -65,6 +104,8 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Test runtime-only package staging
+        run: node --test scripts/windows-local-package-check.cjs
       - name: Verify StudyApp Local package
         run: |
           set -eu
@@ -81,3 +122,4 @@ jobs:
           ! grep -q "^protocol_launcher=" "$RUNNER_TEMP/StudyApp-Local-Windows/RELEASE.txt"
           test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/.chatgpt-plan-venv"
           test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/Start-StudyApp-Local.bat"
+          test -z "$(find "$RUNNER_TEMP/StudyApp-Local-Windows" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' \) -print)"
