@@ -423,3 +423,17 @@ IPv4 listener PID to match the child plus the local-only Ollama policy. The
 Windows Job Object is retained by the companion and closes only its own child
 and descendants at stop or companion shutdown. No web-search API key is passed
 to the child. Existing manual instances on 11435 are shown but never stopped.
+
+### Local Talk Bar streaming
+
+Only explicit same-origin Windows Local JSON requests can create or cancel a
+stream, using a fresh opaque random run identifier. The companion streams only
+bounded answer text and validated source metadata over an NDJSON response;
+provider reasoning fields and split inline think tags are discarded. It sends
+no raw upstream error response. Local-only checks and separately approved web
+query boundaries stay in force. A cancellation closes only the corresponding
+upstream socket; it never terminates the underlying model server. Heartbeats
+detect disappearance of the browser and do not count as upstream activity.
+The 15-minute inference budget and independent three-minute inactivity limit
+bound work. Incomplete/cancelled output is discarded and does not enter
+conversation context, local history or completed sources.

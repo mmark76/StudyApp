@@ -367,3 +367,15 @@ The optional local Plugins catalogue queries Ollama and LM Studio only through e
 
 
 Optional local chat history is distinct from ChatGPT account history. It stores only successfully completed ordinary question/answer pairs after local opt-in in the selected Windows StudyApp data folder, not credentials, attachments, source material, web or study-tool results. The archive is readable local JSON; a redirected or synced folder can copy it online. The companion keeps provider and exact active ChatGPT connection partitions separate; restored messages are shown but never automatically replayed. Resuming a cloud conversation requires new explicit confirmation for the current session, sends no more than the existing four recent pairs and 6,000 characters, keeps `store: false` and never sends another provider or connection's archive.
+
+### Local Talk Bar streaming
+
+Ordinary Windows Local Ollama and LM Studio Talk Bar turns show provisional
+answer text as the selected local model produces it. Only explicit successful
+completion promotes it into a completed conversational turn and eligible local
+history. Cancel discards the provisional draft and shuts down the one upstream
+request, not the model process. The companion allows 15 minutes per inference
+and stops after three minutes without upstream progress; the visible heartbeat
+does not extend these bounds. Dedicated tools (including the full-document
+summary), agent routes, and ChatGPT keep their existing complete-response
+workflow. Confirmed web queries and the source/history separation are unchanged.

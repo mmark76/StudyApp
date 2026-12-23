@@ -14,6 +14,7 @@ const requiredCompanionFiles = [
   "legacy_cleanup.py",
   "launch_managed.py",
   "local_model.py",
+  "local_stream.py",
   "studyapp_ollama.py",
   "managed_ollama.py",
   "studyapp_lm_study.py",
