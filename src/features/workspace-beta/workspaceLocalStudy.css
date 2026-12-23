@@ -771,7 +771,6 @@
 .workspace-beta-plugins-dialog .button,
 .workspace-beta-plugins-dialog .workspace-plugin-folder input,
 .workspace-beta-plugins-dialog .workspace-plugin-actions a {
-  font-family: inherit;
   font-size: var(--workspace-type-body);
   min-block-size: 1.8rem;
   line-height: 1.25;
