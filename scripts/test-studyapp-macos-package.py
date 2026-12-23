@@ -1,0 +1,133 @@
+"""Native CI smoke test of the extracted Finder launcher's actual HTTP server."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import plistlib
+import socket
+import stat
+import subprocess
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+import zipfile
+
+
+ORIGIN = "http://127.0.0.1:8767"
+
+
+def check_archive(archive: Path) -> None:
+    with zipfile.ZipFile(archive) as source:
+        entries = source.infolist()
+        assert len(entries) < 4000
+        assert sum(entry.file_size for entry in entries) < 150 * 1024 * 1024
+        for entry in entries:
+            path = Path(entry.filename)
+            assert not path.is_absolute() and ".." not in path.parts, entry.filename
+            assert not any(part.startswith(".") or part in {"__MACOSX", "node_modules", "src", "tests", "__pycache__"}
+                           for part in path.parts), entry.filename
+            assert not path.name.startswith("test_") and path.suffix not in {".map", ".bat", ".ps1", ".exe"}, entry.filename
+            assert stat.S_IFMT(entry.external_attr >> 16) in {0, stat.S_IFREG, stat.S_IFDIR}, entry.filename
+        launch = next(entry for entry in entries if entry.filename.endswith("StudyApp.app/Contents/MacOS/StudyApp"))
+        assert launch.external_attr >> 16 & 0o111, "Zip must preserve executable mode"
+
+
+def request(path: str, *, data=None, headers=None, status=200):
+    body = None if data is None else json.dumps(data).encode("utf-8")
+    fields = dict(headers or {})
+    if body is not None:
+        fields.setdefault("Content-Type", "application/json")
+    req = Request(ORIGIN + path, data=body, headers=fields)
+    try:
+        with urlopen(req, timeout=3) as result:
+            assert result.status == status, (path, result.status)
+            return result.read()
+    except HTTPError as error:
+        assert error.code == status, (path, error.code)
+        return error.read()
+
+
+def main() -> None:
+    # This smoke test is deliberately not run on someone's personal Mac:
+    # it exercises local Keychain status and a temporary server on a CI VM.
+    assert sys.platform == "darwin" and os.environ.get("CI") == "true"
+    archive, directory = Path(sys.argv[1]), Path(sys.argv[2])
+    check_archive(archive)
+    contents = directory / "StudyApp.app" / "Contents"
+    with (contents / "Info.plist").open("rb") as stream:
+        plist = plistlib.load(stream)
+    assert plist["CFBundleExecutable"] == "StudyApp"
+    launcher = contents / "MacOS" / plist["CFBundleExecutable"]
+    assert os.access(launcher, os.X_OK)
+    fields = dict(line.split("=", 1) for line in (contents / "Resources" / "RELEASE.txt").read_text().splitlines() if "=" in line)
+    assert fields["product"] == "StudyApp Local macOS"
+    assert fields["version"] == plist["CFBundleShortVersionString"]
+    assert fields["source_sha"] == os.environ["GITHUB_SHA"]
+
+    # Refuse to interact with or stop an existing server. A disposable runner
+    # should never have another listener on this port.
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 8767))
+    env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1")
+    env.pop("OLLAMA_API_KEY", None)
+    process = subprocess.Popen([str(launcher)], env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True)
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            if process.poll() is not None:
+                raise RuntimeError("The package launcher exited during startup: " + process.communicate()[0])
+            try:
+                html = request("/")
+                break
+            except (OSError, URLError):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("StudyApp did not bind its expected loopback endpoint.")
+                time.sleep(0.25)
+
+        assert b'id="root"' in html
+        version = json.loads(request("/api/local-update/version"))
+        assert version["tag"] == "v" + fields["version"]
+        assert version["canInstall"] is False
+        connection = json.loads(request("/api/chatgpt-plan/connection"))
+        assert connection["desktopPlatform"] == "macos"
+        assert connection["connected"] is False and connection["chatGptSupported"] is False
+        request("/api/chatgpt-plan/ask", data={"question": "must not send", "model": "fixture"},
+                headers={"Origin": ORIGIN}, status=403)
+        key_api = "/api/local-model/ollama/web-key/"
+        key_headers = {"Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"}
+        initial = json.loads(request(key_api + "status", data={}, headers=key_headers))
+        assert initial == {"configured": False, "stored": False, "environment": False, "canStore": True}
+        fixture = "synthetic-macos-key-not-a-real-credential"
+        saved = request(key_api + "save", data={"key": fixture}, headers=key_headers)
+        assert fixture.encode() not in saved
+        assert json.loads(saved) == {"configured": True, "stored": True, "environment": False, "canStore": True}
+        assert json.loads(request(key_api + "status", data={}, headers=key_headers))["stored"] is True
+        assert json.loads(request(key_api + "remove", data={}, headers=key_headers)) == initial
+        request("/", headers={"Host": "invalid.example"}, status=403)
+        request("/api/local-session", data={"state": "stop-server"}, headers={"Origin": "https://invalid.example"}, status=403)
+        assert process.poll() is None
+        request("/api/local-session", data={"state": "active"}, headers={"Origin": ORIGIN})
+        subprocess.run(["node", str(Path(__file__).with_name("test-studyapp-macos-browser.mjs"))], check=True, timeout=90)
+        output, _ = process.communicate(timeout=20)
+        assert process.returncode == 0, output
+        # The listener stopped, not just the launcher.
+        with socket.socket() as sock:
+            sock.settimeout(1)
+            assert sock.connect_ex(("127.0.0.1", 8767)) != 0
+        print("Verified native macOS bundle launch, version, platform feature gates, loopback request guards and stop.")
+    finally:
+        if process.poll() is None:
+            # Only the directly started launcher, whose trap stops its child.
+            process.terminate()
+            try:
+                process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+
+
+if __name__ == "__main__":
+    main()

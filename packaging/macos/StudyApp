@@ -1,0 +1,55 @@
+#!/bin/sh
+# Finder's bundle executable and the terminal entry point are the same.
+set -eu
+
+fail() {
+  printf '%s\n' "$1" >&2
+  # A CI/terminal launch can suppress GUI alerts without affecting the server.
+  if [ "${STUDYAPP_LOCAL_SUPPRESS_BROWSER:-0}" != 1 ] && [ -x /usr/bin/osascript ]; then
+    /usr/bin/osascript -e 'on run argv' -e 'display alert "StudyApp" message (item 1 of argv) as critical' -e 'end run' "$1" >/dev/null 2>&1 || true
+  fi
+  exit 1
+}
+
+[ "$(/usr/bin/uname -s)" = Darwin ] || fail "This StudyApp package is for macOS."
+[ "$(/usr/bin/id -u)" != 0 ] || fail "Open StudyApp as your normal macOS user, not as administrator/root."
+
+bundle_dir="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+resources="$bundle_dir/Resources"
+[ -f "$resources/local-companion/server.py" ] && [ -f "$resources/dist/index.html" ] || fail "The StudyApp application is incomplete. Extract the verified ZIP again."
+
+# Finder does not inherit the shell's Homebrew/Python.org PATH. Look at known
+# local install paths as well as an explicitly available shell Python.
+python=""
+shell_python="$(command -v python3 2>/dev/null || true)"
+for candidate in "$shell_python" /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
+  [ -n "$candidate" ] && [ -x "$candidate" ] || continue
+  # Avoid the macOS developer-tools installer prompt from the system shim.
+  if [ "$candidate" = /usr/bin/python3 ] && ! /usr/bin/xcode-select -p >/dev/null 2>&1; then
+    continue
+  fi
+  if "$candidate" -E -s -B -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; then
+    python="$candidate"
+    break
+  fi
+done
+[ -n "$python" ] || fail "Python 3.12 or newer is required. Install a trusted local Python from python.org or Homebrew, then reopen StudyApp."
+
+# Do not install dependencies, modify PATH, start another AI app, or contact
+# network services here. Python source and built UI stay inside this bundle;
+# mutable data goes to the user's platform-specific folder in the companion.
+unset STUDYAPP_MANAGED_HOME STUDYAPP_UPDATE_READY
+cd "$resources"
+"$python" -E -s -B "$resources/local-companion/server.py" &
+child=$!
+stop_child() {
+  # Only the process created by this invocation, never another person's server.
+  kill -TERM "$child" 2>/dev/null || true
+  wait "$child" 2>/dev/null || true
+  exit 143
+}
+trap stop_child HUP INT TERM
+result=0
+wait "$child" || result=$?
+trap - HUP INT TERM
+[ "$result" = 0 ] || fail "StudyApp could not start or stopped unexpectedly. Check that port 8767 is free and the application package and Python installation are intact."
