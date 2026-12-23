@@ -27,9 +27,40 @@ jobs:
       - run: node --test scripts/windows-local-stop-check.cjs
       - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
 
+  installer-package:
+    name: Prepare reviewed runtime for Windows setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:version
+      - run: npm run build
+      - name: Produce the verified ZIP and digest in a flat artifact directory
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          node scripts/prepare-studyapp-local-package.mjs "$RUNNER_TEMP/StudyApp-Local-Windows"
+          printf '%s\n' "source_sha=$GITHUB_SHA" >> "$RUNNER_TEMP/StudyApp-Local-Windows/RELEASE.txt"
+          mkdir verified-windows-zip
+          name="StudyApp-Local-Windows-Stable-v$version.zip"
+          python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', root_dir=sys.argv[2], base_dir='StudyApp-Local-Windows')" "$GITHUB_WORKSPACE/verified-windows-zip/StudyApp-Local-Windows-Stable-v$version" "$RUNNER_TEMP"
+          cd verified-windows-zip
+          sha256sum "$name" > "$name.sha256"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-studyapp-windows-zip
+          path: verified-windows-zip/
+          if-no-files-found: error
+          retention-days: 7
+
   windows-installer:
     name: Verify Windows first-install EXE
-    needs: checks
+    needs: installer-package
     runs-on: windows-latest
     steps:
       # Windows installs the reviewed Linux-built runtime. Only checkout the
@@ -57,9 +88,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-studyapp-windows-installer
-          path: |
-            ${{ runner.temp }}/studyapp-installer-ci/*.exe
-            ${{ runner.temp }}/studyapp-installer-ci/*.exe.sha256
+          path: ${{ runner.temp }}/studyapp-installer-ci/
           if-no-files-found: error
           retention-days: 7
 
@@ -120,19 +149,3 @@ jobs:
           test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/.chatgpt-plan-venv"
           test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/Start-StudyApp-Local.bat"
           test -z "$(find "$RUNNER_TEMP/StudyApp-Local-Windows" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' \) -print)"
-      - name: Create the exact runtime ZIP for Windows installer verification
-        run: |
-          set -eu
-          version="$(tr -d '\r\n' < VERSION)"
-          printf '%s\n' "source_sha=$GITHUB_SHA" >> "$RUNNER_TEMP/StudyApp-Local-Windows/RELEASE.txt"
-          cd "$RUNNER_TEMP"
-          python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', base_dir='StudyApp-Local-Windows')" "StudyApp-Local-Windows-Stable-v$version"
-          sha256sum "StudyApp-Local-Windows-Stable-v$version.zip" > "StudyApp-Local-Windows-Stable-v$version.zip.sha256"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verified-studyapp-windows-zip
-          path: |
-            ${{ runner.temp }}/StudyApp-Local-Windows-Stable-*.zip
-            ${{ runner.temp }}/StudyApp-Local-Windows-Stable-*.zip.sha256
-          if-no-files-found: error
-          retention-days: 7

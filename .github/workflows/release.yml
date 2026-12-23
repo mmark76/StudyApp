@@ -84,13 +84,14 @@ jobs:
           sha256sum "StudyApp-Stable-v$RELEASE_VERSION.zip" > "StudyApp-Stable-v$RELEASE_VERSION.zip.sha256"
           zip -qr "StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip" StudyApp-Local-Windows
           sha256sum "StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip" > "StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip.sha256"
+          mkdir "$RUNNER_TEMP/studyapp-reviewed-zips"
+          mv "StudyApp-Stable-v$RELEASE_VERSION.zip" "StudyApp-Stable-v$RELEASE_VERSION.zip.sha256" "StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip" "StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip.sha256" "$RUNNER_TEMP/studyapp-reviewed-zips/"
+          test "$(find "$RUNNER_TEMP/studyapp-reviewed-zips" -maxdepth 1 -type f | wc -l)" -eq 4
       - name: Keep the exact verified ZIPs for Windows setup and publishing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: studyapp-reviewed-zips
-          path: |
-            ${{ runner.temp }}/studyapp-artifact/*.zip
-            ${{ runner.temp }}/studyapp-artifact/*.zip.sha256
+          path: ${{ runner.temp }}/studyapp-reviewed-zips/
           if-no-files-found: error
           retention-days: 7
 
@@ -125,9 +126,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: studyapp-reviewed-installer
-          path: |
-            ${{ runner.temp }}/studyapp-installer/*.exe
-            ${{ runner.temp }}/studyapp-installer/*.exe.sha256
+          path: ${{ runner.temp }}/studyapp-installer/
           if-no-files-found: error
           retention-days: 7
 
