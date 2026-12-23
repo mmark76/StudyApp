@@ -1,0 +1,103 @@
+import { expect, test, type Page } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
+
+type Passage = { title: string; page: number; text: string };
+const quote = (page: number) => `Synthetic source page ${page} covers a distinct concept.`;
+async function openFlashcards(page: Page, count = 11) {
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: false } }));
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= count; i++) pdf.addPage().drawText(quote(i));
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
+    name: "multi-page.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+  });
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Flashcards", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Flashcards", exact: true });
+  await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  return dialog;
+}
+
+const card = (passage: Passage, index: number) => ({
+  question: `Question for page ${passage.page}`, answer: `Answer for page ${passage.page}`,
+  source: index + 1, quote: passage.text,
+});
+function readCards(page: Page) {
+  return page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+    const open = indexedDB.open("generic-study-app");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const get = db.transaction("settings", "readonly").objectStore("settings").get("imported-flashcards");
+      get.onsuccess = () => { resolve(get.result?.value ?? []); db.close(); };
+      get.onerror = () => { reject(get.error); db.close(); };
+    };
+  }));
+}
+
+test("Ollama full-document Flashcards cancel stops further batches and retry covers every page before explicit atomic save", async ({ page }) => {
+  let cloud = 0, web = 0, calls: number[][] = [], hold = true;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("https://ollama.com/**", route => { web++; return route.abort(); });
+  await page.route("**/api/chatgpt-plan/create-flashcards", route => { cloud++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/ask", async route => {
+    const body = route.request().postDataJSON();
+    const passages = body.passages as Passage[];
+    expect(body).toEqual({ model: "fixture", message: expect.stringContaining("JSON array"), agent: false, pdfOverview: "sampled", passages });
+    expect(passages.length).toBeLessThanOrEqual(5);
+    expect(passages.map(p => p.text)).toEqual(passages.map(p => quote(p.page)));
+    calls.push(passages.map(p => p.page));
+    if (hold && calls.length === 2) await gate;
+    const cards = passages.map(card);
+    if (passages[0].page === 6) cards.push({ ...cards[0], question: "Question for page 1" });
+    await route.fulfill({ json: { answer: JSON.stringify(cards), sources: [] } }).catch(() => undefined);
+  });
+  const dialog = await openFlashcards(page);
+  await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
+  try {
+    await expect(dialog.getByRole("status")).toContainText("1/3 completed (2 remaining)");
+    await expect.poll(() => calls.length).toBe(2);
+    await expect(dialog.getByRole("button", { name: "Save cards" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel flashcards" }).click();
+    await expect(dialog.getByRole("status")).toContainText("No further local batches will run");
+  } finally { hold = false; release(); }
+  expect(await readCards(page)).toEqual([]);
+  expect(calls).toEqual([[1,2,3,4,5], [6,7,8,9,10]]);
+
+  await dialog.getByRole("button", { name: "Retry flashcards" }).click();
+  await expect(dialog.getByRole("heading", { name: "Review draft cards" })).toBeVisible();
+  expect(calls).toEqual([[1,2,3,4,5], [6,7,8,9,10], [1,2,3,4,5], [6,7,8,9,10], [11]]);
+  await expect(dialog.getByText("Processed all 11 readable pages or sections", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("1 duplicate questions omitted", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Excerpt 11 · Page 11: " + quote(11), { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Question for page 1", { exact: true })).toHaveCount(1);
+  expect(await readCards(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Save cards" }).click();
+  await expect(dialog.getByText("Cards saved in a new practice chapter.")).toBeVisible();
+  expect(await readCards(page)).toHaveLength(11);
+  expect(cloud).toBe(0);
+  expect(web).toBe(0);
+});
+
+test("An invalid later batch publishes no partial draft and a retry is possible", async ({ page }) => {
+  let fail = true, count = 0;
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const passages = route.request().postDataJSON().passages as Passage[];
+    count++;
+    const draft = passages.map(card);
+    if (fail && count === 2) draft[0].quote = "A fabricated unsupported quotation.";
+    return route.fulfill({ json: { answer: JSON.stringify(draft), sources: [] } });
+  });
+  const dialog = await openFlashcards(page, 6);
+  await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("No cards were saved.");
+  await expect(dialog.getByRole("button", { name: "Save cards" })).toHaveCount(0);
+  expect(await readCards(page)).toEqual([]);
+  expect(count).toBe(2);
+  fail = false;
+  await dialog.getByRole("button", { name: "Retry flashcards" }).click();
+  await expect(dialog.getByRole("heading", { name: "Review draft cards" })).toBeVisible();
+  expect(count).toBe(4);
+  expect(await readCards(page)).toEqual([]);
+});

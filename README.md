@@ -271,6 +271,8 @@ RAG-based targeted questions
 in AI Studio are under construction and unavailable. Generated TXT blobs are
 excluded from the JSON backup.
 
+Local **Flashcards → With AI** uses all readable selected material in sequential groups with Ollama (up to 64 groups, five 1,000-character excerpts per group and up to eight cards per group). Each request has its own 15-minute limit. Progress and cancellation are available; an incomplete or cancelled draft is not saved. Review the complete draft and source quotes, then Save. Connected ChatGPT still receives only confirmed sampled excerpts.
+
 The build-time public settings `VITE_SUMMARY_MAX_FILE_MB` and
 `VITE_SUMMARY_MAX_JOB_MB` can set whole-number limits from 1 to 500 MB; both
 default to 50 MB. The complete-document path never truncates an accepted file
