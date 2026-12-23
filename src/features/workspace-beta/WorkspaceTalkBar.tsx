@@ -39,6 +39,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   const provider = talk?.provider;
   const draft = provider ? drafts[provider] ?? "" : command;
   const chatReady = talk?.chatReady;
+  const webQueryTooLong = Boolean(talk?.web && talk.webReady && provider !== "chatgpt" && draft.trim().length > 300);
   useEffect(() => {
     if (!chatReady) setDrafts((value) => ({ ...value, chatgpt: "" }));
   }, [chatReady]);
@@ -60,7 +61,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (talk) {
-      if (!draft.trim() || !talk.model || talk.loading || talk.sourceBlocked || talk.pending) return;
+      if (!draft.trim() || !talk.model || talk.loading || talk.sourceBlocked || talk.pending || webQueryTooLong) return;
       showAnswers?.();
       void talk.ask(draft.trim(), () => setDraft(""), () => restoreDraft(draft));
       return;
@@ -140,7 +141,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               <option value="lm-studio">LM Studio</option>
             </select>}
             <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : text("Run command", "Εκτέλεση εντολής")}
-              disabled={Boolean(talk && (!draft.trim() || !talk.model || talk.pending || talk.loading || talk.sourceBlocked))} type="submit">
+              disabled={Boolean(talk && (!draft.trim() || !talk.model || talk.pending || talk.loading || talk.sourceBlocked || webQueryTooLong))} type="submit">
               <svg aria-hidden="true" fill="none" height={talk ? 24 : 16} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={talk ? 2 : 1.8} viewBox="0 0 24 24" width={talk ? 24 : 16}>
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
@@ -174,13 +175,11 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
           {talk && provider !== "chatgpt" && !talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint studyapp-talk-web-help">
             {text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")} {text("Manage it in Connections → Web search.", "Διαχείριση στις Συνδέσεις → Αναζήτηση στον ιστό.")}
           </small>}
-          {talk && provider !== "chatgpt" && talk.web && talk.webReady && <div className="studyapp-talk-web-query-controls">
-            <label className="studyapp-talk-web-query">
-              {text("Web search", "Αναζήτηση στο διαδίκτυο")}
-              <input type="search" maxLength={300} disabled={Boolean(talk.pending)} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
-            </label>
-            <small className="studyapp-talk-web-key-hint">{text("Only the search query is shared with Ollama’s online search service. The selected model stays local.", "Μόνο το ερώτημα αναζήτησης κοινοποιείται στη διαδικτυακή υπηρεσία Ollama. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</small>
-          </div>}
+          {talk && provider !== "chatgpt" && talk.web && talk.webReady && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help" role="note">
+            {text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}
+            {webQueryTooLong && <strong role="alert"> {text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
+            {!talk.model && !talk.loading && <strong> {text("Choose a local model before searching.", "Επίλεξε τοπικό μοντέλο πριν την αναζήτηση.")}</strong>}
+          </small>}
           <p className="workspace-beta-talk-label workspace-beta-talk-hint" id="workspace-talk-hint">
             {talk ? text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.") : text(
               "Local commands: Open the Library, Show my progress, Open flashcards, Open review, Open quiz, Add material.",

@@ -101,7 +101,7 @@ installed model, or select LM Studio or a connected ChatGPT plan. Replies appear
 in the Workspace. Use **Tools → Choose PDFs** with Ollama or LM Studio, then ask
 for an answer, a summary or structured study. The Web search toggle sends the
 separately confirmed search query to Ollama's web service. In Windows Local,
-open **Connections → Web search → API Keys**, paste the Ollama web-search API key once and Save. Enable Search web below the Talk Bar and enter the separate query only when needed. The same key works with both Ollama and LM Studio; Search web is disabled without a configured key. The key is
+open **Connections → Web search → API Keys**, paste the Ollama web-search API key once and Save. Enable Search web below the Talk Bar, type your query in the same Talk Bar and press Enter or the Send arrow. Review and approve that exact query before it goes online. It must be at most 300 characters; selected files and conversation history are not sent to Ollama’s search service. The same key works with both Ollama and LM Studio; Search web is disabled without a configured key. The key is
 protected in a current-user Windows DPAPI record, and setup does not require
 a restart or contact Ollama until you explicitly submit a web-search query.
 

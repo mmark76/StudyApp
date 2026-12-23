@@ -557,18 +557,6 @@
   text-overflow: ellipsis;
 }
 
-.studyapp-talk-web-query {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-}
-
-.studyapp-talk-web-query input {
-  flex: 1 1 10rem;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  font: inherit;
-}
-
 .studyapp-local-workspace .workspace-beta-agent-split {
   grid-template-rows: minmax(0,1fr);
 }
@@ -919,8 +907,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Search controls belong below the Talk Bar, not in Sources & Material.
-   The query is a separate field and never copies text from the composer. */
+/* Search controls belong below the Talk Bar; the single composer supplies the confirmed query. */
 .studyapp-talk-models .studyapp-talk-web-toggle {
   flex: 0 0 auto;
   max-inline-size: 100%;
@@ -936,21 +923,6 @@
   display: block;
   text-align: center;
   line-height: 1.25;
-}
-.studyapp-talk-web-query-controls {
-  display: grid;
-  min-inline-size: 0;
-  gap: .22rem;
-}
-.studyapp-talk-web-query-controls .studyapp-talk-web-query {
-  display: flex;
-  align-items: center;
-  gap: .35rem;
-}
-.studyapp-talk-web-query-controls .studyapp-talk-web-query input {
-  flex: 1 1 9rem;
-  min-inline-size: 0;
-  max-inline-size: 100%;
 }
 .studyapp-connections-panel .studyapp-talk-web-key {
   padding: .2rem .35rem;

@@ -54,7 +54,7 @@ not alter the Windows registry. Loopback Host/Origin checks remain unchanged.
 The **Connections** dropdown groups the Local Server, Ollama, LM Studio, ChatGPT, Web search and future API controls. The compact header indicator covers companion/server status, not model readiness or all services collectively. Ollama and LM Studio controls check the existing model-list
 endpoints only for the Local edition, when the companion is confirmed, on
 focus, explicit check and a bounded interval while visible. Availability is
-not proof of successful inference. The **AI / API** row remains disabled. Web search shows only local key configuration, without an extra online check. Its masked API Keys manager is in the Connections dropdown, while the optional checkbox and independent query are below the Talk Bar.
+not proof of successful inference. The **AI / API** row remains disabled. Web search shows only local key configuration, without an extra online check. Its masked API Keys manager is in the Connections dropdown, while the optional checkbox is below the single Talk Bar. The submitted message becomes the search query only after per-request confirmation.
 
 No PWA production AI request, real credit operation or payment is enabled.
 
@@ -572,6 +572,6 @@ the package. A saved key takes precedence over the valid legacy environment
 key. Removing the saved key restores the environment fallback if configured;
 an unreadable record requires replacement or removal. Save and status are
 local, immediately update Search web readiness and do not call Ollama.
-Only when the user explicitly submits the separate web-search query does the
+Only when the user explicitly submits and confirms the Talk Bar message as the web-search query does the
 companion use the configured key as a bearer credential with the existing
 Ollama HTTPS web-search endpoint. No key is placed into a model prompt.
