@@ -68,3 +68,12 @@ class LocalModelTests(unittest.TestCase):
                 lm_studio_reply({"model": "fixture", "message": "Next", "conversationHistory": history})
         runner.assert_not_called()
         self.assertEqual(conversation_messages(None), [])
+
+
+class DirectLmTalkBudgetTest(unittest.TestCase):
+    @patch("local_model.loaded_lm_studio_models", return_value=["fixture"])
+    @patch("local_model.request_runner")
+    def test_direct_lm_studio_talk_timeout_is_not_twenty_seconds(self, runner, _models):
+        runner.return_value = {"choices": [{"message": {"content": "A reply"}}]}
+        self.assertEqual(lm_studio_reply({"model": "fixture", "message": "Question"})["answer"], "A reply")
+        self.assertEqual(runner.call_args.kwargs["timeout"], 900)

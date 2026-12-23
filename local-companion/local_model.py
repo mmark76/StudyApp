@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.client
 import json
 import math
+from time import monotonic
 
 EMBEDDING_MODEL = "text-embedding-nomic-embed-text-v1.5"
 MAX_RESPONSE_BYTES = 2_000_000
@@ -38,6 +39,24 @@ def conversation_messages(history: object) -> list[dict[str, str]]:
         messages.extend([{"role": "user", "content": turn["question"]},
                          {"role": "assistant", "content": turn["answer"]}])
     return messages
+
+
+TALK_INFERENCE_TIMEOUT = 900
+
+
+def talk_deadline() -> float:
+    return monotonic() + TALK_INFERENCE_TIMEOUT
+
+
+def remaining_talk_timeout(deadline: float | None = None) -> float:
+    remaining = TALK_INFERENCE_TIMEOUT if deadline is None else deadline - monotonic()
+    if remaining <= 0:
+        raise LocalModelTimeout("The local Talk Bar inference time limit was reached.")
+    return remaining
+
+
+def talk_timeout_message(provider: str) -> str:
+    return f"{provider} did not finish in 15 minutes. Try a faster local model or a shorter question."
 
 
 def request_runner(port: int, path: str, body: dict | None = None, *, timeout: int = 20) -> dict:
@@ -115,12 +134,15 @@ def lm_studio_reply(body: dict) -> dict:
     history = conversation_messages(body.get("conversationHistory"))
     if model not in loaded_lm_studio_models():
         raise LocalModelError("This model is no longer loaded in LM Studio.")
-    result = request_runner(1234, "/v1/chat/completions", {
-        "model": model,
-        "messages": [*history, {"role": "user", "content": message}],
-        "max_tokens": 512,
-        "stream": False,
-    })
+    try:
+        result = request_runner(1234, "/v1/chat/completions", {
+            "model": model,
+            "messages": [*history, {"role": "user", "content": message}],
+            "max_tokens": 512,
+            "stream": False,
+        }, timeout=TALK_INFERENCE_TIMEOUT)
+    except LocalModelTimeout:
+        raise LocalModelError(talk_timeout_message("LM Studio")) from None
     choices = result.get("choices")
     first = choices[0] if isinstance(choices, list) and choices else None
     response = first.get("message") if isinstance(first, dict) else None

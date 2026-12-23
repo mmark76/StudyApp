@@ -99,6 +99,10 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
         {userMessage(turn.question)}
         <article className="studyapp-chat-assistant" aria-label={text(`Answer from ${provider}`, `Απάντηση από ${provider}`)}>
           {turn.structured && <strong>{text("Structured study draft", "Προσχέδιο δομημένης μελέτης")}</strong>}
+          {turn.webWithoutLocalMatches && <p role="note">{text(
+            "No relevant excerpts were found in the selected files. Web search continued without using their content.",
+            "Δεν βρέθηκαν σχετικά αποσπάσματα στα επιλεγμένα αρχεία. Η αναζήτηση στον ιστό συνεχίστηκε χωρίς να χρησιμοποιήσει το περιεχόμενό τους.",
+          )}</p>}
           <p className="studyapp-chat-answer">{turn.answer}</p>
           {turn.sampled && <p role="note">{turn.structured
             ? text("This draft covers sampled excerpts from the selected files.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")

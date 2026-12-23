@@ -7,7 +7,7 @@ import re
 from threading import RLock
 from urllib.parse import urlsplit
 
-from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages
+from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages, remaining_talk_timeout, talk_deadline, talk_timeout_message
 from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
 
 LOCAL_PORTS = (11435, 11434)
@@ -241,15 +241,41 @@ def search_web(query: str) -> list[dict]:
         connection.request("POST", "/api/web_search", json.dumps({"query": query, "max_results": 3}),
                            {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
         response = connection.getresponse()
+        status = response.status
+        if status != 200:
+            # Error bodies can contain upstream metadata or echoed credentials.
+            # Do not read, forward, or log them; use the status alone.
+            if status in (401, 403):
+                message = "Ollama web search denied access. Check that the saved Ollama API key is active and authorized for web search."
+            elif status == 402:
+                message = "Ollama web search requires account access or payment. Check your Ollama account."
+            elif status == 429:
+                message = "Ollama web search reached an account or request limit. Wait and try again, or check your Ollama account limits."
+            elif status in (408, 504):
+                message = "Ollama web search timed out. Try again."
+            elif 500 <= status < 600:
+                message = "The Ollama web search service is temporarily unavailable. Try again later."
+            else:
+                message = "Ollama web search rejected the request."
+            raise LocalModelError(f"{message} (HTTP {status})")
         data = response.read(MAX_WEB_RESPONSE + 1)
-        if response.status != 200 or len(data) > MAX_WEB_RESPONSE:
-            raise LocalModelError("Ollama web search failed. Check the API key, connection and account limits.")
-        result = json.loads(data)
-    except (OSError, ValueError, http.client.HTTPException):
-        raise LocalModelError("Ollama web search could not be completed.") from None
+        if len(data) > MAX_WEB_RESPONSE:
+            raise LocalModelError("Ollama web search returned an oversized response.")
+        try:
+            result = json.loads(data)
+        except (ValueError, RecursionError):
+            raise LocalModelError("Ollama web search returned an invalid response.") from None
+    except TimeoutError:
+        raise LocalModelError("Ollama web search timed out. Try again.") from None
+    except (OSError, http.client.HTTPException):
+        raise LocalModelError("Could not connect to Ollama web search. Check your internet connection and try again.") from None
     finally:
         connection.close()
-    rows = result.get("results") if isinstance(result, dict) else None
+    if not isinstance(result, dict) or "results" not in result:
+        raise LocalModelError("Ollama web search returned invalid results.")
+    rows = result["results"]
+    if rows is None:
+        return []
     if not isinstance(rows, list):
         raise LocalModelError("Ollama web search returned invalid results.")
     sources = []
@@ -304,16 +330,16 @@ def run_tool(name: str, args: dict) -> dict:
     raise LocalModelError("The model requested an unsupported study tool or invalid arguments.")
 
 
-def chat(port: int, model: str, messages: list[dict], tools: list[dict]) -> dict:
+def chat(port: int, model: str, messages: list[dict], tools: list[dict], *, deadline: float | None = None) -> dict:
     if not local_only(port):
         raise LocalModelError("Ollama is no longer running in local-only mode.")
     payload = {"model": model, "messages": messages, "stream": False}
     if tools:
         payload["tools"] = tools
     try:
-        message = request_runner(port, "/api/chat", payload, timeout=180).get("message")
+        message = request_runner(port, "/api/chat", payload, timeout=remaining_talk_timeout(deadline)).get("message")
     except LocalModelTimeout:
-        raise LocalModelError(f"Ollama did not finish its answer with {model} in three minutes. Try qwen3:4b or a shorter question.") from None
+        raise LocalModelError(talk_timeout_message(f"Ollama ({model})")) from None
     except LocalModelError:
         raise LocalModelError(f"Ollama could not generate an answer with {model}. Check the Ollama window and try a smaller model.") from None
     if not isinstance(message, dict):
@@ -494,7 +520,8 @@ def ask(body: dict) -> dict:
                                  [source["id"] for source in sources])
         return study_reply(answer, sources, "Ollama")
     tools = [PLAN_TOOL] if agent else []
-    answer = chat(port, model, messages, tools)
+    deadline = talk_deadline()
+    answer = chat(port, model, messages, tools, deadline=deadline)
     calls = answer.get("tool_calls") or []
     if calls:
         if not agent or not isinstance(calls, list) or len(calls) > 2:
@@ -509,7 +536,7 @@ def ask(body: dict) -> dict:
             normalized.append({"function": {"name": name, "arguments": args}})
             results.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
         follow_up = [*messages, {"role": "assistant", "content": "", "tool_calls": normalized}, *results]
-        answer = chat(port, model, follow_up, [])
+        answer = chat(port, model, follow_up, [], deadline=deadline)
         if answer.get("tool_calls"):
             raise LocalModelError("The study agent reached its tool limit.")
     return study_reply(answer, sources, "Ollama")
