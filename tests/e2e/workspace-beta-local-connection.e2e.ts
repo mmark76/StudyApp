@@ -289,7 +289,7 @@ test("Local web search shows setup guidance only when unavailable", async ({ pag
   const setup = tools.getByRole("link", { name: "Set up Ollama Web Search" });
   await expect(checkbox).toBeDisabled();
   await expect(setup).toHaveAttribute("href", "https://ollama.com/settings/keys");
-  await expect(tools.getByText("Set your OLLAMA_API_KEY", { exact: false })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Paste API key" })).toBeVisible();
   webReady = true;
   await page.getByRole("button", { name: "Refresh models" }).click();
   await expect(checkbox).toBeEnabled();

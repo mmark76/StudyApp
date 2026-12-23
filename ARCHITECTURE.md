@@ -561,3 +561,18 @@ confirms the server-issued one-use list, the server rechecks each candidate
 and moves only still-matching files to a uniquely named local backup.
 No arbitrary path, recursive deletion, registry modification, network
 operation, history/data change or rollback-version cleanup is introduced.
+
+### Ollama web-search key (Windows Local)
+
+The compact Sources panel can save, replace or remove the user's own Ollama
+web-search key independently of model selection. Same-origin loopback POST
+endpoints return only status booleans. A separate Windows-current-user DPAPI
+record under the existing Local credentials directory stores the key; there is
+no browser persistence, returned secret, credential logging, or key bundled in
+the package. A saved key takes precedence over the valid legacy environment
+key. Removing the saved key restores the environment fallback if configured;
+an unreadable record requires replacement or removal. Save and status are
+local, immediately update Search web readiness and do not call Ollama.
+Only when the user explicitly submits the separate web-search query does the
+companion use the configured key as a bearer credential with the existing
+Ollama HTTPS web-search endpoint. No key is placed into a model prompt.

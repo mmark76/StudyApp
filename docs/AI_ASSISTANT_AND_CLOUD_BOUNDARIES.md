@@ -18,8 +18,16 @@ source data as one user message. The reply is held in the active Workspace
 session. There is no saved index or automatic file scan. The model may call
 the bounded study session planner only when Study mode is enabled. Selecting
 Search web and entering a separate query authorizes sending that query to
-Ollama's web service when the message is submitted. The browser never receives
-the web service key. Ordinary local chat can replay up to four recent complete
+Ollama's HTTPS web service when the message is submitted. The web service
+receives that query and the user's API key for authentication, not their study
+files or ordinary local question. In Windows Local, Paste API key accepts a
+password-style input once and stores it in a separate current-user DPAPI record.
+The input is cleared after submission; no raw saved key is returned, stored in
+browser storage, included in prompts or logged. A saved key takes precedence
+over the valid legacy environment key; removing it restores that fallback.
+An unreadable saved record blocks fallback until explicitly replaced or removed.
+Setup/status/remove are same-origin loopback operations and do not make a
+web-search request. Ordinary local chat can replay up to four recent complete
 question-and-answer pairs (6,000 characters total) within the same provider.
 File, web and study-agent turns are not replayed. The ChatGPT Talk Bar always
 sends the typed question and may include the same bounded context only after

@@ -4,13 +4,17 @@ import json
 import math
 import os
 import re
+from threading import RLock
 from urllib.parse import urlsplit
 
 from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages
+from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
 
 LOCAL_PORTS = (11435, 11434)
 EMBED_MODELS = ("bge-m3", "embeddinggemma", "nomic-embed-text")
 MAX_WEB_RESPONSE = 512_000
+WEB_KEY_VAULT = OllamaWebKeyVault()
+WEB_KEY_LOCK = RLock()
 MODEL_NAME = re.compile(r"[A-Za-z0-9._/-]+(?::[A-Za-z0-9._-]+)?\Z")
 PLAN_TOOL = {
     "type": "function",
@@ -137,8 +141,49 @@ def models() -> dict:
     return {"models": names, "webReady": web_ready()}
 
 
+def _environment_key() -> str:
+    try:
+        return normalize_web_key(os.environ.get("OLLAMA_API_KEY", ""))
+    except CredentialVaultError:
+        return ""
+
+
+def _web_key() -> str:
+    # A saved local key is preferred. A damaged/unreadable saved record blocks
+    # fallback until the user explicitly replaces or removes it.
+    with WEB_KEY_LOCK:
+        try:
+            if WEB_KEY_VAULT.exists():
+                return WEB_KEY_VAULT.load()
+        except (OSError, CredentialVaultError):
+            return ""
+        return _environment_key()
+
+
+def web_key_status() -> dict:
+    with WEB_KEY_LOCK:
+        try:
+            stored = WEB_KEY_VAULT.exists()
+        except (OSError, CredentialVaultError):
+            stored = True  # Fail closed on an unverifiable saved record.
+        return {"configured": bool(_web_key()), "stored": stored,
+                "environment": bool(_environment_key()), "canStore": os.name == "nt"}
+
+
+def save_web_key(value: object) -> dict:
+    with WEB_KEY_LOCK:
+        WEB_KEY_VAULT.store(normalize_web_key(value))
+        return web_key_status()
+
+
+def remove_web_key() -> dict:
+    with WEB_KEY_LOCK:
+        WEB_KEY_VAULT.remove()
+        return web_key_status()
+
+
 def web_ready() -> bool:
-    return bool(os.environ.get("OLLAMA_API_KEY", "").strip())
+    return bool(_web_key())
 
 
 def check_model(port: int, name: object, capability: str) -> dict:
@@ -188,9 +233,9 @@ def embed(body: dict) -> dict:
 
 
 def search_web(query: str) -> list[dict]:
-    key = os.environ.get("OLLAMA_API_KEY", "").strip()
+    key = _web_key()
     if not key:
-        raise LocalModelError("Set OLLAMA_API_KEY for the StudyApp Local server to use web search.")
+        raise LocalModelError("Set your Ollama web-search API key in StudyApp Local.")
     connection = http.client.HTTPSConnection("ollama.com", timeout=12)
     try:
         connection.request("POST", "/api/web_search", json.dumps({"query": query, "max_results": 3}),
@@ -213,6 +258,10 @@ def search_web(query: str) -> list[dict]:
             continue
         title, url, content = (row.get(key) for key in ("title", "url", "content"))
         if not all(isinstance(value, str) and value.strip() for value in (title, url, content)) or len(url) > 2000:
+            continue
+        # Never pass an echoed bearer credential from a malformed upstream
+        # response into a model or the browser as a source.
+        if any(key in value for value in (title, url, content)):
             continue
         try:
             address = urlsplit(url)

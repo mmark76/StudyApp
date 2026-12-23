@@ -393,3 +393,21 @@ and conservatively keep wrappers when registration may exist. Original bytes
 are moved into a unique local backup without overwriting existing files.
 The companion never scans or deletes user data, history, credentials,
 runtime or rollback version folders, or sends file data to another service.
+
+### Windows Local Ollama web-search credential
+
+Only the explicit masked Paste API key / Manage API key controls may store
+or remove an Ollama web-search credential. The fixed, separate local
+credential record uses the same current-Windows-user DPAPI protection as the
+existing ChatGPT vault, bounded key and encrypted blob sizes, regular-file
+checks and atomic replacement. There is no plaintext credential file, browser
+storage or raw credential response. The POST endpoints require the confirmed
+loopback host, matching Origin, same-origin fetch site and JSON. Status,
+save and removal return only booleans, with generic failure messages, and
+never call an external service. A saved local key overrides the valid
+`OLLAMA_API_KEY` environment fallback until removed; a damaged saved record
+must be replaced or removed rather than silently using a different account.
+The only external key transfer is the Authorization header of the existing
+Ollama HTTPS web-search request, made after the separate query is explicitly
+submitted. Echoed key content is rejected before exposing web results to
+models or the UI. Removal is local only and does not revoke the Ollama key.

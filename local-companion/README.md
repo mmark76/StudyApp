@@ -146,12 +146,21 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
   to divide a session into recall, practice and review. It can run at most two
   validated tool calls in a single round and has no access to the shell or your
   filesystem. Use this checkbox only when you want the model to use tools.
-- **Search web:** set `OLLAMA_API_KEY` in the Windows environment and restart
-  StudyApp Local. Use an API key from your Ollama account. Enable Search web and
-  type the separate query you want sent to Ollama's web service. This is the
-  same search service for Ollama and LM Studio. The web service receives only
-  that query. The Workspace lists links and snippets returned by web search.
-  No key is placed in the browser or in the ZIP.
+- **Search web:** use **Paste API key** beside Search web in the Local
+  Sources panel. Open the official [Ollama keys page](https://ollama.com/settings/keys)
+  if needed, paste your own key in the masked field, and Save. No restart is
+  required. The Local companion protects the saved key with Windows DPAPI for
+  the current Windows user; the stored key is never returned to the browser or
+  included in a ZIP. Manage API key lets you replace or remove the saved key.
+  A saved key takes precedence over a valid `OLLAMA_API_KEY` environment variable;
+  removing it restores that fallback, if one exists. Removing it locally does
+  not revoke the key in your Ollama account. An unreadable saved key must be
+  replaced or removed rather than silently switching accounts. Save and status
+  checks are local and do not verify the key online. Select Search web, enter
+  the separate query, then send your message. This authorizes only the query
+  to Ollama's HTTPS web-search service (with the key for authentication),
+  shared by the Ollama and LM Studio conversation options. Study files and
+  the ordinary local question are not transmitted to that web service.
 
 You can ask using PDF sources, web sources or both. Switching modes does not
 send a request. Cancel stops the browser from waiting; the runner may finish an

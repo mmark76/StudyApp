@@ -4,6 +4,7 @@ import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/loc
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
+import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 
 export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange }: { talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
   const { text } = useLanguage();
@@ -34,16 +35,13 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       </span>}
       {talk.provider !== "chatgpt" && <>
       <div className="studyapp-talk-source-modes">
-        <label title={!talk.webReady ? text("Set OLLAMA_API_KEY and restart StudyApp Local.", "Όρισε OLLAMA_API_KEY και επανεκκίνησε το StudyApp Local.") : undefined}>
+        <label title={!talk.webReady ? text("Paste your Ollama web-search API key.", "Επικόλλησε το κλειδί API αναζήτησης Ollama.") : undefined}>
           <input type="checkbox" disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
           {text("Search web", "Αναζήτηση στον ιστό")}
         </label>
         <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
       </div>
-      {!talk.webReady && !talk.loading && <p className="studyapp-talk-web-help">
-        <a href="https://ollama.com/settings/keys" target="_blank" rel="noopener noreferrer">{text("Set up Ollama Web Search", "Ρύθμιση αναζήτησης ιστού Ollama")}</a>
-        <br /><small>{text("Set your OLLAMA_API_KEY in Windows and restart StudyApp Local. Web search uses Ollama’s online service.", "Όρισε το δικό σου OLLAMA_API_KEY στα Windows και επανεκκίνησε το StudyApp Local. Η αναζήτηση χρησιμοποιεί τη διαδικτυακή υπηρεσία Ollama.")}</small>
-      </p>}
+      <WorkspaceWebSearchKey ready={talk.webReady} onStatus={talk.updateWebReady} />
       {talk.web && talk.webReady && <label className="studyapp-talk-web-query">
         {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />

@@ -23,7 +23,7 @@ function fixture(t) {
     "dist/templates/flashcards-template.json", ...launchers,
     ...companionFiles.map((name) => "local-companion/" + name),
     "AGENTS.md", "src/App.tsx", ".git/config", ".env",
-    "local-companion/test_local_update.py", "local-companion/test_chat_history.py", "local-companion/test_chat_history_api.py", "local-companion/test_legacy_cleanup.py", "local-companion/test_legacy_cleanup_api.py", "local-companion/.chatgpt-plan-venv/secret.txt",
+    "local-companion/test_local_update.py", "local-companion/test_chat_history.py", "local-companion/test_chat_history_api.py", "local-companion/test_legacy_cleanup.py", "local-companion/test_legacy_cleanup_api.py", "local-companion/test_ollama_web_key.py", "local-companion/.chatgpt-plan-venv/secret.txt",
     "local-companion/__pycache__/server.pyc", "local-companion/Start-StudyApp-Local.bat",
     "local-companion/credentials.json", "Enable Launch Button.bat", "Disable Launch Button.bat",
   ];
