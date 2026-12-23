@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 const iconGroups = {
   material: ["document", "target", "list"],
   practice: ["cards", "repeat", "help", "chart"],
-  utility: ["edit", "split", "download"],
+  utility: ["edit", "split"],
 } as const;
 
-const groupSizes = { material: 6, practice: 4, utility: 3 } as const;
+const groupSizes = { material: 6, practice: 4, utility: 2 } as const;
 
 const themes = {
   light: { material: "rgb(56, 103, 132)", practice: "rgb(40, 104, 93)", utility: "rgb(139, 100, 47)" },
@@ -26,7 +26,14 @@ for (const language of ["en", "el"]) {
 
         const tools = page.locator(".studyapp-right-tools");
         const icons = tools.locator(".workspace-beta-menu-icon");
-        await expect(icons).toHaveCount(13);
+        // Writer setup moved to the optional Plugins catalogue, not the right-hand Tools.
+        await expect(icons).toHaveCount(12);
+        await expect(tools.locator('.workspace-beta-menu-icon[data-icon="download"]')).toHaveCount(0);
+        const pluginEntry = page.locator(".workspace-beta-dashboard-menu").getByRole("button", {
+          name: language === "en" ? "Plugins" : "Πρόσθετα", exact: true, includeHidden: true,
+        });
+        await expect(pluginEntry).toHaveCount(1);
+        await expect(pluginEntry.locator('.workspace-beta-menu-icon[data-icon="archive"]')).toHaveAttribute("aria-hidden", "true");
         for (const group of ["material", "practice", "utility"] as const) {
           const members = tools.locator(iconGroups[group].map((name) => `.workspace-beta-menu-icon[data-icon="${name}"]`).join(", "));
           await expect(members).toHaveCount(groupSizes[group]);
