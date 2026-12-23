@@ -85,6 +85,8 @@ test("ChatGPT history requires per-connection consent, excludes selected files a
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
     name: "private-selected.txt", mimeType: "text/plain", buffer: Buffer.from("private attached content"),
   });
+  const optIn = page.getByRole("checkbox", { name: "Use recent conversation" });
+  await expect(optIn).toBeChecked();
   await submit(page, "hello", "ChatGPT");
   await expect(page.getByText("Cloud answer hello", { exact: true })).toBeVisible();
   expect(cloud[0]).toEqual({ confirmExternalRequest: true, question: "hello", model: "cloud-a" });
@@ -95,7 +97,6 @@ test("ChatGPT history requires per-connection consent, excludes selected files a
   await submit(page, "declined", "ChatGPT");
   await expect(page.getByText("Cloud answer declined", { exact: true })).toBeVisible();
   expect(cloud[1]).toEqual({ confirmExternalRequest: true, question: "declined", model: "cloud-a" });
-  const optIn = page.getByRole("checkbox", { name: "Use recent ChatGPT turns" });
   await expect(optIn).not.toBeChecked();
   page.once("dialog", (dialog) => dialog.accept());
   await optIn.check();
@@ -113,11 +114,19 @@ test("ChatGPT history requires per-connection consent, excludes selected files a
   await optIn.check();
   changeConnection("connection-b");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(optIn).not.toBeChecked();
+  await expect(optIn).toBeChecked();
   await expect(page.getByText("Cloud answer hello", { exact: true })).toHaveCount(0);
   await submit(page, "new connection", "ChatGPT");
   await expect(page.getByText("Cloud answer new connection", { exact: true })).toBeVisible();
   expect(cloud[4]).toEqual({ confirmExternalRequest: true, question: "new connection", model: "cloud-a" });
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("No attachments");
+    await dialog.accept();
+  });
+  await submit(page, "new connection follow up", "ChatGPT");
+  await expect(page.getByText("Cloud answer new connection follow up", { exact: true })).toBeVisible();
+  expect(cloud[5]).toMatchObject({ confirmConversationHistory: true, connectionId: "connection-b",
+    conversationHistory: [{ question: "new connection", answer: "Cloud answer new connection" }] });
   expect(JSON.stringify(cloud)).not.toMatch(/private local context|private-selected|private attached content/);
 });
 

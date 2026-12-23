@@ -130,6 +130,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   const chatContextAllowed = Boolean(connectionId && chatContextDecision?.connectionId === connectionId && chatContextDecision.allowed);
   const chatContextAvailable = Boolean(chatReady && connectionId);
+  // Default preference is on, but only explicit approval can authorize sending history.
+  const chatContextSelected = chatContextAvailable && (chatContextDecision?.connectionId !== connectionId || chatContextAllowed);
   function approveChatContext() {
     return window.confirm(text(
       "Use up to four recent question-and-answer pairs from this ChatGPT conversation (6,000 characters total) for replies in this session? No attachments, study-tool results or local-model conversations are included. You can turn this off at any time.",
@@ -211,7 +213,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   return {
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: provider === "chatgpt" ? history.chatgpt.filter((turn) => turn.connectionId === (connectionId ?? undefined)) : history[provider], refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextAllowed, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
   };
 }
 
