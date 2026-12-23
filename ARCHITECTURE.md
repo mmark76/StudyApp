@@ -51,11 +51,10 @@ requests for existing registrations, but there are no new launch-button
 wrappers or protocol links in the current UI. Releases and in-app updates do
 not alter the Windows registry. Loopback Host/Origin checks remain unchanged.
 
-The **Local Server** header label covers companion/server status, not model
-readiness. Separate Ollama and LM Studio controls check the existing model-list
+The **Connections** dropdown groups the Local Server, Ollama, LM Studio, ChatGPT, Web search and future API controls. The compact header indicator covers companion/server status, not model readiness or all services collectively. Ollama and LM Studio controls check the existing model-list
 endpoints only for the Local edition, when the companion is confirmed, on
 focus, explicit check and a bounded interval while visible. Availability is
-not proof of successful inference. The **AI / API** header pill remains disabled.
+not proof of successful inference. The **AI / API** row remains disabled. Web search shows only local key configuration, without an extra online check. Its masked API Keys manager is in the Connections dropdown, while the optional checkbox and independent query are below the Talk Bar.
 
 No PWA production AI request, real credit operation or payment is enabled.
 

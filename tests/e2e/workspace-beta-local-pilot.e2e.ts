@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
+import { openConnections } from "./workspace-dashboard";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://api.github.com/**", (route) => route.abort());
@@ -73,6 +74,7 @@ test("local PDF search presents matching excerpts with compact theme-aware field
 
 test("the Windows download and external StudyApp plugin are independently accessible", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Download for Windows", exact: true })).toHaveAttribute("href", "https://github.com/mmark76/StudyApp-Releases/releases");
+  await openConnections(page);
   await page.getByRole("button", { name: "Sign in with ChatGPT · Disconnected" }).click();
   await expect(page.getByRole("link", { name: "StudyApp plugin in ChatGPT" })).toHaveAttribute("href",
     "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp");

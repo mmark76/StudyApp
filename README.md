@@ -101,14 +101,13 @@ installed model, or select LM Studio or a connected ChatGPT plan. Replies appear
 in the Workspace. Use **Tools → Choose PDFs** with Ollama or LM Studio, then ask
 for an answer, a summary or structured study. The Web search toggle sends the
 separately confirmed search query to Ollama's web service. In Windows Local,
-choose API Keys beside Search web, paste the Ollama web-search API key once and Save. The same key works with both Ollama and LM Studio; Search web is disabled without a configured key. The key is
+open **Connections → Web search → API Keys**, paste the Ollama web-search API key once and Save. Enable Search web below the Talk Bar and enter the separate query only when needed. The same key works with both Ollama and LM Studio; Search web is disabled without a configured key. The key is
 protected in a current-user Windows DPAPI record, and setup does not require
 a restart or contact Ollama until you explicitly submit a web-search query.
 
-The **Local Server** header status indicates availability of the local companion,
-not model availability. Separate **Ollama** and **LM Studio** controls show whether
+The **Connections** header dropdown consolidates the separate connection controls. Its compact indicator reflects **Local Server** availability, not overall AI readiness. Inside, **Ollama** and **LM Studio** show whether
 conversation models are available, no models are available, or the runner could
-not be reached or verified. The checks use existing local model discovery only. The **Sign in with ChatGPT** header menu becomes
+not be reached or verified. The checks use existing local model discovery only. **Web search** reports local key configuration, not verified online access. The **Sign in with ChatGPT** row becomes
 **ChatGPT** when connected and also links to the StudyApp plugin in ChatGPT,
 which opens an external page. **AI / API** is an
 inactive Coming soon indicator. **Download for Windows** displays the version

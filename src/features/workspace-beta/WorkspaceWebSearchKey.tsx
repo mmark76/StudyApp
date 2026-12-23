@@ -3,8 +3,9 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { getOllamaWebKeyStatus, MAX_OLLAMA_WEB_KEY_LENGTH, removeOllamaWebKey, saveOllamaWebKey,
   type OllamaWebKeyStatus } from "../../infrastructure/local-companion/localCompanionClient";
 
-export function WorkspaceWebSearchKey({ ready, onStatus }: {
+export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
   ready: boolean;
+  visible?: boolean;
   onStatus: (configured: boolean, resetSearch?: boolean) => void;
 }) {
   const { text } = useLanguage();
@@ -31,6 +32,15 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
     }).catch(() => { /* An older companion can still report readiness with its model list. */ });
     return () => { mounted.current = false; controller.abort(); };
   }, [onStatus]);
+
+  useEffect(() => {
+    if (!visible) {
+      // A closed Connections menu never keeps an unsaved credential in a
+      // hidden password field. The local status snapshot is retained.
+      if (input.current) input.current.value = "";
+      setOpen(false);
+    }
+  }, [visible]);
 
   async function change(action: "save" | "remove", event?: FormEvent) {
     event?.preventDefault();

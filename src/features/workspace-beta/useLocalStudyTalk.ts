@@ -33,6 +33,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [webReady, setWebReady] = useState(false);
+  // Retain local key configuration when switching the Talk Bar to ChatGPT.
+  // No extra key status request or online verification is performed.
+  const [webKeyConfigured, setWebKeyConfigured] = useState<boolean | null>(null);
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -48,6 +51,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const updateWebReady = useCallback((configured: boolean, resetSearch = false) => {
     webStatusRevision.current += 1;
     setWebReady(configured);
+    setWebKeyConfigured(configured);
     if (!configured || resetSearch) {
       setWeb(false);
       setWebQuery("");
@@ -128,7 +132,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setModels([]);
     setModel("");
     if (!enabled || provider === "chatgpt") setWebReady(false);
-    if (!enabled) return;
+    if (!enabled) { setWebKeyConfigured(null); return; }
     setLoading(true);
     const revision = webStatusRevision.current;
     const controller = new AbortController();
@@ -142,6 +146,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       setModels(items);
       if (revision === webStatusRevision.current) {
         setWebReady(webReady);
+        if (provider !== "chatgpt") setWebKeyConfigured(webReady);
         if (!webReady) { setWeb(false); setWebQuery(""); }
       }
       if (provider === "chatgpt") setModel(items[0]?.slug ?? "");
@@ -287,7 +292,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, updateWebReady, webQuery, setWebQuery,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady, webQuery, setWebQuery,
   };
 }
 

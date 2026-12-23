@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { webTest } from "./workspace-dashboard";
+import { openWebSearchMenu, webTest } from "./workspace-dashboard";
 
 const fakeKey = "synthetic-web-key-for-test-only";
 
@@ -48,11 +48,13 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   });
 
   await page.goto("/#/workspace-beta");
-  const tools = page.locator(".studyapp-left-tools");
-  const web = tools.getByRole("checkbox", { name: "Search web" });
+  const composerControls = page.locator(".workspace-beta-talk-bar");
+  const web = composerControls.getByRole("checkbox", { name: "Search web" });
+  const tools = page.getByRole("region", { name: "Web search", exact: true });
   await expect(web).toBeDisabled();
-  await expect(tools.getByText("Search web requires an Ollama API key.", { exact: true })).toBeVisible();
+  await expect(composerControls.getByText("Search web requires an Ollama API key.", { exact: false })).toBeVisible();
   await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await openWebSearchMenu(page);
   await tools.getByRole("button", { name: "API Keys" }).click();
   await expect(tools.getByText("One Ollama web-search key works with both Ollama and LM Studio.", { exact: true })).toBeVisible();
   const key = tools.getByLabel("Ollama web-search API key", { exact: true });
@@ -74,6 +76,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
 
   await page.reload();
   await expect(web).toBeEnabled();
+  await openWebSearchMenu(page);
   await expect(tools.getByText("Saved key active.", { exact: true })).toBeVisible();
   await expect(web).not.toBeChecked();
   await tools.getByRole("button", { name: "API Keys" }).click();
@@ -87,7 +90,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await composer.fill("Private local question");
   const send = page.getByRole("button", { name: "Send to Ollama" });
   await expect(send).toBeDisabled();
-  await tools.getByLabel("Web search", { exact: true }).fill("public web query");
+  await composerControls.getByLabel("Web search", { exact: true }).fill("public web query");
   await send.click();
   await expect(page.getByText("Web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(1);
@@ -101,12 +104,13 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await composer.fill("Private LM question");
   const lmSend = page.getByRole("button", { name: "Send to LM Studio" });
   await expect(lmSend).toBeDisabled();
-  await tools.getByLabel("Web search", { exact: true }).fill("public LM query");
+  await composerControls.getByLabel("Web search", { exact: true }).fill("public LM query");
   await lmSend.click();
   await expect(page.getByText("LM web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(2);
   expect(saves).toBe(1);
   expect(onlineRequests).toBe(0);
+  await openWebSearchMenu(page);
   await tools.getByRole("button", { name: "API Keys" }).click();
   page.once("dialog", dialog => dialog.accept());
   await tools.getByRole("button", { name: "Remove saved key" }).click();
@@ -114,7 +118,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await expect(web).toBeDisabled();
   await expect(web).not.toBeChecked();
   expect(removes).toBe(1);
-  await expect(tools.getByText("Search web requires an Ollama API key.", { exact: true })).toBeVisible();
+  await expect(composerControls.getByText("Search web requires an Ollama API key.", { exact: false })).toBeVisible();
   await page.getByLabel("AI provider").selectOption("ollama");
   await expect(web).toBeDisabled();
   await page.reload();
@@ -135,10 +139,12 @@ test("A failed key replacement keeps settings open and a successful retry collap
     return route.fulfill({ json: status() });
   });
   await page.goto("/#/workspace-beta");
-  const tools = page.locator(".studyapp-left-tools");
-  const web = tools.getByRole("checkbox", { name: "Search web" });
+  const composerControls = page.locator(".workspace-beta-talk-bar");
+  const web = composerControls.getByRole("checkbox", { name: "Search web" });
+  const tools = page.getByRole("region", { name: "Web search", exact: true });
   await expect(web).toBeEnabled();
   await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await openWebSearchMenu(page);
   await tools.getByRole("button", { name: "API Keys" }).click();
   const key = tools.getByLabel("Ollama web-search API key", { exact: true });
   await key.fill(replacement);
@@ -158,6 +164,13 @@ test("A failed key replacement keeps settings open and a successful retry collap
   await tools.getByRole("button", { name: "API Keys" }).click();
   await expect(key).toHaveValue("");
   await expect(tools.getByRole("button", { name: "Remove saved key" })).toBeVisible();
+  await key.fill("unsaved-test-value");
+  await page.keyboard.press("Escape");
+  await expect(key).toHaveCount(0);
+  await openWebSearchMenu(page);
+  await tools.getByRole("button", { name: "API Keys" }).click();
+  await expect(key).toHaveValue("");
+  expect(saves).toBe(2);
 });
 
 webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {

@@ -141,8 +141,7 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 - **Ask for structured study:** say “φτιάξε δομημένη μελέτη” or “create a
   structured study guide”. You can specify sections, key concepts, or
   self-check questions in your message. The model's draft stays in the chat.
-- **Search web:** use **API Keys** beside Search web in the Local
-  Sources panel. Open the official [Ollama keys page](https://ollama.com/settings/keys)
+- **Search web:** use **Connections → Web search → API Keys** to manage the local key. Open the official [Ollama keys page](https://ollama.com/settings/keys)
   if needed, paste your own key in the masked field, and Save. No restart is
   required. The Local companion protects the saved key with Windows DPAPI for
   the current Windows user; the stored key is never returned to the browser or
@@ -151,7 +150,7 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
   removing it restores that fallback, if one exists. Removing it locally does
   not revoke the key in your Ollama account. An unreadable saved key must be
   replaced or removed rather than silently switching accounts. Save and status
-  checks are local and do not verify the key online. Select Search web, enter
+  checks are local and do not verify the key online. Select Search web below the Talk Bar, enter
   the separate query, then send your message. This authorizes only the query
   to Ollama's HTTPS web-search service (with the key for authentication),
   shared by the Ollama and LM Studio conversation options. Study files and

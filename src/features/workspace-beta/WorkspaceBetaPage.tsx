@@ -13,6 +13,7 @@ import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspacePlugins } from "./WorkspacePlugins";
+import { WorkspaceUnderConsideration } from "./WorkspaceUnderConsideration";
 import { pluginEnabled, savePluginEnabled, type OptionalPlugin, pluginPreferenceKey } from "./pluginPreferences";
 import { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
@@ -775,7 +776,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -895,7 +896,7 @@ export function WorkspaceBetaPage() {
                   </button>
                 </div>
               </div>
-              {localEdition && toolsPanelExpanded && <div className="studyapp-right-tools" id="workspace-beta-right-tools">{toolsBody}</div>}
+              {localEdition && toolsPanelExpanded && <div className="studyapp-right-tools" id="workspace-beta-right-tools">{toolsBody}<WorkspaceUnderConsideration /></div>}
             </section>
           </div>
         </main>
