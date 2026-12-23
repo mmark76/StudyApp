@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const latestApi = "https://api.github.com/repos/mmark76/StudyApp/releases/latest";
-const releaseIndex = "https://github.com/mmark76/StudyApp/releases";
+const latestApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest";
+const releaseIndex = "https://github.com/mmark76/StudyApp-Releases/releases";
 const tag = "v1.7.99";
 const assetName = `StudyApp-Local-Windows-Stable-${tag}.zip`;
 const downloadUrl = `${releaseIndex}/download/${tag}/${assetName}`;

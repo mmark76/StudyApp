@@ -19,7 +19,13 @@ class UpdateTests(unittest.TestCase):
         endpoints = [f"{local_update.REPO}/releases/download/{tag}/{asset}" for asset in (name, name + ".sha256")]
         payload = {"tag_name": tag, "prerelease": False, "draft": False,
                    "assets": [{"name": u.rsplit("/", 1)[-1], "browser_download_url": u} for u in endpoints]}
+        self.assertEqual(local_update.REPO, "https://github.com/mmark76/StudyApp-Releases")
+        self.assertEqual(local_update.LATEST, "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest")
         self.assertEqual(local_update.release_urls(payload, tag), tuple(endpoints))
+        payload["assets"][1]["browser_download_url"] = endpoints[1].replace("StudyApp-Releases", "StudyApp")
+        with self.assertRaises(local_update.UpdateError):
+            local_update.release_urls(payload, tag)
+        payload["assets"][1]["browser_download_url"] = endpoints[1]
         payload["assets"][0]["browser_download_url"] = "https://example.com/example.zip"
         with self.assertRaises(local_update.UpdateError):
             local_update.release_urls(payload, tag)

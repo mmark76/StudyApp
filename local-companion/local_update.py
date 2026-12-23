@@ -13,8 +13,8 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import BadZipFile, ZipFile
 
-REPO = "https://github.com/mmark76/StudyApp"
-LATEST = "https://api.github.com/repos/mmark76/StudyApp/releases/latest"
+REPO = "https://github.com/mmark76/StudyApp-Releases"
+LATEST = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest"
 TAG = re.compile(r"v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})")
 PACKAGE = "StudyApp-Local-Windows"
 LIMIT = 64 * 1024 * 1024

@@ -121,12 +121,12 @@ test("mobile clicked dashboard menu survives delayed release version and pointer
   await page.setViewportSize({ width: 390, height: 844 });
   let releaseMetadata!: () => void;
   const gate = new Promise<void>((resolve) => { releaseMetadata = resolve; });
-  await page.route("https://api.github.com/repos/mmark76/StudyApp/releases/latest", async route => {
+  await page.route("https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest", async route => {
     await gate;
     await route.fulfill({ json: {
       tag_name: "v1.7.5", draft: false, prerelease: false,
       assets: [{ name: "StudyApp-Local-Windows-Stable-v1.7.5.zip",
-        browser_download_url: "https://github.com/mmark76/StudyApp/releases/download/v1.7.5/StudyApp-Local-Windows-Stable-v1.7.5.zip" }],
+        browser_download_url: "https://github.com/mmark76/StudyApp-Releases/releases/download/v1.7.5/StudyApp-Local-Windows-Stable-v1.7.5.zip" }],
     } });
   });
   await page.goto("/#/workspace-beta");

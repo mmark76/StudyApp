@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
-export const latestStudyAppReleaseApi = "https://api.github.com/repos/mmark76/StudyApp/releases/latest";
-const stableStudyAppReleaseApi = "https://api.github.com/repos/mmark76/StudyApp/releases/tags/v1.1.5";
+export const latestStudyAppReleaseApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest";
+const stableStudyAppReleaseApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/tags/v1.1.5";
 
 interface ReleaseZip {
   tag: string;
@@ -16,7 +16,7 @@ function findOfficialReleaseAsset(value: unknown, filenameForTag: (tag: string) 
   if (typeof tag !== "string" || !/^v\d+\.\d+\.\d+$/.test(tag)) return null;
   if (release.draft === true || release.prerelease === true || !Array.isArray(release.assets)) return null;
   const filename = filenameForTag(tag);
-  const expectedUrl = `https://github.com/mmark76/StudyApp/releases/download/${tag}/${filename}`;
+  const expectedUrl = `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${filename}`;
   const asset = release.assets.find((candidate: unknown) => {
     if (!candidate || typeof candidate !== "object") return false;
     const fields = candidate as Record<string, unknown>;
@@ -184,7 +184,7 @@ export function StudyAppLocalWindowsZipLink({
       onClick={onClick}
       className={className}
       onReleaseChecked={onReleaseChecked}
-      fallbackUrl={windowsLabel ? "https://github.com/mmark76/StudyApp/releases" : undefined}
+      fallbackUrl={windowsLabel ? "https://github.com/mmark76/StudyApp-Releases/releases" : undefined}
       label={(tag) => windowsLabel
         ? `${text("Download for Windows", "Λήψη για Windows")}${tag ? ` ${tag}` : ""}`
         : compact

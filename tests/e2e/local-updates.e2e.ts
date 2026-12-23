@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { webTest } from "./workspace-dashboard";
 
-const latestApi = "https://api.github.com/repos/mmark76/StudyApp/releases/latest";
+const latestApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest";
 const tag = "v999.10.0";
 const name = `StudyApp-Local-Windows-Stable-${tag}.zip`;
-const url = `https://github.com/mmark76/StudyApp/releases/download/${tag}/${name}`;
+const url = `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${name}`;
 
 test("Local Settings offers one Update button and submits only the reviewed version", async ({ page }) => {
   let checks = 0;
@@ -13,7 +13,7 @@ test("Local Settings offers one Update button and submits only the reviewed vers
     // The existing Workspace ZIP link also checks this API from the outer page.
     // Count only requests from the Settings dialog which owns the updater.
     if (route.request().frame().name() === "studyapp-workspace-info-modal") checks += 1;
-    return route.fulfill({ json: { tag_name: tag, draft: false, prerelease: false, assets: [{ name, browser_download_url: url }] } });
+    return route.fulfill({ json: { tag_name: tag, draft: false, prerelease: false, assets: [{ name, browser_download_url: url }, { name: `${name}.sha256`, browser_download_url: `${url}.sha256` }] } });
   });
   await page.route("**/api/local-update/install", route => {
     installs += 1;

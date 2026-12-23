@@ -6,8 +6,10 @@ import { renderDownloadPage, stageDownloadPage } from "../scripts/stage-pages-do
 
 const tag = "v1.7.1";
 const name = `StudyApp-Local-Windows-Stable-${tag}.zip`;
-const browser_download_url = `https://github.com/mmark76/StudyApp/releases/download/${tag}/${name}`;
-const release = { tag_name: tag, draft: false, prerelease: false, assets: [{ name, browser_download_url, size: 1024 }] };
+const browser_download_url = `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${name}`;
+const setupName = `StudyApp-Local-Windows-Setup-${tag}.exe`;
+const setupUrl = `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${setupName}`;
+const release = { tag_name: tag, draft: false, prerelease: false, assets: [name, `${name}.sha256`, setupName, `${setupName}.sha256`].map(asset => ({ name: asset, browser_download_url: `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${asset}`, size: 1024 })) };
 const template = await readFile(new URL("../ops/pages-download.html", import.meta.url), "utf8");
 
 describe("StudyApp download-only site", () => {
@@ -17,6 +19,7 @@ describe("StudyApp download-only site", () => {
     expect(english).toContain('<html lang="en">');
     expect(english).toContain('href="/el/">Ελληνικά</a>');
     expect(english).toContain("Updating to a newer version");
+    expect(english).toContain(`href="${setupUrl}"`);
     expect(greek).toContain('<html lang="el">');
     expect(greek).toContain('href="/">English</a>');
     expect(greek).toContain("Αναβάθμιση σε νεότερη έκδοση");
@@ -29,7 +32,9 @@ describe("StudyApp download-only site", () => {
     const html = renderDownloadPage(template, release);
     expect(html).toContain(`href="${browser_download_url}"`);
     expect(html).toContain(`/blob/main/README.md`);
-    expect(html).toContain(`/blob/${tag}/local-companion/README.md`);
+    expect(html).toContain(`/releases/tag/${tag}`);
+    expect(html).toContain(`href="${setupUrl}"`);
+    expect(html).not.toContain("github.com/mmark76/StudyApp/");
     expect(html.match(/class="download"/gu)).toHaveLength(1);
     expect(html).not.toMatch(/__STUDYAPP_|<script|workspace-beta|manifest\.webmanifest/iu);
   });
@@ -39,6 +44,8 @@ describe("StudyApp download-only site", () => {
     { ...release, prerelease: true },
     { ...release, draft: true },
     { ...release, assets: [] },
+    { ...release, assets: release.assets.filter(asset => asset.name !== `${setupName}.sha256`) },
+    { ...release, assets: release.assets.map(asset => ({ ...asset, browser_download_url: asset.browser_download_url.replace("StudyApp-Releases", "StudyApp") })) },
     { ...release, assets: [{ name, browser_download_url: "https://example.com/other.zip", size: 1024 }] },
   ])("rejects malformed or unavailable downloads", (invalidRelease) => {
     expect(() => renderDownloadPage(template, invalidRelease)).toThrow();

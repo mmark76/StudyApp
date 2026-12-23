@@ -1,6 +1,6 @@
 # StudyApp versioning and releases
 
-Adopts the reviewed principles of Markellos Ecosystem AI Agents Lab. StudyApp publishes a web/PWA ZIP and a separate StudyApp Local Windows ZIP from the same reviewed source commit.
+Adopts the reviewed principles of Markellos Ecosystem AI Agents Lab. StudyApp keeps its source repository private. It builds reviewed application artifacts there and exposes only the verified Windows setup, portable Windows ZIP and their SHA-256 files through the public release-only repository.
 
 ## Version identity
 
@@ -12,7 +12,7 @@ Adopts the reviewed principles of Markellos Ecosystem AI Agents Lab. StudyApp pu
 
 ## Two distinct publication paths
 
-**Continuous deployment:** existing exact-SHA CI followed by GitHub Pages deployment on `main`. Every successful main push may publish a new build, but not necessarily a new formal version. Do not confuse build and release.
+**Continuous deployment:** successful CI or successful public release mirroring may refresh the bilingual download page from the public release-only feed. The page is not the application source. No private release URL is used for unauthenticated downloads.
 
 **Formal releases:** owner-approved manual workflow against a reviewed `main` commit. It requires a matching version, matching tag absent, the reviewed commit still at `main`, completed successful main CI, then builds a source-matched distributable ZIP, checks SHA-256, creates an immutable `vX.Y.Z` tag and GitHub Release asset with checksum. Release archives never include users' browser IndexedDB data. The workflow cannot initiate a new release from an unreviewed feature branch.
 
@@ -28,3 +28,12 @@ Release publication is separate from GitHub Pages deployment; it never automatic
 6. Manually dispatch the release workflow for the reviewed main commit. Verify tag, ZIP, checksum and clean repository state. Record release completion.
 
 Use separate future approval for production deployment or publication changes. Avoid rewriting published tags/history.
+
+## Private source and public Windows downloads
+
+- Keep `mmark76/StudyApp` private. `mmark76/StudyApp-Releases` stays public and its main branch contains only a distribution README, not a source checkout.
+- In the owner's GitHub account, create a fine-grained personal access token limited to the public distribution repository **only**, with repository Contents read/write (Metadata read is automatic). Add it as the Actions repository secret `STUDYAPP_PUBLIC_RELEASE_TOKEN` in the **private** source repository. Never place the credential in the public repo, the app, the installation package, or logs. Review/revoke/rotate it when necessary.
+- The owner dispatches the reviewed private release workflow as usual. The separate `Publish public StudyApp downloads` workflow runs after a successful Windows release, verifies the exact tag and private push CI, installer build job, the four exact Windows assets and their recorded SHA-256 digests, and independently checks the ZIP for runtime-only contents. The private development repository, its auto-generated source archives, PWA ZIP, release notes, commits/history, credentials and tests are never mirrored.
+- The mirror creates a public draft on the README-only public main commit, transfers and verifies only the installer EXE, portable Windows ZIP and their checksums, and promotes it to the latest stable release. Existing tags/releases/drafts are never overwritten; failed drafts require operator review/cleanup before retry. Manual dispatch accepts an exact previously reviewed private tag, never an arbitrary URL or a branch. Old releases that lack a verified installer or include development files cannot be mirrored.
+- The current desktop updater and landing use only the public feed, exact asset names and URLs. The companion independently checks the exact checksum before extracting an update. A one-time manual installation is necessary for users whose older app points to the now-private release feed; preserve personal files and old installation data.
+- The public project's generated source archive contains only its README. Distribution packages necessarily include runtime files, including minified browser JavaScript and Python companion modules, which can be inspected. This does not expose private source history or promise absolute code secrecy.

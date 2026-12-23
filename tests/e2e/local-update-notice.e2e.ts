@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { webTest } from "./workspace-dashboard";
 
-const latestApi = "https://api.github.com/repos/mmark76/StudyApp/releases/latest";
+const latestApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest";
 const newer = "v999.10.0";
 function release(tag: string, extra: Record<string, unknown> = {}) {
   const name = `StudyApp-Local-Windows-Stable-${tag}.zip`;
   return { tag_name: tag, draft: false, prerelease: false,
-    assets: [{ name, browser_download_url: `https://github.com/mmark76/StudyApp/releases/download/${tag}/${name}` }], ...extra };
+    assets: [{ name, browser_download_url: `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${name}` },
+      { name: `${name}.sha256`, browser_download_url: `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${name}.sha256` }], ...extra };
 }
 
 test.use({ serviceWorkers: "block" });
@@ -39,6 +40,7 @@ for (const [language, width] of [["en", 1440], ["el", 390]] as const) {
 for (const [label, metadata] of [
   ["older", release("v0.1.0")],
   ["preview", release(newer, { prerelease: true })],
+  ["no checksum", release(newer, { assets: [release(newer).assets[0]] })],
   ["untrusted asset", release(newer, { assets: [{ name: `StudyApp-Local-Windows-Stable-${newer}.zip`, browser_download_url: "https://example.com/download.zip" }] })],
 ] as const) {
   test(`Local notice stays hidden for ${label} release metadata`, async ({ page }) => {
