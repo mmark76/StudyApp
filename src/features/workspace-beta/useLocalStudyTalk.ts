@@ -16,6 +16,7 @@ type Turn = {
   answer: string;
   sources: LocalStudySource[];
   sampled: boolean;
+  webWithoutLocalMatches?: boolean;
   structured: boolean;
   contextEligible: boolean;
   connectionId?: string;
@@ -240,7 +241,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           provider, files, question, controller.signal, cache, setStage,
         );
         controller.signal.throwIfAborted();
-        if (files.length && !selectedPdfs && !pdf.passages.length) {
+        const noLocalMatches = Boolean(files.length && !selectedPdfs && !pdf.passages.length);
+        if (noLocalMatches && !webQuery) {
           throw new Error(text("No relevant text in the selected files. Try a more specific question.",
             "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα αρχεία. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
         }
@@ -253,7 +255,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           ...(previous.length ? { conversationHistory: previous } : {}),
           ...(webQuery ? { webQuery, confirmWeb: true } : {}),
         }, controller.signal);
-        turn = { question, ...result, sampled: pdf.overview === "sampled", structured: wantsStructuredStudy(question), contextEligible };
+        turn = { question, ...result, sampled: pdf.overview === "sampled",
+          webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;
       const ordinary = turn.contextEligible && !turn.structured && !turn.sources.length

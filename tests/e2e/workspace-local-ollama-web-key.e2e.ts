@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
 import { openWebSearchMenu, webTest } from "./workspace-dashboard";
 
 const fakeKey = "synthetic-web-key-for-test-only";
@@ -242,6 +243,106 @@ test("One Talk Bar guards web search readiness, composition and duplicate submis
   await expect(web).not.toBeChecked();
   expect(chatRequests).toBe(0);
   expect(onlineRequests).toBe(0);
+});
+
+
+test("Confirmed web search proceeds without unmatched readable PDF excerpts, while local-only stays grounded", async ({ page }) => {
+  const quote = "Synthetic private study text about mitochondria.";
+  const query = "alan turing";
+  const embeddings: string[][] = [];
+  const asks: unknown[] = [];
+  let cloudCalls = 0;
+  let externalBrowserCalls = 0;
+  await page.route("https://ollama.com/**", route => { externalBrowserCalls++; return route.abort(); });
+  await page.route("**/api/chatgpt-plan/ask", route => { cloudCalls++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
+  await page.route("**/api/local-model/ollama/embeddings", route => {
+    const input = route.request().postDataJSON().input as string[];
+    embeddings.push(input);
+    return route.fulfill({ json: { model: "fixture-embedding", vectors: input.map(item => item === query ? [0, 1] : [1, 0]) } });
+  });
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const body = route.request().postDataJSON();
+    asks.push(body);
+    return route.fulfill({ json: { answer: body.message === query ? "Web-only answer" : "File-grounded answer", sources: [] } });
+  });
+  await page.goto("/#/workspace-beta");
+  const bar = page.locator(".workspace-beta-talk-bar");
+  const composer = bar.getByRole("textbox", { name: "Talk Bar" });
+  const send = bar.getByRole("button", { name: "Send to Ollama" });
+  const web = bar.getByRole("checkbox", { name: "Search web" });
+  await bar.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await expect(web).toBeEnabled();
+
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText(quote);
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
+    name: "private-fixture.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+  });
+  await composer.fill(query);
+  await composer.press("Enter");
+  await expect(bar.getByRole("alert")).toContainText("No relevant text in the selected files.");
+  await expect(composer).toHaveValue(query);
+  expect(asks).toEqual([]);
+  expect(embeddings).toEqual([[quote], [query]]);
+
+  await web.check();
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain(query);
+    expect(dialog.message()).not.toContain(quote);
+    await dialog.dismiss();
+  });
+  await send.click();
+  await expect(composer).toHaveValue(query);
+  expect(asks).toEqual([]);
+  expect(embeddings).toEqual([[quote], [query]]);
+
+  page.once("dialog", dialog => dialog.accept());
+  await composer.press("Enter");
+  const answers = page.getByRole("region", { name: "Answers in Workspace" });
+  await expect(answers.getByText("Web-only answer", { exact: true })).toBeVisible();
+  await expect(answers.getByRole("note")).toContainText("No relevant excerpts were found in the selected files. Web search continued without using their content.");
+  await expect(page.locator(".studyapp-left-tools").getByText("private-fixture.pdf", { exact: true })).toBeVisible();
+  expect(asks).toEqual([{ model: "fixture", message: query, agent: false, passages: [], webQuery: query, confirmWeb: true }]);
+  expect(embeddings).toEqual([[quote], [query], [query]]);
+
+  await expect(web).not.toBeChecked();
+  const match = "mitochondria";
+  await composer.fill(match);
+  await web.check();
+  page.once("dialog", dialog => dialog.accept());
+  await send.click();
+  await expect(answers.getByText("File-grounded answer", { exact: true })).toBeVisible();
+  expect(asks[1]).toEqual({ model: "fixture", message: match, agent: false,
+    passages: [{ title: "private-fixture.pdf", page: 1, text: quote }], webQuery: match, confirmWeb: true });
+  await expect(answers.getByRole("note")).toHaveCount(1);
+  expect(cloudCalls).toBe(0);
+  expect(externalBrowserCalls).toBe(0);
+});
+
+test("An unreadable PDF still reports its extraction error in web mode instead of searching", async ({ page }) => {
+  let asks = 0;
+  let embeddings = 0;
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
+  await page.route("**/api/local-model/ollama/ask", route => { asks++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/embeddings", route => { embeddings++; return route.abort(); });
+  await page.goto("/#/workspace-beta");
+  const bar = page.locator(".workspace-beta-talk-bar");
+  await bar.getByLabel("Model", { exact: true }).selectOption("fixture");
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
+    name: "unreadable-fixture.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+  });
+  await bar.getByRole("checkbox", { name: "Search web" }).check();
+  const composer = bar.getByRole("textbox", { name: "Talk Bar" });
+  await composer.fill("Public question");
+  page.once("dialog", dialog => dialog.accept());
+  await composer.press("Enter");
+  await expect(bar.getByRole("alert")).toContainText("no readable text");
+  await expect(composer).toHaveValue("Public question");
+  expect(asks).toBe(0);
+  expect(embeddings).toBe(0);
 });
 
 webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {
