@@ -732,3 +732,12 @@
 .workspace-plugin-folder { display: grid; gap: .35rem; min-inline-size: 0; }
 .workspace-plugin-folder input { inline-size: 100%; min-inline-size: 0; font: inherit; }
 .workspace-plugin-folder .button { justify-self: start; }
+
+.studyapp-chat-history-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  min-inline-size: 0;
+  padding: .35rem .65rem;
+}

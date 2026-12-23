@@ -16,6 +16,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
 import local_update
+import chat_history
 import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
@@ -36,6 +37,7 @@ CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
+CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 
 
 def writer_folder(folder_text):
@@ -169,7 +171,33 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            body = self._read_json(68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
+            body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
+            if path.startswith("/api/chat-history/"):
+                try:
+                    action = path.rsplit("/", 1)[-1]
+                    if action == "status":
+                        result = CHAT_HISTORY.status()
+                    elif action == "configure":
+                        result = CHAT_HISTORY.configure(body)
+                    elif action == "clear":
+                        result = CHAT_HISTORY.clear(body)
+                    elif action == "open-folder":
+                        result = CHAT_HISTORY.open_folder(body)
+                    elif action in {"read", "append"}:
+                        connection_id = None
+                        if body.get("provider") == "chatgpt":
+                            connection_status = CONNECTION.status()
+                            if connection_status.get("connected") is True and connection_status.get("planUsageAuthorized") is True:
+                                connection_id = connection_status.get("connectionId")
+                        result = (CHAT_HISTORY.read(body, connection_id) if action == "read"
+                                  else CHAT_HISTORY.append(body, connection_id))
+                    else:
+                        raise chat_history.HistoryError("Unknown chat history action.")
+                    self._json(result)
+                except (chat_history.HistoryError, OSError, RuntimeError, ValueError):
+                    # Never expose local paths, archive content, account labels or exception diagnostics.
+                    raise ChatGptConnectionError("Local chat history operation failed. Check the History settings.") from None
+                return
             if path == "/api/local-update/install":
                 self._install_local_update(body)
                 return

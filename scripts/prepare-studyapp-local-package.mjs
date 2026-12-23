@@ -4,6 +4,7 @@ import { extname, join, relative, resolve } from "node:path";
 const requiredCompanionFiles = [
   "README.md",
   "browser_session.py",
+  "chat_history.py",
   "credential_vault.py",
   "openai_connection.py",
   "requirements-chatgpt-plan.txt",

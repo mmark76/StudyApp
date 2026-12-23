@@ -106,7 +106,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
       />
       <div className={talk ? "workspace-beta-talk-controls studyapp-talk-controls" : "workspace-beta-talk-controls"}>
         {!talk && <img alt="" className="workspace-beta-talk-avatar" height={28} src="/study-assistant-avatar.svg" width={28} />}
-        <form aria-labelledby="workspace-talk-bar-label" className="workspace-beta-talk-bar" onSubmit={submit}>
+        <form aria-labelledby="workspace-talk-bar-label" className="workspace-beta-talk-bar" data-pending={talk?.pending ? "true" : undefined} onSubmit={submit}>
           <label className="workspace-beta-talk-label" htmlFor="workspace-talk-command" id="workspace-talk-bar-label">Talk Bar</label>
           <div className={talk ? "studyapp-talk-composer-row" : undefined}>
             {talk && <img alt="" className="workspace-beta-talk-avatar" height={28} src="/study-assistant-avatar.svg" width={28} />}
