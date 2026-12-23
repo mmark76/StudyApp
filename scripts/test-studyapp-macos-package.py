@@ -70,7 +70,15 @@ def main() -> None:
     # Refuse to interact with or stop an existing server. A disposable runner
     # should never have another listener on this port.
     with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        sock.settimeout(3)
+        with socket.create_connection(sock.getsockname(), timeout=3):
+            peer, _ = sock.accept()
+            peer.close()
+    with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8767))
+    print("Network preflight: direct loopback bind/connect succeeded, application port is free.", flush=True)
     env = dict(os.environ, STUDYAPP_LOCAL_SUPPRESS_BROWSER="1")
     env.pop("OLLAMA_API_KEY", None)
     process = subprocess.Popen([str(launcher)], env=env, stdout=subprocess.PIPE,
@@ -86,10 +94,17 @@ def main() -> None:
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("StudyApp did not bind its expected loopback endpoint.")
+                    # Process metadata only; never print command-line arguments.
+                    result = subprocess.run(["/bin/ps", "-ax", "-o", "pid=", "-o", "ppid=", "-o", "stat=", "-o", "comm="],
+                                            capture_output=True, text=True, check=False)
+                    for line in result.stdout.splitlines():
+                        fields = line.strip().split(maxsplit=3)
+                        if len(fields) == 4 and str(process.pid) in fields[:2]:
+                            print("Launcher/child process:", line.strip(), file=sys.stderr)
+                    raise RuntimeError("StudyApp did not respond at its expected loopback endpoint.")
                 time.sleep(0.25)
 
-        assert b'id="root"' in html
+        assert html == (contents / 'Resources' / 'dist' / 'index.html').read_bytes()
         version = json.loads(request("/api/local-update/version"))
         assert version["tag"] == "v" + fields["version"]
         assert version["canInstall"] is False

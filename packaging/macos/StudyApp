@@ -11,6 +11,7 @@ fail() {
   exit 1
 }
 
+printf "%s\n" "StudyApp: checking macOS and package."
 [ "$(/usr/bin/uname -s)" = Darwin ] || fail "This StudyApp package is for macOS."
 [ "$(/usr/bin/id -u)" != 0 ] || fail "Open StudyApp as your normal macOS user, not as administrator/root."
 
@@ -20,6 +21,7 @@ resources="$bundle_dir/Resources"
 
 # Finder does not inherit the shell's Homebrew/Python.org PATH. Look at known
 # local install paths as well as an explicitly available shell Python.
+printf "%s\n" "StudyApp: checking for Python 3.12 or newer."
 python=""
 shell_python="$(command -v python3 2>/dev/null || true)"
 for candidate in "$shell_python" /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
@@ -30,6 +32,7 @@ for candidate in "$shell_python" /opt/homebrew/bin/python3 /usr/local/bin/python
   fi
   if "$candidate" -E -s -B -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; then
     python="$candidate"
+    printf "%s\n" "StudyApp: compatible Python found."
     break
   fi
 done
@@ -40,8 +43,10 @@ done
 # mutable data goes to the user's platform-specific folder in the companion.
 unset STUDYAPP_MANAGED_HOME STUDYAPP_UPDATE_READY
 cd "$resources"
-"$python" -E -s -B "$resources/local-companion/server.py" &
+printf "%s\n" "StudyApp: starting local companion."
+"$python" -E -s -B -u "$resources/local-companion/server.py" &
 child=$!
+printf "%s\n" "StudyApp: local companion process started."
 stop_child() {
   # Only the process created by this invocation, never another person's server.
   kill -TERM "$child" 2>/dev/null || true
