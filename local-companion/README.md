@@ -4,9 +4,7 @@ This folder belongs to the optional Windows-only **StudyApp Local** edition. It
 does not alter the browser/PWA edition.
 
 The Windows release contains `Start StudyApp Local.bat` at its top level. After
-extracting the complete ZIP, run that file to start directly, or run `Enable Launch Button.bat`
-and choose to open the app after setup. Both paths
-serve the bundled `dist/` application only at `http://127.0.0.1:8767`. Python 3
+extracting the complete ZIP, run that file directly. It serves the bundled `dist/` application only at `http://127.0.0.1:8767`. Python 3
 is the only prerequisite; the launcher creates the local virtual environment
 and opens the Local edition
 in the default browser. The application then offers an explicit connection with
@@ -17,26 +15,23 @@ Windows user.
 If starting directly and a previous StudyApp Local window still owns port 8767,
 run the adjacent `Stop StudyApp Local Server.bat` first. It stops only a process whose
 command line is the bundled StudyApp Local server; it refuses to stop an
-unrelated process. The installed launcher handles this check automatically.
+unrelated process.
 If another application is using port 8767, close that application before
 starting StudyApp Local. The StudyApp stop file does not stop unrelated apps.
-If you started directly, keep that terminal open while using the app; it closes
+Keep that terminal open while using the app; it closes
 shortly after the server stops.
 
-## Optional browser launcher
+## Legacy browser launcher
 
-After extracting the complete Windows package, run `Enable Launch Button.bat`
-once. It registers `studyapp-local://open` and `studyapp-local://stop` for the current
-Windows user only and does not require administrator rights. Setup displays
-its result for seven seconds, then offers to open StudyApp Local and reminds
-you to close any online StudyApp tab. The **Open
-StudyApp Local** action in the browser/PWA can then invoke the native handler.
-The handler accepts only these fixed requests. Open starts this package’s Local server and opens Workspace BETA. Stop checks port 8767 and asks for confirmation before stopping the verified server. If another eligible same-user application owns the port, it offers a separate confirmation identifying the process and warning about unsaved work. Protected or unverifiable processes are not stopped. Re-run Enable Launch Button.bat from the new package to use Stop.
-
-Before moving or deleting the extracted package, run `Disable Launch Button.bat`.
-If you move the package, run the installer again from the new
-folder. The uninstaller refuses to remove a launcher registered by a different
-extracted package.
+The website is download-only. New Windows packages no longer include the
+optional Web launch-button setup and removal batch files. Start and stop the app
+using its direct batch files; no Windows protocol registration is needed.
+The guarded protocol handler remains for compatibility with existing
+per-user registrations. Installing or updating StudyApp Local does not alter
+those registrations. Before deleting an old package registered by the legacy
+launcher, you can use its own `Disable Launch Button.bat` to remove that
+registration. The uninstaller refuses to remove registrations belonging to other
+packages.
 
 ## Data boundary
 

@@ -36,12 +36,10 @@ import { WorkspaceReleaseArchive } from "./WorkspaceReleaseArchive";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceAiLearningGoals } from "./WorkspaceAiLearningGoals";
-import { StopStudyAppLocalLink } from "../local-installation/LocalPortNote";
 import {
   isStudyAppLocalEdition,
   openWriterFromFolder,
   WRITER_FOLDER_KEY,
-  STUDYAPP_LOCAL_PROTOCOL_URL,
 } from "../../infrastructure/local-companion/localCompanionClient";
 
 import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
@@ -986,7 +984,6 @@ export function WorkspaceBetaPage() {
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                {!localEdition && <StopStudyAppLocalLink icon={<WorkspaceMenuIcon name="stop" />} />}
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
@@ -1131,7 +1128,7 @@ export function WorkspaceBetaPage() {
             </div> : workspaceView === "local" ? (localEdition
               ? <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />
               : <div className="workspace-beta-local-only-notice"><p>{text("Available only in StudyApp Local for Windows", "Διαθέσιμο μόνο στο StudyApp Local για Windows")}</p>
-                <a className="workspace-beta-nav-link" href={STUDYAPP_LOCAL_PROTOCOL_URL}>{text("Open StudyApp Local", "Άνοιγμα StudyApp Local")}</a>
+                <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>
                 <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</button>
               </div>)
             : workspaceView === "writer" ? <div className="workspace-beta-study-material">
@@ -1216,7 +1213,6 @@ export function WorkspaceBetaPage() {
             <span className="workspace-beta-badge">BETA</span>
             <span className="workspace-beta-title">{text("Workspace", "Χώρος εργασίας")}</span>
             <StudyAppLocalWindowsZipLink className="workspace-beta-local-download" compact />
-            <StopStudyAppLocalLink />
             <Link
               className="workspace-beta-installation-guide-link"
               onClick={(event) => {

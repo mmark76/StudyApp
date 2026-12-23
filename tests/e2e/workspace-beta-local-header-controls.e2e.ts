@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openLocalChatMenu, openAppMenu } from "./workspace-dashboard";
 
-test("Web presents both controls, launches only on click, and cannot infer an Off state", async ({ page, baseURL }) => {
+test("Web presents guidance instead of invoking the retired protocol and cannot infer an Off state", async ({ page, baseURL }) => {
   if (!baseURL) throw new Error("The Workspace test server is required");
   const webOrigin = "https://studyapp.test";
   const unexpectedRequests: string[] = [];
@@ -16,15 +16,6 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
       await route.abort();
     }
   });
-  await page.addInitScript(() => {
-    document.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest<HTMLAnchorElement>("a[href^='studyapp-local:']");
-      if (!link) return;
-      event.preventDefault();
-      document.body.dataset.requestedLauncher = link.getAttribute("href") ?? "";
-    });
-  });
   await page.goto(`${webOrigin}/#/workspace-beta`);
   const local = page.getByRole("button", { name: "Local Server · Unconfirmed" });
   await expect(local).toBeVisible();
@@ -34,11 +25,11 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
   await expect(page.getByRole("button", { name: "AI / API · Coming soon", exact: true })).toBeDisabled();
   await local.click();
   const server = page.getByRole("region", { name: "Local Server", exact: true });
-  await expect(page.locator("body")).not.toHaveAttribute("data-requested-launcher", /.+/u);
-  await server.getByRole("link", { name: "Start server", exact: true }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://start");
-  await server.getByRole("link", { name: "Stop server", exact: true }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-requested-launcher", "studyapp-local://stop-local");
+  await expect(server.getByText("Run Start StudyApp Local.bat", { exact: false })).toBeVisible();
+  await expect(server.getByText("run Stop StudyApp Local Server.bat", { exact: false })).toBeVisible();
+  await expect(server.getByRole("link", { name: "Start server", exact: true })).toHaveCount(0);
+  await expect(server.getByRole("link", { name: "Stop server", exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href^="studyapp-local:"]')).toHaveCount(0);
   const chat = await openLocalChatMenu(page);
   await expect(chat).toContainText("Open StudyApp Local to connect ChatGPT.");
   await expect(chat.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);

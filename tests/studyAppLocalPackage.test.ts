@@ -10,12 +10,14 @@ describe("StudyApp Local release package", () => {
     expect(packageScript).toContain(".chatgpt-plan-venv");
     expect(packageScript).toContain("Start StudyApp Local.bat");
     expect(packageScript).toContain("Stop StudyApp Local Server.bat");
-    expect(packageScript).toContain("Enable Launch Button.bat");
-    expect(packageScript).toContain("Disable Launch Button.bat");
+    expect(packageScript).not.toContain("Enable Launch Button.bat");
+    expect(packageScript).not.toContain("Disable Launch Button.bat");
+    expect(packageScript).not.toContain("protocol_launcher=");
     expect(packageScript).toContain("studyapp-local-protocol.ps1");
     expect(packageScript).toContain('name !== "Start-StudyApp-Local.bat"');
     expect(ciWorkflow).toContain("Verify StudyApp Local package");
-    expect(ciWorkflow).toContain("Enable Launch Button.bat");
+    expect(ciWorkflow).toContain('test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Enable Launch Button.bat"');
+    expect(ciWorkflow).toContain('test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Disable Launch Button.bat"');
     expect(releaseWorkflow).toContain("StudyApp-Local-Windows-Stable-v$RELEASE_VERSION.zip");
   });
 });

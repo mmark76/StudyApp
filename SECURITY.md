@@ -54,19 +54,17 @@ Explicit Disconnect clears local credentials, attempts provider revocation,
 and records a non-secret warning if revocation cannot be confirmed.
 Already-submitted requests cannot be unsent.
 
-The optional Windows launcher is registered per user only after an explicit
-installer action. Its native handler accepts the fixed `open`, `stop`,
-`start`, and `stop-local` requests under `studyapp-local://`, rejecting
-parameters and alternate paths. The Workspace header uses `start` and
-`stop-local`. Those actions never stop another process. Stop verifies the
-listener before and after native confirmation, then asks the loopback
-companion to shut itself down. The companion reserves shutdown only while
-ChatGPT is disconnected and approval is not pending. The legacy `stop`
-entry point retains the separate native confirmation for eligible identified
-same-user applications.
-The browser/PWA cannot use this protocol to inspect Local connection status,
-credentials, study data, or arbitrary local files. The loopback Host/Origin
-checks remain unchanged.
+The retired optional Windows launcher used per-user registration after explicit
+installation. New packages omit setup/removal batch wrappers, and the current
+UI no longer invokes its protocol. Releases and in-app updates leave existing
+registrations untouched. The retained legacy handler accepts only fixed
+`open`, `stop`, `start`, and `stop-local` requests under `studyapp-local://`,
+rejecting parameters and alternate paths. Existing registrations still use its
+guarded process checks and native confirmation. The direct Windows Stop file
+refuses to stop unrelated processes; the Local header asks the confirmed
+companion to shut down only when ChatGPT is disconnected and approval is not
+pending. The browser/PWA cannot inspect Local status or data. Loopback
+Host/Origin checks remain unchanged.
 
 When the local connection is ready, ChatGPT is available in the Local Talk Bar. This
 surface exists only at the StudyApp Local loopback origin, keeps messages in the

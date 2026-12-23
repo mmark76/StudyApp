@@ -178,13 +178,12 @@ The ChatGPT Talk Bar path rejects the former `ask-with-sources` route and sends
 the submitted question with `store: false`. Use the separate Ollama or LM Studio
 path for PDF, DOCX, PPTX, TXT or Markdown excerpts and optional web search.
 
-The separately installed, per-user Windows launcher can register
-`studyapp-local://open`. The browser/PWA can offer this as an opening action,
-but it cannot use the protocol to query Local status or data. The handler
-accepts only the exact protocol request, safely stops only a verified StudyApp
-Local server, starts the packaged loopback application, waits for it, and opens
-Workspace. It does not alter the explicit-question requirement, the credential
-store, or the Local Host/Origin boundary.
+The public website is download-only. New Windows packages start directly with
+`Start StudyApp Local.bat`, without Web launch-button registration. The legacy
+per-user protocol handler remains compatible with existing registrations,
+but the current UI offers no protocol launch or stop actions. Releases and
+updates do not alter any registration, consent requirement, credential store,
+or Local Host/Origin boundary.
 
 ### Windows Local Review explanations
 

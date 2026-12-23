@@ -14,7 +14,6 @@ import {
   askChatGptPlan,
   askChatGptPlanWithPdfPassages,
   isStudyAppLocalEdition,
-  STUDYAPP_LOCAL_PROTOCOL_URL,
 } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractPdfChunks, MAX_RAG_SELECTED_PDFS, rankPdfPassages, type PdfPassage } from "./localPdfRag";
 
@@ -205,13 +204,10 @@ export function LocalChatGptPlanPage() {
               "Windows Local + προαιρετική σύνδεση ChatGPT",
             )}</span>
           </div>
-          <div className="local-chatgpt-plan-open-local">
-            <a className="local-chatgpt-plan-open-local-link" href={STUDYAPP_LOCAL_PROTOCOL_URL}>{text("Click to open only if already installed", "Πάτησε για άνοιγμα μόνο αν έχει ήδη εγκατασταθεί")}</a>
-            <span>{text(
-              "After one-time launcher setup, this safely restarts and opens your Local app. Your connection stays on this Windows device.",
-              "Με μία εγκατάσταση του launcher, επανεκκινεί με ασφάλεια και ανοίγει το Local app. Η σύνδεσή σου παραμένει σε αυτή τη συσκευή Windows.",
-            )}</span>
-          </div>
+          <p>{text(
+            "If already installed, run Start StudyApp Local.bat from the extracted Windows folder. Your connection stays on this device.",
+            "Αν είναι ήδη εγκατεστημένο, εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows. Η σύνδεσή σου παραμένει στη συσκευή.",
+          )}</p>
         </section>
       ) : (
         <section className="local-chatgpt-plan-card">

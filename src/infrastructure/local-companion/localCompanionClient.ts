@@ -70,11 +70,6 @@ export function structuredChatGptError(
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const TEST_LOCAL_PORTS = new Set(["4173", "8876"]);
 
-export const STUDYAPP_LOCAL_PROTOCOL_URL = "studyapp-local://open";
-export const STUDYAPP_LOCAL_STOP_PROTOCOL_URL = "studyapp-local://stop";
-export const STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL = "studyapp-local://start";
-export const STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL = "studyapp-local://stop-local";
-
 export function isStudyAppLocalEdition(
   locationValue?: Pick<Location, "hostname" | "port" | "protocol">,
 ): boolean {

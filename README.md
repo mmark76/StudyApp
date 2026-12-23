@@ -163,28 +163,22 @@ Each compatible release provides two separate downloads:
 - `StudyApp-v…zip` is the browser/PWA package; it remains static and has no
   local ChatGPT-plan connection.
 - `StudyApp-Local-Windows-v…zip` is the Windows Local package. Extract its
-  complete contents. Run `Enable Launch Button.bat` to set up the
-  launcher and choose to open the app immediately, or use `Start StudyApp
-  Local.bat` to start it directly. It opens the bundled app at
+  complete contents. Run `Start StudyApp Local.bat` directly. It opens the bundled app at
   `http://127.0.0.1:8767`; Python 3 is required. Keep the visible server
   window open while using StudyApp Local. Closing it stops the Local app;
   startup errors remain visible in that window. The ChatGPT menu in the header
   has controls for the optional connection. The
   Python environment starts without installing packages; optional connection
-  setup is always initiated explicitly by the user. When using the
-  direct Start file and an earlier StudyApp Local server still owns that
-  address, run `Stop StudyApp Local Server.bat`; it refuses to stop an unrelated
-  process. The launcher handles this check automatically.
+  setup is always initiated explicitly by the user. If an earlier StudyApp Local
+  server still owns that address, save work and run `Stop StudyApp Local Server.bat`;
+  it refuses to stop an unrelated process.
 
-  The launcher setup registers `studyapp-local://open` for the current Windows
-  user, without administrator rights. Setup shows its result, then offers to
-  open StudyApp Local immediately and reminds you to close any online StudyApp
-  tab. The browser/PWA can then offer **Open
-  StudyApp Local**: the native handler accepts only that exact protocol request,
-  stops only the verified StudyApp Local process, starts the bundled Local app
-  and opens its Workspace. Before moving or deleting the extracted folder, run
-  `Disable Launch Button.bat`; after moving it, run the installer
-  again from the new location.
+  The public website is now download-only. New Windows packages omit the optional
+  Web launch-button setup and removal files; no Windows protocol registration is
+  needed to start or update the app. Existing registrations are not changed by
+  updating. If you previously registered the legacy launcher, you may remove
+  that registration with the old package's `Disable Launch Button.bat` before
+  deleting that old extracted folder.
 
 In the Web/PWA header, **ZIP versions** opens a compact list of published
 GitHub ZIP releases. The list is requested only when the user opens it, accepts

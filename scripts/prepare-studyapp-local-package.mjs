@@ -53,8 +53,6 @@ await requireFile(join(root, "dist", "index.html"));
 await requireFile(join(root, "Start StudyApp Local.bat"));
 await requireFile(join(root, "Start Ollama for StudyApp.bat"));
 await requireFile(join(root, "Stop StudyApp Local Server.bat"));
-await requireFile(join(root, "Enable Launch Button.bat"));
-await requireFile(join(root, "Disable Launch Button.bat"));
 for (const file of requiredCompanionFiles) {
   await requireFile(join(root, "local-companion", file));
 }
@@ -74,12 +72,10 @@ await cp(join(root, "local-companion"), join(output, "local-companion"), {
 await cp(join(root, "Start StudyApp Local.bat"), join(output, "Start StudyApp Local.bat"));
 await cp(join(root, "Start Ollama for StudyApp.bat"), join(output, "Start Ollama for StudyApp.bat"));
 await cp(join(root, "Stop StudyApp Local Server.bat"), join(output, "Stop StudyApp Local Server.bat"));
-await cp(join(root, "Enable Launch Button.bat"), join(output, "Enable Launch Button.bat"));
-await cp(join(root, "Disable Launch Button.bat"), join(output, "Disable Launch Button.bat"));
 
 const version = (await readFile(join(root, "VERSION"), "utf8")).trim();
 await writeFile(
   join(output, "RELEASE.txt"),
-  `product=StudyApp Local Windows\nversion=${version}\nlauncher=Start StudyApp Local.bat\nprotocol_launcher=Enable Launch Button.bat\n`,
+  `product=StudyApp Local Windows\nversion=${version}\nlauncher=Start StudyApp Local.bat\n`,
   "utf8",
 );
