@@ -17,12 +17,14 @@ test("Web presents guidance instead of invoking the retired protocol and cannot 
     }
   });
   await page.goto(`${webOrigin}/#/workspace-beta`);
-  const local = page.getByRole("button", { name: "Local AI · Unconfirmed" });
+  const local = page.getByRole("button", { name: "Local Server · Unconfirmed" });
   await expect(local).toBeVisible();
   await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ollama ·/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^LM Studio ·/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "AI / API · Coming soon", exact: true })).toBeDisabled();
   await local.click();
-  const server = page.getByRole("region", { name: "Local AI", exact: true });
+  const server = page.getByRole("region", { name: "Local Server", exact: true });
   await expect(server.getByText("Run Start StudyApp Local.bat", { exact: false })).toBeVisible();
   await expect(server.getByText("run Stop StudyApp Local Server.bat", { exact: false })).toBeVisible();
   await expect(server.getByRole("link", { name: "Start server", exact: true })).toHaveCount(0);
@@ -65,9 +67,9 @@ test("Local header uses the existing separate Prepare, Connect and Disconnect ac
     } });
   });
   await page.goto("/#/workspace-beta");
-  const local = page.getByRole("button", { name: "Local AI · On" });
+  const local = page.getByRole("button", { name: "Local Server · On" });
   await local.click();
-  const server = page.getByRole("region", { name: "Local AI", exact: true });
+  const server = page.getByRole("region", { name: "Local Server", exact: true });
   await expect(server.getByRole("button", { name: "Stop server", exact: true })).toBeEnabled();
   await expect(server.getByRole("link", { name: "Start server", exact: true })).toHaveCount(0);
   const chat = await openLocalChatMenu(page);
@@ -87,7 +89,7 @@ test("Local header uses the existing separate Prepare, Connect and Disconnect ac
   await expect(page.getByRole("button", { name: "Sign in with ChatGPT · Disconnected", exact: true })).toBeVisible();
   expect(actions).toEqual(["prepare", "connect", "disconnect"]);
   unavailable = true;
-  await expect(page.getByRole("button", { name: "Local AI · Unconfirmed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Local Server · Unconfirmed" })).toBeVisible();
   await expect(chat.getByRole("status")).toContainText("StudyApp Local isn’t responding");
 
 });
@@ -99,11 +101,69 @@ test("both controls stay visible on a narrow viewport in Greek", async ({ page }
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await page.keyboard.press("Escape");
-  const server = page.getByRole("button", { name: "Τοπικό AI · Ανεπιβεβαίωτο" });
+  const server = page.getByRole("button", { name: "Τοπικός Server · Ανεπιβεβαίωτο" });
   const chat = page.getByRole("button", { name: "Σύνδεση με ChatGPT · Μη διαθέσιμο" });
   await expect(server).toBeInViewport();
   await expect(chat).toBeInViewport();
   await chat.click();
   await expect(page.getByRole("button", { name: "Έλεγχος ξανά" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("Local runner status is independent, refreshes safely and does not change the selected model", async ({ page }) => {
+  let ollama: string[] | null = ["qwen3:4b"];
+  let lmStudio: string[] | null = null;
+  let companion = true;
+  const requests: { method: string; body: unknown; provider: string }[] = [];
+  await page.route("**/api/chatgpt-plan/connection", (route) => companion
+    ? route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false } })
+    : route.abort());
+  await page.route("**/api/local-model/*/models", (route) => {
+    const runner = route.request().url().includes("/ollama/") ? "ollama" : "lm-studio";
+    requests.push({ method: route.request().method(), body: route.request().postDataJSON(), provider: runner });
+    const models = runner === "ollama" ? ollama : lmStudio;
+    return models === null ? route.fulfill({ status: 503, json: { error: "runner unavailable" } })
+      : route.fulfill({ json: { models, webReady: false } });
+  });
+  const inferenceCalls: string[] = [];
+  await page.route("**/api/local-model/*/ask", (route) => {
+    inferenceCalls.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto("/#/workspace-beta");
+  const server = page.getByRole("button", { name: "Local Server · On", exact: true });
+  const ollamaAvailable = page.getByRole("button", { name: "Ollama · Available", exact: true });
+  const lmUnavailable = page.getByRole("button", { name: "LM Studio · Unavailable", exact: true });
+  await expect(server).toBeVisible();
+  await expect(ollamaAvailable).toBeVisible();
+  await expect(lmUnavailable).toBeVisible();
+  await expect(ollamaAvailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "on");
+  await expect(lmUnavailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
+  await page.getByLabel("Model", { exact: true }).selectOption("qwen3:4b");
+  await lmUnavailable.click();
+  const details = page.getByRole("region", { name: "LM Studio", exact: true });
+  await expect(details).toContainText("Start the local server in LM Studio.");
+  lmStudio = [];
+  await details.getByRole("button", { name: "Check connection" }).click();
+  await expect(page.getByRole("button", { name: "LM Studio · No models", exact: true })).toBeVisible();
+  await expect(details).toContainText("Load a conversation model in LM Studio.");
+  lmStudio = ["local-llm"];
+  ollama = null;
+  await details.getByRole("button", { name: "Check connection" }).click();
+  await expect(page.getByRole("button", { name: "LM Studio · Available", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ollama · Unavailable", exact: true })).toBeVisible();
+  await expect(page.getByLabel("AI provider")).toHaveValue("ollama");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("qwen3:4b");
+  await expect(details).toContainText("Disconnect LM Link");
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(page.getByRole("button", { name: "LM Studio · Available", exact: true })).toBeFocused();
+  // Losing the companion must clear both previously green provider indicators.
+  companion = false;
+  await expect(page.getByRole("button", { name: "Local Server · Unconfirmed", exact: true })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("button", { name: "LM Studio · Unavailable", exact: true })).toBeVisible();
+  expect(inferenceCalls).toEqual([]);
+  expect(requests.some(r => r.provider === "ollama")).toBeTruthy();
+  expect(requests.some(r => r.provider === "lm-studio")).toBeTruthy();
+  expect(requests.every(r => r.method === "POST" && JSON.stringify(r.body) === "{}")).toBeTruthy();
 });

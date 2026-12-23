@@ -13,6 +13,9 @@ For Web search the companion sends the separately confirmed query to Ollama
 and reads the API key from its process environment. The PDF text, private
 question and API key are excluded from the web query payload. The Talk Bar
 renders model replies as text and accepts only HTTP(S) source links.
+The separate Ollama and LM Studio header status checks reuse only the existing
+loopback model-list endpoints, with empty JSON bodies. They never start a runner,
+load models, send study content, perform inference or change the selected provider.
 
 StudyApp is a bilingual, local-first browser application. Core study content,
 files, links, progress, sessions and settings remain in the current browser.
