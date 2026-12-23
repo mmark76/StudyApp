@@ -26,6 +26,7 @@ test("Choose files opens the source form and previews the saved text in its dial
   await expect(add).toBeFocused();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
 
   await page.reload();
@@ -127,6 +128,7 @@ for (const width of [1440, 390]) {
     await expect(menu).not.toHaveAttribute("open", "");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Learning Goals" }).click();
+    await page.getByRole("button", { name: "Manual", exact: true }).click();
     await expect(menu).not.toHaveAttribute("open", "");
     await expect(page.frameLocator('iframe[name="studyapp-workspace-workspace"]').getByRole("heading", { name: "Learning Goals" })).toBeVisible();
     await page.getByRole("button", { name: "Close tool" }).click();

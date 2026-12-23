@@ -39,13 +39,12 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
           <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined} disabled={!talk.webReady} checked={talk.web && talk.webReady} onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
           {text("Search web", "Αναζήτηση στον ιστό")}
         </label>
-        <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
       </div>
       {!talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint">{text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")}</small>}
       <WorkspaceWebSearchKey ready={talk.webReady} onStatus={talk.updateWebReady} />
       {talk.web && talk.webReady && <>
       <label className="studyapp-talk-web-query">
-        {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
+        {text("Web search", "Αναζήτηση στο διαδίκτυο")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
       </label>
       <small className="studyapp-talk-web-key-hint">{text("Only the search query is shared with Ollama’s online search service. The selected model stays local.", "Μόνο το ερώτημα αναζήτησης κοινοποιείται στη διαδικτυακή υπηρεσία Ollama. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</small>

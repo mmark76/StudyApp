@@ -46,6 +46,7 @@ test("Workspace BETA Phase 1 keeps three columns, existing modes and routed tool
   await expect(page.getByRole("button", { name: "Structured Study" })).toBeVisible();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals" }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(page.getByRole("button", { name: "Close tool" })).toBeVisible();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute(
     "src",
@@ -89,6 +90,7 @@ test("Workspace BETA filters each approved knowledge view by hash-route query", 
   for (const item of cases) {
     await openTools(page);
     await page.getByRole("button", { name: item.tool, exact: true }).click();
+    await page.getByRole("button", { name: "Manual", exact: true }).click();
     const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
     await expect(workspace.getByRole("heading", { name: item.heading, exact: true })).toBeVisible();
     await workspace.getByRole("button", { name: /Open chapter 7/u }).click();

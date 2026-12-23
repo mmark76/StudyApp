@@ -13,6 +13,7 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "removed" | "unavailable" | "error" | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(false);
   const revision = useRef(0);
   const working = useRef(false);
@@ -52,7 +53,12 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
       if (!mounted.current) return;
       setStatus(result);
       onStatus(result.configured, true);
-      setNotice(action === "save" ? (result.configured && result.stored ? "saved" : "unavailable") : "removed");
+      const saved = action === "save" && result.configured && result.stored;
+      setNotice(action === "save" ? (saved ? "saved" : "unavailable") : "removed");
+      if (saved) {
+        setOpen(false);
+        settingsButton.current?.focus();
+      }
     } catch {
       if (mounted.current) setNotice("error");
     } finally {
@@ -63,7 +69,7 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
 
   return <div className="studyapp-talk-web-key">
     <div className="studyapp-talk-web-key-actions">
-      <button className="workspace-beta-nav-link" type="button" aria-expanded={open}
+      <button className="workspace-beta-nav-link" type="button" aria-expanded={open} ref={settingsButton}
         onClick={() => { setOpen(!open); setNotice(null); }}>
         {open ? text("Close key settings", "Κλείσιμο ρυθμίσεων κλειδιού")
           : text("API Keys", "Κλειδιά API")}
@@ -94,6 +100,7 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
       <small>{text("A saved key takes precedence over OLLAMA_API_KEY. Removing it restores the Windows environment key if one exists.",
         "Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του OLLAMA_API_KEY. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.")}</small>
     </form>}
+    {!open && !notice && status?.stored && status.configured && <small>{text("Saved key active.", "Το αποθηκευμένο κλειδί είναι ενεργό.")}</small>}
     {notice && <small role="status">{notice === "saved"
       ? text("Key saved locally. Search web is available; no online request was made.", "Το κλειδί αποθηκεύτηκε τοπικά. Η αναζήτηση ιστού είναι διαθέσιμη· δεν έγινε διαδικτυακό αίτημα.")
       : notice === "removed" ? text("Saved key removed.", "Το αποθηκευμένο κλειδί αφαιρέθηκε.")

@@ -33,6 +33,7 @@ test("Workspace BETA propagates light and dark presentation to mounted content",
 
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toBeAttached();
   const workspace = page.frame({ name: "studyapp-workspace-workspace" });
   if (!workspace) throw new Error("Workspace frame was not available");

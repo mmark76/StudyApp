@@ -48,6 +48,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
+  const [mode, setMode] = useState<"choose" | "manual" | "ai" | "saved">("choose");
   const [manual, setManual] = useState<ManualSections | null>(null);
   const [manualTitle, setManualTitle] = useState("");
   const [draft, setDraft] = useState<Roadmap | null>(null);
@@ -78,6 +79,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     if (!file || !ready || !visible || active.current || saveActive.current || manual) return;
     const controller = new AbortController();
     active.current = controller;
+    setMode("ai");
     setPending(true);
     setDraft(null);
     setMessage("");
@@ -111,6 +113,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   }
 
   function startManual(source?: Roadmap & { kind: "ai" }) {
+    setMode("manual");
     setManual(source ? manualFromAi(source.sections) : emptyManual());
     setManualTitle(source?.title ?? "");
     setDraft(null);
@@ -129,6 +132,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         : text("This roadmap is already saved.", "Αυτός ο χάρτης έχει ήδη αποθηκευτεί."));
       setDraft(null);
       setManual(null);
+      setMode("saved");
     } catch {
       setError(text("Could not save. Check the title, entries, and keyword or phrase limits. If you have 12 roadmaps, remove one first.",
         "Η αποθήκευση δεν έγινε. Έλεγξε τον τίτλο, τα πεδία και τα όρια λέξεων ή φράσεων. Αν έχεις 12 χάρτες, αφαίρεσε πρώτα έναν."));
@@ -147,9 +151,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   return <section className="workspace-beta-study-material" aria-label={text("Study Roadmaps", "Χάρτες μελέτης")}>
     <h3>{text("Study Roadmaps", "Χάρτες μελέτης")}</h3>
     <button className="button secondary" type="button" onClick={onBack}>{text("Back to Workspace", "Πίσω στον χώρο εργασίας")}</button>
-    <p>{text("Use the six Structured Study sections. Fill them in yourself or create an AI draft from one selected file.",
+    {mode === "choose" && <><p>{text("Use the six Structured Study sections. Fill them in yourself or create an AI draft from one selected file.",
       "Χρησιμοποίησε τις έξι ενότητες της δομημένης μελέτης. Συμπλήρωσέ τες μόνος σου ή δημιούργησε προσχέδιο AI από ένα επιλεγμένο αρχείο.")}</p>
-    {!manual && <>
       <button className="button secondary" type="button" disabled={pending || writing}
         onClick={() => startManual()}>{text("Create manually", "Χειροκίνητη δημιουργία")}</button>
       {aiAvailable && <>
@@ -161,6 +164,19 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         "Χρησιμοποιεί έως τρία αναγνώσιμα αποσπάσματα, όχι πλήρη σάρωση. Το ChatGPT τα λαμβάνει μόνο αν επιβεβαιώσεις.")}</p>
       </>}
     </>}
+    {mode === "ai" && <>
+      <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
+        : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
+      {!pending && !draft && <button className="button secondary" type="button" disabled={!ready || writing}
+        onClick={() => void generate()}>{text("Retry roadmap", "Επανάληψη δημιουργίας χάρτη")}</button>}
+      {pending && <button className="button secondary" type="button" onClick={() => {
+        active.current?.abort(); active.current = null; setPending(false);
+        setMessage(text("Cancelled. No draft was saved.", "Ακυρώθηκε. Δεν αποθηκεύτηκε προσχέδιο."));
+      }}>{text("Cancel roadmap", "Ακύρωση χάρτη")}</button>}
+    </>}
+    {mode === "saved" && <button className="button secondary" type="button" onClick={() => {
+      setMode("choose"); setMessage(""); setError("");
+    }}>{text("Create another roadmap", "Δημιουργία άλλου χάρτη")}</button>}
     {manual && <>
       <p>{text("Manual editing does not use AI. Enter up to three keywords and three key phrases, one per line.",
         "Η χειροκίνητη επεξεργασία δεν χρησιμοποιεί AI. Γράψε έως τρεις λέξεις-κλειδιά και τρεις φράσεις-κλειδιά, μία ανά γραμμή.")}</p>
@@ -185,7 +201,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       <button type="button" className="button primary" disabled={!manualTitle.trim() || writing || !saved?.valid}
         onClick={() => void save({ kind: "manual", title: manualTitle, sections: manual })}>{text("Save roadmap", "Αποθήκευση χάρτη")}</button>
       <button type="button" className="button secondary" disabled={writing}
-        onClick={() => setManual(null)}>{text("Cancel manual editing", "Ακύρωση χειροκίνητης επεξεργασίας")}</button>
+        onClick={() => { setManual(null); setMode("choose"); setMessage(""); setError(""); }}>{text("Cancel manual editing", "Ακύρωση χειροκίνητης επεξεργασίας")}</button>
     </>}
     {pending && <p role="status">{text("Creating draft roadmap…", "Δημιουργία προσχεδίου…")}</p>}
     {message && <p role="status">{message}</p>}
@@ -197,7 +213,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         onClick={() => void save(draft)}>{text("Save roadmap", "Αποθήκευση χάρτη")}</button>
       {draft.kind === "ai" && <button type="button" className="button secondary" disabled={writing}
         onClick={() => startManual(draft)}>{text("Edit as a manual roadmap", "Χειροκίνητη επεξεργασία χάρτη")}</button>}
-      <button type="button" className="button secondary" disabled={writing} onClick={() => setDraft(null)}>
+      <button type="button" className="button secondary" disabled={writing} onClick={() => { setDraft(null); setMode("choose"); setMessage(""); setError(""); }}>
         {text("Discard draft", "Απόρριψη προσχεδίου")}</button>
     </section>}
     <h4>{text("Saved roadmaps", "Αποθηκευμένοι χάρτες")}</h4>

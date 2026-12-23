@@ -7,6 +7,7 @@ test("Workspace BETA wheel scrolls the active frame under the pointer", async ({
   await page.goto("/#/workspace-beta");
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const sourceElement = page.locator('iframe[name="studyapp-workspace-workspace"]');
   const sourceBox = await sourceElement.boundingBox();
   const sourceFrame = page.frame({ name: "studyapp-workspace-workspace" });

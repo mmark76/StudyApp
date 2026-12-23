@@ -7,6 +7,7 @@ test("the Sources and Timeline collapse without losing the Talk Bar draft", asyn
   await page.goto("/#/workspace-beta");
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
 
   const activeFrame = page.locator('iframe[name="studyapp-workspace-workspace"]');
   await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
@@ -53,6 +54,7 @@ test("the Sources and Timeline collapse without losing the Talk Bar draft", asyn
   await expect(toolsPanel.locator(".workspace-beta-side-toggle")).toHaveAttribute("aria-expanded", "true");
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(activeFrame).toHaveAttribute("src", "/#/core-knowledge?view=goals");
   await page.getByRole("button", { name: "Close tool" }).click();
 

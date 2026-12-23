@@ -13,7 +13,11 @@ test("Web uses Tools on the left and opens a manual modal without contacting the
   await openTools(page);
   await page.locator(".workspace-beta-phase-sources").getByRole("button", { name: "Learning Goals", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
+  await dialog.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(dialog.locator("iframe")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close tool" }).click();
+  await openTools(page);
+  await page.locator(".workspace-beta-phase-sources").getByRole("button", { name: "Learning Goals", exact: true }).click();
   await dialog.getByRole("button", { name: "With AI" }).click();
   await expect(dialog.getByText("AI for this tool runs in StudyApp Local for Windows.")).toBeVisible();
   await page.keyboard.press("Escape");

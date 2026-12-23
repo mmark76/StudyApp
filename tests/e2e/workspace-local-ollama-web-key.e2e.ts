@@ -60,7 +60,9 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await key.fill(fakeKey);
   await tools.getByRole("button", { name: "Save key", exact: true }).click();
   await expect(tools.getByText("Key saved locally.", { exact: false })).toBeVisible();
-  await expect(key).toHaveValue("");
+  await expect(key).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: "API Keys" })).toHaveAttribute("aria-expanded", "false");
+  await expect(tools.getByRole("button", { name: "API Keys" })).toBeFocused();
   await expect(page.getByText(fakeKey, { exact: true })).toHaveCount(0);
   await expect(web).toBeEnabled();
   await expect(web).not.toBeChecked();
@@ -72,6 +74,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
 
   await page.reload();
   await expect(web).toBeEnabled();
+  await expect(tools.getByText("Saved key active.", { exact: true })).toBeVisible();
   await expect(web).not.toBeChecked();
   await tools.getByRole("button", { name: "API Keys" }).click();
   await expect(key).toHaveValue("");
@@ -84,7 +87,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await composer.fill("Private local question");
   const send = page.getByRole("button", { name: "Send to Ollama" });
   await expect(send).toBeDisabled();
-  await tools.getByLabel("Query sent to Ollama web search").fill("public web query");
+  await tools.getByLabel("Web search", { exact: true }).fill("public web query");
   await send.click();
   await expect(page.getByText("Web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(1);
@@ -98,7 +101,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await composer.fill("Private LM question");
   const lmSend = page.getByRole("button", { name: "Send to LM Studio" });
   await expect(lmSend).toBeDisabled();
-  await tools.getByLabel("Query sent to Ollama web search").fill("public LM query");
+  await tools.getByLabel("Web search", { exact: true }).fill("public LM query");
   await lmSend.click();
   await expect(page.getByText("LM web answer", { exact: true })).toBeVisible();
   expect(asks).toBe(2);
@@ -116,6 +119,45 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await expect(web).toBeDisabled();
   await page.reload();
   await expect(web).toBeDisabled();
+});
+
+test("A failed key replacement keeps settings open and a successful retry collapses them", async ({ page }) => {
+  let saves = 0;
+  let stored = true;
+  const status = () => ({ configured: stored, stored, environment: false, canStore: true });
+  const replacement = "synthetic-replacement-key";
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: stored } }));
+  await page.route("**/api/local-model/ollama/web-key/status", route => route.fulfill({ json: status() }));
+  await page.route("**/api/local-model/ollama/web-key/save", route => {
+    saves += 1;
+    expect(route.request().postDataJSON()).toEqual({ key: replacement });
+    if (saves === 1) return route.fulfill({ status: 500, json: { error: "fixture failure" } });
+    return route.fulfill({ json: status() });
+  });
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-left-tools");
+  const web = tools.getByRole("checkbox", { name: "Search web" });
+  await expect(web).toBeEnabled();
+  await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await tools.getByRole("button", { name: "API Keys" }).click();
+  const key = tools.getByLabel("Ollama web-search API key", { exact: true });
+  await key.fill(replacement);
+  await tools.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(tools.getByText("Could not save or remove the local key. Try again.", { exact: true })).toBeVisible();
+  await expect(key).toHaveValue("");
+  await expect(tools.getByRole("button", { name: "Close key settings" })).toHaveAttribute("aria-expanded", "true");
+  await key.fill(replacement);
+  await tools.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(tools.getByText("Key saved locally.", { exact: false })).toBeVisible();
+  await expect(key).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: "API Keys" })).toHaveAttribute("aria-expanded", "false");
+  await expect(web).toBeEnabled();
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("fixture");
+  expect(saves).toBe(2);
+  expect(await page.evaluate(secret => JSON.stringify([localStorage, sessionStorage]).includes(secret), replacement)).toBe(false);
+  await tools.getByRole("button", { name: "API Keys" }).click();
+  await expect(key).toHaveValue("");
+  await expect(tools.getByRole("button", { name: "Remove saved key" })).toBeVisible();
 });
 
 webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {

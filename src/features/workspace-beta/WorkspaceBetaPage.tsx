@@ -192,7 +192,7 @@ export function WorkspaceBetaPage() {
   }, []);
 
   const [toolSource, setToolSource] = useState<File | null>(null);
-  const [toolMode, setToolMode] = useState<"manual" | "ai">("manual");
+  const [toolMode, setToolMode] = useState<"manual" | "ai" | null>(null);
   const summaryAction = useRef<WorkspaceAiSummaryAction>(null);
   const toolDialog = useRef<HTMLDialogElement>(null);
   const toolHeading = useRef<HTMLHeadingElement>(null);
@@ -232,8 +232,13 @@ export function WorkspaceBetaPage() {
     if (trigger) toolReturnFocus.current = trigger.closest("details.workspace-beta-tools-menu")?.querySelector("summary") ?? trigger;
     setWorkspaceView(view);
     setAiOptionsVisible(false);
-    setToolMode("manual");
+    setToolMode(null);
     if (view !== "empty") setSourcesPanelExpanded(true);
+  }
+
+  function openManualTool() {
+    setToolMode("manual");
+    toolHeading.current?.focus();
   }
 
   function closeTool() {
@@ -952,28 +957,28 @@ export function WorkspaceBetaPage() {
             : workspaceView === "material" && selectedMaterial ? <WorkspaceStudyMaterial material={selectedMaterial} />
             : workspaceView === "roadmap" ? <WorkspaceStudyRoadmap aiAvailable={localEdition} {...aiProps} visible onBack={closeTool} />
             : selectedTool ? <>
-              {usesStudySource && !(localEdition && workspaceView === "summary" && toolMode === "ai") && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
-                <button className="button secondary" type="button" aria-pressed={toolMode === "manual"} onClick={() => setToolMode("manual")}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
-                <button className="button secondary" type="button" aria-pressed={toolMode === "ai"} onClick={() => {
+              {usesStudySource && toolMode === null && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
+                <button className="button secondary" type="button" onClick={openManualTool}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
+                <button className="button secondary" type="button" onClick={() => {
                   setToolMode("ai");
-                  if (localEdition && workspaceView === "summary" && toolMode !== "ai") {
-                    toolHeading.current?.focus();
-                    summaryAction.current?.start();
-                  }
+                  toolHeading.current?.focus();
+                  if (localEdition && workspaceView === "summary") summaryAction.current?.start();
                 }}>{text("With AI", "Με AI")}</button>
               </div>}
-              {usesStudySource && <div hidden={toolMode !== "ai"}>{!localEdition
+              {/* Summary is pre-mounted only to preserve its explicit one-click start action. */}
+              {usesStudySource && (toolMode === "ai" || (toolMode === null && workspaceView === "summary")) && <div hidden={toolMode !== "ai"}>{!localEdition
                 ? <p>{text("AI for this tool runs in StudyApp Local for Windows.", "Το AI για αυτό το εργαλείο λειτουργεί στο StudyApp Local για Windows.")}</p>
                 : <section aria-label={text("AI tool", "Εργαλείο AI")}>
-                  {workspaceView === "learning-goals" && <WorkspaceAiLearningGoals {...aiProps} openGoals={() => setToolMode("manual")} />}
+                  {workspaceView === "learning-goals" && <WorkspaceAiLearningGoals {...aiProps} openGoals={openManualTool} />}
                   {workspaceView === "summary" && <WorkspaceAiSummary {...aiProps} actionRef={summaryAction} />}
-                  {workspaceView === "key-points" && <WorkspaceAiKeyPoints {...aiProps} openKeyPoints={() => setToolMode("manual")} />}
-                  {workspaceView === "important-terms" && <WorkspaceAiImportantTerms {...aiProps} openImportantTerms={() => setToolMode("manual")} />}
-                  {workspaceView === "quiz" && <WorkspaceAiQuiz {...aiProps} openQuiz={() => setToolMode("manual")} />}
+                  {workspaceView === "key-points" && <WorkspaceAiKeyPoints {...aiProps} openKeyPoints={openManualTool} />}
+                  {workspaceView === "important-terms" && <WorkspaceAiImportantTerms {...aiProps} openImportantTerms={openManualTool} />}
+                  {workspaceView === "quiz" && <WorkspaceAiQuiz {...aiProps} openQuiz={openManualTool} />}
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
                         provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)} />
+                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)}
+                        openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}
               {(!usesStudySource || toolMode === "manual") && <div className="workspace-beta-tool-frame"><iframe

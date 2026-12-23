@@ -57,6 +57,7 @@ test("Workspace BETA does not duplicate the notice or analytics script in its pa
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   await expect(workspace.getByRole("heading", { name: "Learning Goals", exact: true })).toBeVisible();
   await expect(workspace.getByRole("complementary", { name: /analytics choice/i })).toHaveCount(0);

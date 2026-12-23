@@ -43,7 +43,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   // Dedicated Summary input: it never flows into the general ChatGPT composer.
   const [summaryFile, setSummaryFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
-  const [agent, setAgent] = useState(false);
   const [web, setWeb] = useState(false);
   const [webQuery, setWebQuery] = useState("");
   const updateWebReady = useCallback((configured: boolean, resetSearch = false) => {
@@ -110,7 +109,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setFiles([]);
     setFileError("");
     cache.current = null;
-    setAgent(false);
     setWeb(false);
     setWebQuery("");
   }
@@ -207,7 +205,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       // Snapshot storage preference at send time, even while the initial archive is loading.
       // A settings change invalidates this generation on the companion.
       let generationAtSend = archive?.generation;
-      if (!generationAtSend && (provider === "chatgpt" || (!files.length && !agent && !web))) {
+      if (!generationAtSend && (provider === "chatgpt" || (!files.length && !web))) {
         try {
           const settings = await getChatHistorySettings(AbortSignal.any([controller.signal, AbortSignal.timeout(1000)]));
           if (settings.enabled) generationAtSend = settings.generation;
@@ -240,11 +238,11 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
             "Δεν βρέθηκε σχετικό κείμενο στα επιλεγμένα αρχεία. Δοκίμασε πιο συγκεκριμένη ερώτηση."));
         }
         setStage(web ? "web" : "answer");
-        // Source-bearing, web and study-agent turns are not carried forward as ordinary chat.
-        const contextEligible = !files.length && !selectedPdfs && !agent && !web;
+        // Source-bearing and web turns are not carried forward as ordinary chat.
+        const contextEligible = !files.length && !selectedPdfs && !web;
         const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
         const result = await askLocalModel(provider, {
-          model, message: question, agent, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
+          model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
           ...(previous.length ? { conversationHistory: previous } : {}),
           ...(web ? { webQuery: webQuery.trim(), confirmWeb: true } : {}),
         }, controller.signal);
@@ -289,7 +287,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, updateWebReady, webQuery, setWebQuery,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, updateWebReady, webQuery, setWebQuery,
   };
 }
 

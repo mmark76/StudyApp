@@ -296,27 +296,52 @@ test("Local web search shows setup guidance only when unavailable", async ({ pag
   await expect(setup).toHaveCount(0);
 });
 
-test("Local Tools places Study mode beside Search web with one scrollbar", async ({ page }) => {
+test("Local Tools keeps Search web and one scrollbar, without Study mode or agent requests", async ({ page }) => {
+  const requests: { model: string; agent?: boolean; endpoint: string }[] = [];
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: false } }));
+  await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["lm-fixture"], webReady: false } }));
+  for (const endpoint of ["**/api/local-model/ollama/ask", "**/api/local-model/lm-studio/ask", "**/api/local-model/lm-studio/study"]) {
+    await page.route(endpoint, route => {
+      const body = route.request().postDataJSON();
+      requests.push({ ...body, endpoint: new URL(route.request().url()).pathname });
+      return route.fulfill({ json: { answer: "Reply to " + body.message, sources: [] } });
+    });
+  }
   await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
   const tools = page.locator(".studyapp-left-tools");
   const web = tools.getByRole("checkbox", { name: "Search web" });
   const study = tools.getByRole("checkbox", { name: "Study mode" });
   await expect(web).toBeVisible();
-  await expect(study).toBeVisible();
+  await expect(study).toHaveCount(0);
   const pdfBox = (await tools.getByRole("button", { name: "Choose files" }).boundingBox())!;
   const webBox = (await web.boundingBox())!;
-  const studyBox = (await study.boundingBox())!;
   expect(webBox.y).toBeGreaterThan(pdfBox.y);
-  expect(Math.abs(webBox.y - studyBox.y)).toBeLessThan(3);
-  expect(studyBox.x).toBeGreaterThan(webBox.x);
-  await study.check();
-  await expect(study).toBeChecked();
   const right = page.locator(".studyapp-right-tools");
   await expect(right.getByRole("button", { name: "Learning Goals", exact: true })).toBeVisible();
   await expect(right.locator(".workspace-beta-tools-menu")).toHaveCount(0);
   await expect(right.locator(".workspace-beta-tools-body")).toHaveCSS("overflow-y", "visible");
   await expect(right).toHaveCSS("overflow-y", "auto");
+  await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("An ordinary Ollama question");
+  await page.getByRole("button", { name: "Send to Ollama" }).click();
+  await expect(page.getByText("Reply to An ordinary Ollama question", { exact: true })).toBeVisible();
+  await page.getByLabel("AI provider").selectOption("lm-studio");
+  await page.getByLabel("Model", { exact: true }).selectOption("lm-fixture");
+  await expect(web).toBeVisible();
+  await expect(study).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("An ordinary LM Studio question");
+  await page.getByRole("button", { name: "Send to LM Studio" }).click();
+  await expect(page.getByText("Reply to An ordinary LM Studio question", { exact: true })).toBeVisible();
+  await tools.locator("input[type=file]").setInputFiles({ name: "fixture.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic source") });
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("Which files did I select?");
+  await page.getByRole("button", { name: "Send to LM Studio" }).click();
+  await expect(page.getByText("Reply to Which files did I select?", { exact: true })).toBeVisible();
+  expect(requests.map(({ model, agent, endpoint }) => ({ model, agent, endpoint }))).toEqual([
+    { model: "fixture", agent: false, endpoint: "/api/local-model/ollama/ask" },
+    { model: "lm-fixture", agent: undefined, endpoint: "/api/local-model/lm-studio/ask" },
+    { model: "lm-fixture", agent: false, endpoint: "/api/local-model/lm-studio/study" },
+  ]);
 });
 
 test("selected file creates reviewed ChatGPT flashcards only after transfer approval", async ({ page }) => {
@@ -380,7 +405,7 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
   await flashcards.getByRole("button", { name: "Save cards" }).click();
   await expect(flashcards.getByText("Cards saved in a new practice chapter.")).toBeVisible();
   expect(await readCards()).toEqual([expect.objectContaining({ answer: "Mitochondria." })]);
-  await flashcards.getByRole("button", { name: "My flashcards", exact: true }).click();
+  await flashcards.getByRole("button", { name: "Open Flashcards", exact: true }).click();
   await expect(page.locator("iframe[title='Flashcards workspace']")).toHaveAttribute("src", "/#/flashcards");
 });
 

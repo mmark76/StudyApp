@@ -33,6 +33,7 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await page.goto("/#/workspace-beta");
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const active = page.locator('iframe[name="studyapp-workspace-workspace"]');
   await page.getByRole("button", { name: "Close tool" }).click();
   const settings = page.locator("footer").getByRole("link", { name: "Settings", exact: true });
@@ -45,6 +46,7 @@ test("Workspace BETA Settings applies appearance changes without losing active w
   await expect(settings).toBeFocused();
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(active).toHaveAttribute("src", "/#/core-knowledge?view=goals");
 });
 

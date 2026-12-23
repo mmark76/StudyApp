@@ -21,6 +21,7 @@ test("Workspace tools open in a dedicated dialog without replacing conversation"
 
   await openTools(page);
   await page.getByRole("button", { name: "Key Points", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(page.locator('iframe[name="studyapp-workspace-workspace"]')).toHaveAttribute(
     "src",
     "/#/core-knowledge?view=key-points",

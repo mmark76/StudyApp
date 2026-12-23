@@ -8,6 +8,7 @@ test("approved knowledge views stay compact and readable in both themes", async 
   for (const name of ["Learning Goals", "Key Points", "Important Terms"]) {
     await openTools(page);
     await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Manual", exact: true }).click();
     const frame = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
     await expect(frame.getByRole("heading", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close tool" }).click();
@@ -46,6 +47,7 @@ test("Workspace tool empty states use the same quiet result presentation", async
   await page.goto("/#/workspace-beta");
   await openTools(page);
   await page.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await page.getByRole("button", { name: "My flashcards", exact: true }).click();
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   const emptyState = workspace.locator(".empty-state");
   await expect(emptyState).toContainText("There are no flashcards");
