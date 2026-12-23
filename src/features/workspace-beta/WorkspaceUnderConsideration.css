@@ -1,0 +1,25 @@
+/* Candidate labels intentionally look like ordinary text, not active tools. */
+.studyapp-under-consideration {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--slate-300);
+  margin: .65rem .75rem 0;
+  padding: .55rem 0 .75rem;
+  font-size: var(--workspace-type-body);
+  overflow-wrap: anywhere;
+}
+.studyapp-under-consideration h3 {
+  margin: 0 0 .35rem;
+  font-size: var(--workspace-type-small);
+  font-weight: var(--workspace-weight-heading);
+}
+.studyapp-under-consideration ul {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+}
+.studyapp-under-consideration li {
+  margin-block: .2rem;
+  padding: .06rem 0;
+  line-height: 1.45;
+  cursor: default;
+  text-decoration: none;
+}
