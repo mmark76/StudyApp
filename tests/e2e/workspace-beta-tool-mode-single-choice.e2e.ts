@@ -4,7 +4,7 @@ import { openTools } from "./workspace-dashboard";
 const tools = [
   ["Learning Goals", "Manual", "/#/core-knowledge?view=goals"],
   ["Key Points", "Manual", "/#/core-knowledge?view=key-points"],
-  ["Important Terms", "Manual", "/#/core-knowledge?view=important-terms"],
+  ["Important Terms", "Manual", "/#/core-knowledge?view=terms"],
   ["Summary of Uploaded Material", "Manual", "/#/summary?workspace=beta"],
   ["Flashcards", "My flashcards", "/#/flashcards"],
   ["Quiz", "Manual", "/#/quiz"],
@@ -15,7 +15,10 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const providerRequests: string[] = [];
     await page.route("**/api/**", async route => {
-      if (route.request().method() === "POST") providerRequests.push(route.request().url());
+      // Local status/model discovery uses POST too; only allow these known read-only checks.
+      const path = new URL(route.request().url()).pathname;
+      const statusPaths = ["/api/local-model/ollama/web-key/status", "/api/chat-history/status", "/api/local-model/ollama/models"];
+      if (route.request().method() === "POST" && !statusPaths.includes(path)) providerRequests.push(path);
       await route.fulfill({ json: {} });
     });
     await page.goto("/#/workspace-beta");

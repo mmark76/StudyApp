@@ -79,9 +79,15 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   const chapter = player.getByRole("dialog");
   for (const objective of objectives) await expect(chapter.getByText(objective)).toBeVisible();
   await expect(quiz).toBeHidden();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
+  await toolDialog.getByRole("button", { name: "Close tool" }).click();
+  await openTools(page);
+  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toBeVisible();
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
   await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
-  await expect(quiz.getByText(/Saved in a new practice chapter/)).toBeVisible();
+  await expect(quiz.getByText(/biology\.txt/)).toBeVisible();
+  expect(await stored()).toEqual([expect.objectContaining({ title: "Learning goals: biology.txt", objectives })]);
   expect(calls).toHaveLength(1);
 });
 
