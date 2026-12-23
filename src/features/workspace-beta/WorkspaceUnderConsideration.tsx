@@ -16,10 +16,10 @@ const titles = [
 
 export function WorkspaceUnderConsideration() {
   const { text } = useLanguage();
-  return <section className="studyapp-under-consideration" aria-labelledby="studyapp-under-consideration-heading">
-    <h3 id="studyapp-under-consideration-heading">{text("Under consideration", "Υπό εξέταση")}</h3>
+  return <details className="studyapp-under-consideration" aria-labelledby="studyapp-under-consideration-heading">
+    <summary id="studyapp-under-consideration-heading">{text("Under consideration", "Υπό εξέταση")}</summary>
     <ul>
       {titles.map(([english, greek]) => <li key={english}>{text(english, greek)}</li>)}
     </ul>
-  </section>;
+  </details>;
 }

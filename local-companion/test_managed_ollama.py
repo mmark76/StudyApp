@@ -1,0 +1,66 @@
+import os
+import subprocess
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+import managed_ollama as module
+
+
+class ManagedOllamaTest(unittest.TestCase):
+    def setUp(self):
+        self.runner = module.Runner(Mock(return_value=True))
+        self.process = Mock(pid=73)
+        self.process.poll.return_value = None
+        self.job = Mock()
+
+    def test_external_listener_is_never_adopted_or_stopped(self):
+        with patch.object(module.os, "name", "nt"), patch.object(module, "listener_pid", return_value=915), \
+                patch.object(module.subprocess, "Popen") as start:
+            self.assertEqual(self.runner.start(), {"state": "external-ready"})
+            with self.assertRaises(module.RunnerError):
+                self.runner.stop("not-owned")
+            self.runner.close()
+        start.assert_not_called()
+
+    def test_spawn_is_fixed_and_stopping_uses_only_original_job(self):
+        with patch.object(module.os, "name", "nt"), patch.object(module, "Path") as path, \
+                patch.object(module, "listener_pid", side_effect=[None, 915, 73, 915]), \
+                patch.object(module.shutil, "which", return_value=r"C:\\Local\\ollama.exe"), \
+                patch.dict(module.os.environ, {"OLLAMA_API_KEY": "not-for-child"}), \
+                patch.object(module, "ChildJob", return_value=self.job), \
+                patch.object(module.subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True), \
+                patch.object(module.subprocess, "Popen", return_value=self.process) as start:
+            path.return_value.is_absolute.return_value = True
+            run = self.runner.start()
+            self.assertEqual(self.runner.status()["state"], "starting")
+            self.assertEqual(self.runner.status(), {**run, "state": "ready"})
+            with self.assertRaises(module.RunnerError):
+                self.runner.stop("some-other-run")
+            self.job.close.assert_not_called()
+            self.assertEqual(self.runner.stop(run["runId"]), {"state": "external-ready"})
+            self.job.assign.assert_called_once_with(self.process)
+            self.job.close.assert_called_once()
+            self.process.wait.assert_called_once_with(timeout=3)
+            self.process.kill.assert_not_called()
+        env = start.call_args.kwargs["env"]
+        self.assertEqual(start.call_args.args[0][1:], ["serve"])
+        self.assertEqual(env["OLLAMA_HOST"], "127.0.0.1:11435")
+        self.assertEqual(env["OLLAMA_NO_CLOUD"], "1")
+        self.assertEqual(env["OLLAMA_CONTEXT_LENGTH"], "8192")
+        self.assertNotIn("OLLAMA_API_KEY", env)
+        self.assertFalse(start.call_args.kwargs["shell"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows Job Objects only")
+    def test_native_job_close_terminates_its_owned_process(self):
+        job = module.ChildJob()
+        worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            job.assign(worker)
+            job.close()
+            worker.wait(timeout=5)
+        finally:
+            job.close()
+            if worker.poll() is None:
+                worker.kill()
+                worker.wait(timeout=5)

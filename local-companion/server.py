@@ -23,6 +23,7 @@ import chat_history
 import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
+import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
@@ -42,6 +43,7 @@ CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
+OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
 
 class WriterLaunchError(ChatGptConnectionError):
@@ -200,6 +202,24 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json(256)
+                action = path.rsplit("/", 1)[-1]
+                if action == "stop" and set(body) == {"confirmStop", "runId"} and body["confirmStop"] is True:
+                    result = OLLAMA_RUNNER.stop(body["runId"])
+                elif not body and action == "status":
+                    result = OLLAMA_RUNNER.status()
+                elif not body and action == "start":
+                    result = OLLAMA_RUNNER.start()
+                else:
+                    self._json({"error": "Invalid Ollama runner action."}, HTTPStatus.BAD_REQUEST)
+                    return
+                self._json(result)
+                return
             if path in {"/api/local-model/ollama/web-key/status", "/api/local-model/ollama/web-key/save", "/api/local-model/ollama/web-key/remove"}:
                 self._ollama_web_key(path)
                 return
@@ -415,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CONNECTION.create_quiz(body.get("passages"), body.get("language"), body.get("model")))
                 return
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+        except managed_ollama.RunnerError as error:
+            self._json({"error": str(error)}, HTTPStatus.CONFLICT)
         except studyapp_ollama.SampledSummaryTimeout as error:
             self._json({"error": str(error), "code": "sampled-summary-timeout"}, HTTPStatus.GATEWAY_TIMEOUT)
         except studyapp_ollama.SampledSummaryFormatError as error:
@@ -597,7 +619,12 @@ def main() -> int:
                 server.serve_forever()
             finally:
                 server.browser_session.stop()
-                CONNECTION.close_session()
+                try:
+                    OLLAMA_RUNNER.close()
+                except managed_ollama.RunnerError:
+                    print("Could not confirm that StudyApp Ollama stopped.", flush=True)
+                finally:
+                    CONNECTION.close_session()
     except OSError as error:
         if error.errno not in {errno.EADDRINUSE, 10048} and getattr(error, "winerror", None) != 10013:
             raise
