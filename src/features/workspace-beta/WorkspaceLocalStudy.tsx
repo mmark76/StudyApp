@@ -45,7 +45,7 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       <WorkspaceWebSearchKey ready={talk.webReady} onStatus={talk.updateWebReady} />
       {talk.web && talk.webReady && <>
       <label className="studyapp-talk-web-query">
-        {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
+        {text("Web search", "Αναζήτηση στο διαδίκτυο")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />
       </label>
       <small className="studyapp-talk-web-key-hint">{text("Only the search query is shared with Ollama’s online search service. The selected model stays local.", "Μόνο το ερώτημα αναζήτησης κοινοποιείται στη διαδικτυακή υπηρεσία Ollama. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</small>
