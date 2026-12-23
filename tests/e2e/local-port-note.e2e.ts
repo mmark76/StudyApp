@@ -29,5 +29,5 @@ test("mobile Greek guide retains port guidance without the legacy Stop link", as
   await page.getByRole("link", { name: "Οδηγός εγκατάστασης και ενημέρωσης", exact: true }).click();
   const guide = page.frameLocator("iframe.workspace-beta-info-modal-frame");
   await expect(guide.getByRole("heading", { name: /Θύρα 8767/ })).toBeVisible();
-  await expect(guide.getByText("Δεν σταματά άσχετες διεργασίες.", { exact: false })).toBeVisible();
+  await expect(guide.getByText("Αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat", { exact: false })).toBeVisible();
 });
