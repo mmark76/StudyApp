@@ -40,6 +40,7 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const quiz = toolDialog.getByRole("region", { name: "AI learning goals", exact: true });
   await expect(quiz.getByText("Learning goals source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create learning goals with AI" });
@@ -79,6 +80,7 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   for (const objective of objectives) await expect(chapter.getByText(objective)).toBeVisible();
   await expect(quiz).toBeHidden();
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   await expect(quiz.getByText(/Saved in a new practice chapter/)).toBeVisible();
   expect(calls).toHaveLength(1);
 });
@@ -104,6 +106,7 @@ test("quick Ollama Learning Goals uses only the selected local endpoint", async 
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const quiz = toolDialog.getByRole("region", { name: "AI learning goals", exact: true });
   await quiz.getByRole("button", { name: "Create learning goals with AI" }).click();
   await expect(quiz.getByText(objectives[0])).toBeVisible();

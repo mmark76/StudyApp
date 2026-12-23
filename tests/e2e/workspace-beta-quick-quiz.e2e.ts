@@ -39,6 +39,7 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
   await page.getByRole("button", { name: "Quiz", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Quiz", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const quiz = toolDialog.getByRole("region", { name: "AI quiz", exact: true });
   await expect(quiz.getByText("Quiz source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create quiz with AI" });
@@ -127,6 +128,7 @@ test("quick Ollama Quiz uses only the selected local endpoint", async ({ page })
   await page.getByRole("button", { name: "Quiz", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Quiz", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const quiz = toolDialog.getByRole("region", { name: "AI quiz", exact: true });
   await quiz.getByRole("button", { name: "Create quiz with AI" }).click();
   await expect(quiz.getByText(question.question)).toBeVisible();

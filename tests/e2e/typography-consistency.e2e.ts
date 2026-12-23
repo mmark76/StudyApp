@@ -65,6 +65,7 @@ test("Workspace BETA desktop preserves the selected font in sources, tools and S
   await expectShellControlsUseActiveFont(page);
   await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const workspace = page.frameLocator('iframe[name="studyapp-workspace-workspace"]');
   await workspace.getByRole("link", { name: "Open summary setup" }).click();
   const summaryModal = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');

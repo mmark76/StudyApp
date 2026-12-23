@@ -39,9 +39,13 @@ test("connected Local conversation survives switching Workspace views", async ({
   await openTools(page);
   await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Learning Goals", exact: true });
+  await dialog.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(dialog.locator('iframe[name="studyapp-workspace-workspace"]')).toBeVisible();
   await expect(chat).toBeVisible();
   await expect(input).toHaveValue("Draft kept across navigation");
+  await dialog.getByRole("button", { name: "Close tool" }).click();
+  await openTools(page);
+  await page.getByRole("button", { name: "Learning Goals", exact: true }).click();
   await dialog.getByRole("button", { name: "With AI", exact: true }).click();
   await expect(dialog.locator("input[type=file]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Close tool" }).click();

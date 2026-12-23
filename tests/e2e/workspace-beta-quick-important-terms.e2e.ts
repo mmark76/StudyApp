@@ -43,6 +43,7 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   await page.getByRole("button", { name: "Important Terms", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Important Terms", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const importantTerms = toolDialog.getByRole("region", { name: "AI important terms", exact: true });
   await expect(importantTerms.getByText("Important terms source: geometry.txt")).toBeVisible();
   const create = importantTerms.getByRole("button", { name: "Create important terms with AI" });
@@ -103,6 +104,7 @@ test("quick Ollama Important Terms uses only the selected local endpoint", async
   await page.getByRole("button", { name: "Important Terms", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Important Terms", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const importantTerms = toolDialog.getByRole("region", { name: "AI important terms", exact: true });
   await importantTerms.getByRole("button", { name: "Create important terms with AI" }).click();
   await expect(importantTerms.getByText(pairs[0].term, { exact: true })).toBeVisible();

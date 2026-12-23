@@ -380,7 +380,7 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
   await flashcards.getByRole("button", { name: "Save cards" }).click();
   await expect(flashcards.getByText("Cards saved in a new practice chapter.")).toBeVisible();
   expect(await readCards()).toEqual([expect.objectContaining({ answer: "Mitochondria." })]);
-  await flashcards.getByRole("button", { name: "My flashcards", exact: true }).click();
+  await flashcards.getByRole("button", { name: "Open Flashcards", exact: true }).click();
   await expect(page.locator("iframe[title='Flashcards workspace']")).toHaveAttribute("src", "/#/flashcards");
 });
 

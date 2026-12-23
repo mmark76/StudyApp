@@ -39,6 +39,7 @@ test("quick Key Points reuses a selected file and sends ChatGPT excerpts only on
   await page.getByRole("button", { name: "Key Points", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Key Points", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const keyPoints = toolDialog.getByRole("region", { name: "AI key points", exact: true });
   await expect(keyPoints.getByText("Key points source: geometry.txt")).toBeVisible();
   const create = keyPoints.getByRole("button", { name: "Create key points with AI" });
@@ -99,6 +100,7 @@ test("quick Ollama Key Points uses only the selected local endpoint", async ({ p
   await page.getByRole("button", { name: "Key Points", exact: true }).click();
   const toolDialog = page.getByRole("dialog", { name: "Key Points", exact: true });
   await toolDialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(toolDialog.getByRole("group", { name: "Tool mode" })).toHaveCount(0);
   const keyPoints = toolDialog.getByRole("region", { name: "AI key points", exact: true });
   await keyPoints.getByRole("button", { name: "Create key points with AI" }).click();
   await expect(keyPoints.getByText(points[0])).toBeVisible();

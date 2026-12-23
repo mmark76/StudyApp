@@ -33,6 +33,8 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   await page.goto("/#/workspace-beta");
   let roadmap = await openRoadmaps(page);
   await roadmap.getByRole("button", { name: "Create manually" }).click();
+  await expect(roadmap.getByRole("button", { name: "Create manually" })).toHaveCount(0);
+  await expect(roadmap.getByRole("button", { name: "Create a Study Roadmap" })).toHaveCount(0);
   await roadmap.getByLabel("Roadmap title").fill("My manual roadmap");
   await roadmap.getByLabel("Contents", { exact: true }).fill("Read and revisit my class notes.");
   await roadmap.getByLabel("Keywords", { exact: true }).fill("memory");
@@ -59,9 +61,14 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   expect(calls).toEqual([]);
 
   page.once("dialog", (dialog) => dialog.accept());
-  await generate.click();
+  await expect(generate).toHaveCount(0);
+  await expect(roadmap.getByRole("button", { name: "Create manually" })).toHaveCount(0);
+  await roadmap.getByRole("button", { name: "Retry roadmap" }).click();
   const draft = roadmap.getByRole("region", { name: "Review roadmap draft" });
   await expect(draft.getByRole("heading", { name: "Key Concepts" })).toBeVisible();
+  await expect(generate).toHaveCount(0);
+  await expect(roadmap.getByRole("button", { name: "Create manually" })).toHaveCount(0);
+  await expect(roadmap.getByRole("button", { name: "Retry roadmap" })).toHaveCount(0);
   expect(await draft.getByRole("heading", { level: 4 }).allTextContents()).toEqual([
     "Review roadmap draft: memory.txt", "Contents", "Chapters", "Sections / Paragraphs",
     "Key Concepts", "Bibliography / References", "Images / Diagrams",

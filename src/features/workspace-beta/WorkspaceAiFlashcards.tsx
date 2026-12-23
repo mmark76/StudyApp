@@ -6,7 +6,7 @@ import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileE
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,7 +86,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <p role="status">{text("Creating draft cards…", "Δημιουργία πρόχειρων καρτών…")}</p>}
     {error && <p role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status">{message}{" "}
+      <button className="button secondary" type="button" onClick={openFlashcards}>{text("Open Flashcards", "Άνοιγμα καρτών")}</button></p>}
     {draft && <>
       <h4>{text("Review draft cards", "Έλεγχος πρόχειρων καρτών")}</h4>
       <ol>{draft.cards.map((card) => <li key={card.question}>
