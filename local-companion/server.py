@@ -361,7 +361,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif body.get("state") == "leave":
                     self.server.browser_session.leave()
                 elif body.get("state") == "stop-server":
-                    if os.name == "nt":
+                    if windows_features_supported():
                         CONNECTION.reserve_server_stop()
                     self.server.browser_session.stop()
                     try:

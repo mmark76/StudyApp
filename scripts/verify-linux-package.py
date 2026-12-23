@@ -72,7 +72,7 @@ try:
                         raise AssertionError("Linux launcher exited: " + (Path(tmp)/"launcher.log").read_text())
                     try:
                         status, data = request("/")
-                        if status == 200 and b"StudyApp" in data: break
+                        if status == 200 and data == (root / "dist/index.html").read_bytes(): break
                     except OSError: pass
                     time.sleep(.25)
                 else: raise AssertionError("Linux launcher did not serve built UI")

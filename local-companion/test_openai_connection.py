@@ -419,7 +419,8 @@ class LocalConnectionTests(unittest.TestCase):
              patch.object(CONNECTION, "summarize_pdf") as send:
             handler.do_POST()
             send.assert_not_called()
-        with patch.object(handler, "_require_local_request", return_value=True), \
+        with patch("server.windows_features_supported", return_value=True), \
+             patch.object(handler, "_require_local_request", return_value=True), \
              patch.object(handler, "_read_json", return_value={"confirmExternalRequest": False}), \
              patch.object(handler, "_connection_error") as reject, patch.object(CONNECTION, "summarize_pdf") as send:
             handler.do_POST()
