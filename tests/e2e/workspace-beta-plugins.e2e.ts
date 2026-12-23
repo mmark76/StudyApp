@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openAppMenu } from "./workspace-dashboard";
 
 const connection = { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" };
 async function setup(page: Page) {
@@ -8,8 +7,9 @@ async function setup(page: Page) {
   await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ status: 503, json: { error: "not reachable" } }));
 }
 async function openPlugins(page: Page) {
-  await openAppMenu(page);
-  await page.getByRole("button", { name: "Plugins", exact: true }).click();
+  const trigger = page.locator(".workspace-beta-header").getByRole("button", { name: "Plugins", exact: true });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
   return page.getByRole("dialog", { name: "Plugins", exact: true });
 }
 
@@ -78,8 +78,7 @@ test("Greek catalogue can be opened on a narrow screen without horizontal overfl
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("studyapp.language.v1", "el"));
   await page.goto("/#/workspace-beta");
-  await openAppMenu(page);
-  await page.getByRole("button", { name: "Πρόσθετα", exact: true }).click();
+  await page.locator(".workspace-beta-header").getByRole("button", { name: "Πρόσθετα", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Πρόσθετα", exact: true });
   await expect(dialog.getByText("Ενσωματωμένο πρόσθετο", { exact: false })).toBeVisible();
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -127,3 +126,70 @@ test("configured Writer is checked without launch; no verified release means no 
   await expect(writer.getByText("Writer start requested. Check your browser.")).toBeVisible();
   expect(launchRequests).toBe(1);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1917, 390] as const) {
+    test(`visible header Plugins opens compact readable catalogue (${theme}, ${width}px)`, async ({ page }) => {
+      const height = width === 1917 ? 1077 : 844;
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((theme) => localStorage.setItem("studyapp-workspace-theme", theme), theme);
+      await setup(page);
+      await page.goto("/#/workspace-beta");
+      await page.locator("html").evaluate(el => el.setAttribute("data-text-size", "large"));
+      const header = page.locator(".workspace-beta-header");
+      const trigger = header.getByRole("button", { name: "Plugins", exact: true });
+      await expect(trigger).toBeVisible();
+      if (width === 390) expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(header.getByRole("button", { name: "AI options", exact: true })).toBeVisible();
+      await expect(header.locator(".workspace-beta-dashboard-menu").getByRole("button", { name: "Plugins", exact: true, includeHidden: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      await trigger.focus();
+      await trigger.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Plugins", exact: true });
+      await expect(dialog).toBeVisible();
+      if (process.env.STUDYAPP_PLUGIN_SCREENSHOTS === "1" && theme === "dark") {
+        await page.screenshot({ path: test.info().outputPath(`plugins-${width}-dark.png`) });
+      }
+      const metrics = await dialog.evaluate(el => {
+        const card = el.querySelector(".workspace-plugin-card")!;
+        const text = card.querySelector("p")!;
+        const title = el.querySelector("h3")!;
+        const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
+        const box = el.getBoundingClientRect();
+        const actions = Array.from(el.querySelectorAll(".workspace-plugin-actions button"));
+        function luminance(color: string) {
+          const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(v => Number(v) / 255)
+            .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+          return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
+        }
+        const ink = luminance(getComputedStyle(text).color);
+        const surface = luminance(getComputedStyle(el).backgroundColor);
+        const contrast = (Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05);
+        return { contrast, body: size(text), heading: size(card.querySelector("strong")!), title: size(title),
+          height: box.height, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+          scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+          top: box.top, bottom: box.bottom, buttonMin: Math.min(...actions.map(a => a.getBoundingClientRect().height)) };
+      });
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.body).toBeGreaterThanOrEqual(14);
+      expect(metrics.body).toBeLessThanOrEqual(15);
+      expect(metrics.heading).toBeGreaterThanOrEqual(15);
+      expect(metrics.heading).toBeLessThanOrEqual(17);
+      expect(metrics.title).toBeGreaterThanOrEqual(20);
+      expect(metrics.title).toBeLessThanOrEqual(22);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+      expect(metrics.top).toBeGreaterThanOrEqual(0);
+      expect(metrics.bottom).toBeLessThanOrEqual(height);
+      if (width === 1917) expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+      else {
+        expect(metrics.buttonMin).toBeGreaterThanOrEqual(44);
+        await dialog.getByRole("article", { name: "LM Studio", exact: true }).scrollIntoViewIfNeeded();
+        await expect(dialog.getByRole("article", { name: "LM Studio", exact: true })).toBeInViewport();
+        await expect(dialog.getByRole("button", { name: "Close tool" })).toBeInViewport();
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    });
+  }
+}

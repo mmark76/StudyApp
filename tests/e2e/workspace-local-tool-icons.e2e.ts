@@ -29,11 +29,10 @@ for (const language of ["en", "el"]) {
         // Writer setup moved to the optional Plugins catalogue, not the right-hand Tools.
         await expect(icons).toHaveCount(12);
         await expect(tools.locator('.workspace-beta-menu-icon[data-icon="download"]')).toHaveCount(0);
-        const pluginEntry = page.locator(".workspace-beta-dashboard-menu").getByRole("button", {
-          name: language === "en" ? "Plugins" : "Πρόσθετα", exact: true, includeHidden: true,
+        const pluginEntry = page.locator(".workspace-beta-header").getByRole("button", {
+          name: language === "en" ? "Plugins" : "Πρόσθετα", exact: true,
         });
-        await expect(pluginEntry).toHaveCount(1);
-        await expect(pluginEntry.locator('.workspace-beta-menu-icon[data-icon="archive"]')).toHaveAttribute("aria-hidden", "true");
+        await expect(pluginEntry).toBeVisible();
         for (const group of ["material", "practice", "utility"] as const) {
           const members = tools.locator(iconGroups[group].map((name) => `.workspace-beta-menu-icon[data-icon="${name}"]`).join(", "));
           await expect(members).toHaveCount(groupSizes[group]);
