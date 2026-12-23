@@ -8,7 +8,6 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { WorkspaceAiSummary, type WorkspaceAiSummaryAction } from "./WorkspaceAiSummary";
-import { studyConfig } from "../../app/studyConfig";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
@@ -32,9 +31,6 @@ import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversatio
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
 import "./workspaceLocalStudy.css";
 import { WorkspaceAiKeyPoints } from "./WorkspaceAiKeyPoints";
-import { WorkspaceMaterialManager } from "./WorkspaceMaterialManager";
-import type { MaterialPanel } from "./workspaceMaterialService";
-import { WorkspaceLocalChat } from "./WorkspaceLocalChat";
 import { WorkspaceReleaseArchive } from "./WorkspaceReleaseArchive";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
@@ -48,8 +44,6 @@ import {
 import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
 
 type WorkspacePanelId = "sources" | "knowledge" | "practice" | "ai";
-type WorkspaceDivider = 0 | 1 | 2;
-type PanelWidths = [number, number, number, number];
 type PhaseOneDivider = 0 | 1;
 type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
@@ -57,26 +51,12 @@ type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/sum
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
 type WorkspaceView = "plugins" | "writer" | "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
 
-interface ResizeDragState {
-  divider: WorkspaceDivider;
-  pointerId: number;
-  startX: number;
-  startWidths: PanelWidths;
-}
-
 interface PhaseOneResizeDragState {
   divider: PhaseOneDivider;
   pointerId: number;
   startX: number;
   startWidths: PhaseOnePanelWidths;
 }
-
-const panelRoutes: Record<WorkspacePanelId, string> = {
-  sources: "/#/sources",
-  knowledge: "/#/core-knowledge",
-  practice: "/#/learn",
-  ai: "/#/ai-assistant-guide",
-};
 
 const workspaceTools: ReadonlyArray<{
   id: Exclude<WorkspaceView, "plugins" | "writer" | "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
@@ -112,14 +92,10 @@ const workspaceSourcePopupRoutes = new Set<WorkspaceSourcePopupRoute>([
   "/summary",
   "/progress",
 ]);
-const defaultPanelWeights: PanelWidths = [25, 28, 25, 22];
-const minimumPanelWidths: PanelWidths = [260, 240, 340, 280];
 const phaseOneMinimumPanelWidths: PhaseOnePanelWidths = [180, 260, 180];
 const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [21, 50.25, 28.75];
 const defaultPhaseOnePanelWeightsWithSourcesCollapsed: PhaseOnePanelWidths = [0, 4, 3];
 const phaseOneDividerWidth = 10;
-const disconnectedAgentPanelWeights: [number, number] = [90, 10];
-const connectedAgentPanelWeights: [number, number] = [50, 50];
 const keyboardResizeStep = 32;
 const focusableSelector = [
   "a[href]",
@@ -165,26 +141,6 @@ function getWorkspaceInfoRoute(href: string): WorkspaceInfoRoute | null {
   return path && workspaceInfoRoutes.has(path as WorkspaceInfoRoute)
     ? path as WorkspaceInfoRoute
     : null;
-}
-
-function resizeAdjacentPanels(
-  divider: WorkspaceDivider,
-  widths: PanelWidths,
-  delta: number,
-): PanelWidths {
-  const next: PanelWidths = [widths[0], widths[1], widths[2], widths[3]];
-  const firstIndex = divider;
-  const secondIndex = divider + 1;
-  const combinedWidth = widths[firstIndex] + widths[secondIndex];
-  const firstWidth = clamp(
-    widths[firstIndex] + delta,
-    minimumPanelWidths[firstIndex],
-    combinedWidth - minimumPanelWidths[secondIndex],
-  );
-
-  next[firstIndex] = firstWidth;
-  next[secondIndex] = combinedWidth - firstWidth;
-  return next;
 }
 
 function resizePhaseOneAdjacentPanels(
@@ -253,7 +209,6 @@ export function WorkspaceBetaPage() {
       setWriterLaunchMessage(text("Could not start Writer. Check its folder and Python installation.", "Δεν ήταν δυνατή η εκκίνηση. Έλεγξε τον φάκελο Writer και το Python."));
     } finally { setWriterLaunching(false); }
   }
-  const [localAiOptionsVisible, setLocalAiOptionsVisible] = useState(false);
   const [toolSource, setToolSource] = useState<File | null>(null);
   const [toolMode, setToolMode] = useState<"manual" | "ai">("manual");
   const summaryAction = useRef<WorkspaceAiSummaryAction>(null);
@@ -263,24 +218,12 @@ export function WorkspaceBetaPage() {
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("empty");
   const [aiOptionsVisible, setAiOptionsVisible] = useState(false);
   const [selectedMaterial, setSelectedMaterial] = useState<WorkspaceMaterial | null>(null);
-  const [frameVersions, setFrameVersions] = useState<Record<WorkspacePanelId, number>>({
-    sources: 0,
-    knowledge: 0,
-    practice: 0,
-    ai: 0,
-  });
-  const [panelWeights, setPanelWeights] = useState<PanelWidths | null>(null);
-  const [collapsedPanels, setCollapsedPanels] = useState<WorkspacePanelId[]>([]);
   const [sourcesPanelExpanded, setSourcesPanelExpanded] = useState(true);
   const [toolsPanelExpanded, setToolsPanelExpanded] = useState(true);
   const [phaseOnePanelWeights, setPhaseOnePanelWeights] = useState<PhaseOnePanelWidths | null>(null);
   const [activePhaseOneDivider, setActivePhaseOneDivider] = useState<PhaseOneDivider | null>(null);
-  const [activeDivider, setActiveDivider] = useState<WorkspaceDivider | null>(null);
   const [infoModalRoute, setInfoModalRoute] = useState<WorkspaceModalRoute | null>(null);
   const [releaseArchiveOpen, setReleaseArchiveOpen] = useState(false);
-  const [materialPanel, setMaterialPanel] = useState<MaterialPanel | null>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const resizeDragRef = useRef<ResizeDragState | null>(null);
   const phaseOneGridRef = useRef<HTMLDivElement>(null);
   const phaseOneResizeDragRef = useRef<PhaseOneResizeDragState | null>(null);
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -400,33 +343,6 @@ export function WorkspaceBetaPage() {
       });
     };
   }, [infoModalRoute, releaseArchiveOpen]);
-
-  const ids: WorkspacePanelId[] = ["sources", "knowledge", "practice", "ai"];
-  const collapsedGridTemplate = collapsedPanels.length
-    ? ids.map((id, index) => {
-        const track = collapsedPanels.includes(id) ? "36px" : "minmax(0, " + (panelWeights ?? defaultPanelWeights)[index] + "fr)";
-        return index === 0 ? track : "10px " + track;
-      }).join(" ")
-    : undefined;
-  function togglePanelVisibility(id: WorkspacePanelId) {
-    setCollapsedPanels((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  }
-
-  const gridStyle = panelWeights
-    ? ({
-        "--workspace-sources-track": `${panelWeights[0]}fr`,
-        "--workspace-knowledge-track": `${panelWeights[1]}fr`,
-        "--workspace-practice-track": `${panelWeights[2]}fr`,
-        "--workspace-ai-track": `${panelWeights[3]}fr`,
-      } as CSSProperties)
-    : undefined;
-
-  function resetPanel(panel: WorkspacePanelId) {
-    setFrameVersions((current) => ({
-      ...current,
-      [panel]: current[panel] + 1,
-    }));
-  }
 
   function openInfoModal(route: WorkspaceModalRoute, returnFocusTarget?: HTMLElement) {
     if (localEdition && route === "/tools" && !pluginEnabled("pdf-split")) return;
@@ -629,102 +545,6 @@ export function WorkspaceBetaPage() {
     }
   }
 
-  function resetPanelWidths() {
-    resizeDragRef.current = null;
-    setActiveDivider(null);
-    setPanelWeights(null);
-  }
-
-  function readPanelWidths(): PanelWidths | null {
-    const panels = gridRef.current?.querySelectorAll<HTMLElement>(
-      ".workspace-beta-functional-panel",
-    );
-    if (!panels || panels.length !== 4) return null;
-
-    return [
-      panels[0].getBoundingClientRect().width,
-      panels[1].getBoundingClientRect().width,
-      panels[2].getBoundingClientRect().width,
-      panels[3].getBoundingClientRect().width,
-    ];
-  }
-
-  function beginResize(
-    divider: WorkspaceDivider,
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) {
-    if (event.button !== 0) return;
-    const widths = readPanelWidths();
-    if (!widths) return;
-
-    resizeDragRef.current = {
-      divider,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startWidths: widths,
-    };
-    setActiveDivider(divider);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  }
-
-  function continueResize(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = resizeDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    setPanelWeights(
-      resizeAdjacentPanels(
-        drag.divider,
-        drag.startWidths,
-        event.clientX - drag.startX,
-      ),
-    );
-  }
-
-  function finishResize(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = resizeDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    resizeDragRef.current = null;
-    setActiveDivider(null);
-  }
-
-  function resizeWithKeyboard(
-    divider: WorkspaceDivider,
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ) {
-    if (event.key === "Home") {
-      event.preventDefault();
-      resetPanelWidths();
-      return;
-    }
-
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const widths = readPanelWidths();
-    if (!widths) return;
-
-    event.preventDefault();
-    const direction = event.key === "ArrowRight" ? 1 : -1;
-    setPanelWeights(
-      resizeAdjacentPanels(
-        divider,
-        widths,
-        keyboardResizeStep * direction,
-      ),
-    );
-  }
-
-  function dividerValue(divider: WorkspaceDivider): number {
-    const weights = panelWeights ?? defaultPanelWeights;
-    const firstIndex = divider;
-    const secondIndex = divider + 1;
-    const combined = weights[firstIndex] + weights[secondIndex];
-    return Math.round((weights[firstIndex] / combined) * 100);
-  }
-
   const resizeTitle = text(
     "Drag to resize. Use Left/Right arrow keys. Double-click to reset.",
     "Σύρε για αλλαγή πλάτους. Χρησιμοποίησε τα βέλη Αριστερά/Δεξιά. Διπλό κλικ για επαναφορά.",
@@ -757,33 +577,6 @@ export function WorkspaceBetaPage() {
     : infoModalRoute && workspaceSourcePopupRoutes.has(infoModalRoute as WorkspaceSourcePopupRoute)
       ? text("Sources & Materials", "Πηγές & Υλικό")
       : text("Information", "Πληροφορίες");
-
-  const renderDivider = (
-    divider: WorkspaceDivider,
-    englishLabel: string,
-    greekLabel: string,
-  ) => import.meta.env.MODE === "e2e" ? (
-    <div
-      aria-label={text(englishLabel, greekLabel)}
-      aria-orientation="vertical"
-      aria-valuenow={dividerValue(divider)}
-      className={`workspace-beta-resizer${activeDivider === divider ? " is-active" : ""}`}
-      onDoubleClick={resetPanelWidths}
-      onKeyDown={(event) => resizeWithKeyboard(divider, event)}
-      onPointerDown={(event) => beginResize(divider, event)}
-      onPointerMove={continueResize}
-      onPointerUp={finishResize}
-      onPointerCancel={finishResize}
-      role="separator"
-      tabIndex={0}
-      title={resizeTitle}
-    />
-  ) : (
-    <div
-      aria-hidden="true"
-      className="workspace-beta-resizer is-locked"
-    />
-  );
 
   function resetPhaseOnePanelWidths() {
     phaseOneResizeDragRef.current = null;
@@ -1223,344 +1016,5 @@ export function WorkspaceBetaPage() {
     );
   }
 
-  return (<>{renderPhaseOne()}{false ? (
-    <div
-      className={`workspace-beta-shell workspace-beta-functional-shell${activeDivider !== null ? " is-resizing" : ""}`}
-      ref={shellRef}
-    >
-      <a
-        className="skip-link workspace-beta-skip"
-        href="#workspace-beta-main"
-        onClick={(event) => {
-          event.preventDefault();
-          mainRef.current?.focus();
-          mainRef.current?.scrollIntoView({ block: "start" });
-        }}
-        ref={skipLinkRef}
-      >
-        {text("Skip to workspace", "Μετάβαση στον χώρο εργασίας")}
-      </a>
-
-      <header className="workspace-beta-header" ref={headerRef}>
-        <div className="workspace-beta-header-left">
-          <div className="workspace-beta-brand">
-            <strong>{studyConfig.appName}</strong>
-            <span className="workspace-beta-badge">BETA</span>
-            <span className="workspace-beta-title">{text("Workspace", "Χώρος εργασίας")}</span>
-            <StudyAppLocalWindowsZipLink className="workspace-beta-local-download" compact />
-            <Link
-              className="workspace-beta-installation-guide-link"
-              onClick={(event) => {
-                event.preventDefault();
-                openInfoModal("/local-installation-guide", event.currentTarget);
-              }}
-              to="/local-installation-guide"
-            >
-              {text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}
-            </Link>
-          </div>
-        </div>
-        <div className="workspace-beta-header-actions">
-          <LanguageSwitcher />
-          <a
-            className="workspace-beta-ecosystem-link"
-            href="https://markellosecosystem.com/"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {text("Back to markellosecosystem", "Πίσω στο markellosecosystem")}
-          </a>
-          <Link
-            onClick={(event) => {
-              event.preventDefault();
-              openInfoModal("/important-info", event.currentTarget);
-            }}
-            to="/important-info"
-          >
-            {text("User Guide", "Οδηγός χρήσης")}
-          </Link>
-          <WorkspaceThemeToggle />
-          <Link
-            onClick={(event) => {
-              event.preventDefault();
-              openInfoModal("/appearance", event.currentTarget);
-            }}
-            to="/appearance"
-          >
-            {text("Settings", "Ρυθμίσεις")}
-          </Link>
-          <details className="workspace-beta-info-menu">
-            <summary>{text("Info", "Πληροφορίες")}</summary>
-            <div className="workspace-beta-info-popover">
-              <nav aria-label={text("Workspace information", "Πληροφορίες χώρου εργασίας")}>
-                <a href="mailto:markellos.markides@gmail.com?subject=StudyApp%20Feedback">
-                  {text("Feedback", "Σχόλια")}
-                </a>
-                <span className="workspace-beta-info-separator" aria-hidden="true" />
-                <Link rel="noopener noreferrer" target="_blank" to="/legal/license">
-                  {text("License", "Άδεια")}
-                </Link>
-                <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy">
-                  {text("Privacy & Analytics", "Απόρρητο & Analytics")}
-                </Link>
-                <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright">
-                  {text("Copyright protected", "Πνευματικά δικαιώματα")}
-                </Link>
-              </nav>
-              <div className="workspace-beta-info-meta">
-                <p>
-                  © 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}
-                </p>
-                <small className="workspace-beta-info-version">{__APP_BUILD_ID__}</small>
-              </div>
-            </div>
-          </details>
-        </div>
-      </header>
-
-      <main className="workspace-beta-main" id="workspace-beta-main" ref={mainRef} tabIndex={-1}>
-        <div
-          className="workspace-beta-grid workspace-beta-functional-grid"
-          aria-label={text("Workspace panels", "Πάνελ χώρου εργασίας")}
-          ref={gridRef}
-          style={{ ...gridStyle, ...(collapsedGridTemplate ? { gridTemplateColumns: collapsedGridTemplate } : {}) }}
-        >
-          <section
-            className={"workspace-beta-panel workspace-beta-panel-sources workspace-beta-functional-panel" + (collapsedPanels.includes("sources") ? " is-collapsed" : "")}
-            aria-labelledby="workspace-sources-title"
-          >
-            <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-              <button
-                className="workspace-beta-column-toggle"
-                aria-label={text(collapsedPanels.includes("sources") ? "Show sources column" : "Hide sources column", collapsedPanels.includes("sources") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                title={text(collapsedPanels.includes("sources") ? "Show column" : "Hide column", collapsedPanels.includes("sources") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                aria-expanded={!collapsedPanels.includes("sources")}
-                onClick={() => togglePanelVisibility("sources")}
-                type="button"
-              ><span aria-hidden="true" className="workspace-beta-column-symbol" /></button>
-              <div>
-                <p className="workspace-beta-panel-kicker">01</p>
-                <h2 id="workspace-sources-title">{text("Sources & Materials", "Πηγές & Υλικό")}</h2>
-              </div>
-              <div className="workspace-beta-panel-tools">
-                <button type="button" onClick={() => setMaterialPanel("sources")}>{text("Manage / Delete","Διαχείριση / Διαγραφή")}</button>
-                <button className="workspace-beta-back-action" onClick={() => resetPanel("sources")} type="button">
-                  {text("Back to Sources & Materials home", "Πίσω στην αρχική Πηγών & Υλικού")}
-                </button>
-              </div>
-            </div>
-            <div className="workspace-beta-frame-wrap">
-              <iframe
-                key={`sources-${frameVersions.sources}`}
-                className="workspace-beta-frame"
-                name="studyapp-workspace-sources"
-                onLoad={(event) => wirePanelInfoLinks(event.currentTarget)}
-                src={panelRoutes.sources}
-                title={text("Functional Sources & Materials panel", "Λειτουργικό πάνελ Πηγών & Υλικού")}
-              />
-            </div>
-          </section>
-
-          {renderDivider(
-            0,
-            "Resize Sources & Materials and Core Knowledge",
-            "Αλλαγή πλάτους Πηγών & Υλικού και Βασικής Γνώσης",
-          )}
-
-          <section
-            className={"workspace-beta-panel workspace-beta-panel-knowledge workspace-beta-functional-panel" + (collapsedPanels.includes("knowledge") ? " is-collapsed" : "")}
-            aria-labelledby="workspace-knowledge-title"
-          >
-            <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-              <button
-                className="workspace-beta-column-toggle"
-                aria-label={text(collapsedPanels.includes("knowledge") ? "Show knowledge column" : "Hide knowledge column", collapsedPanels.includes("knowledge") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                title={text(collapsedPanels.includes("knowledge") ? "Show column" : "Hide column", collapsedPanels.includes("knowledge") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                aria-expanded={!collapsedPanels.includes("knowledge")}
-                onClick={() => togglePanelVisibility("knowledge")}
-                type="button"
-              ><span aria-hidden="true" className="workspace-beta-column-symbol" /></button>
-              <div>
-                <p className="workspace-beta-panel-kicker">02</p>
-                <h2 id="workspace-knowledge-title">{text("Core Knowledge", "Βασική Γνώση")}</h2>
-              </div>
-              <div className="workspace-beta-panel-tools">
-                <button type="button" onClick={() => setMaterialPanel("knowledge")}>{text("Manage / Delete","Διαχείριση / Διαγραφή")}</button>
-                <button className="workspace-beta-back-action" onClick={() => resetPanel("knowledge")} type="button">
-                  {text("Back to Core Knowledge home", "Πίσω στην αρχική Βασικής Γνώσης")}
-                </button>
-              </div>
-            </div>
-            <div className="workspace-beta-frame-wrap">
-              <iframe
-                key={`knowledge-${frameVersions.knowledge}`}
-                className="workspace-beta-frame"
-                name="studyapp-workspace-knowledge"
-                onLoad={(event) => wirePanelInfoLinks(event.currentTarget)}
-                src={panelRoutes.knowledge}
-                title={text("Functional Core Knowledge panel", "Λειτουργικό πάνελ Βασικής Γνώσης")}
-              />
-            </div>
-          </section>
-
-          {renderDivider(
-            1,
-            "Resize Core Knowledge and Practice & Mastery",
-            "Αλλαγή πλάτους Βασικής Γνώσης και Εξάσκησης & Εμπέδωσης",
-          )}
-
-          <section
-            className={"workspace-beta-panel workspace-beta-panel-practice workspace-beta-functional-panel" + (collapsedPanels.includes("practice") ? " is-collapsed" : "")}
-            aria-labelledby="workspace-practice-title"
-          >
-            <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-              <button
-                className="workspace-beta-column-toggle"
-                aria-label={text(collapsedPanels.includes("practice") ? "Show practice column" : "Hide practice column", collapsedPanels.includes("practice") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                title={text(collapsedPanels.includes("practice") ? "Show column" : "Hide column", collapsedPanels.includes("practice") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                aria-expanded={!collapsedPanels.includes("practice")}
-                onClick={() => togglePanelVisibility("practice")}
-                type="button"
-              ><span aria-hidden="true" className="workspace-beta-column-symbol" /></button>
-              <div>
-                <p className="workspace-beta-panel-kicker">03</p>
-                <h2 id="workspace-practice-title">{text("Practice & Mastery", "Εξάσκηση & Εμπέδωση")}</h2>
-              </div>
-              <div className="workspace-beta-panel-tools">
-                <button type="button" onClick={() => setMaterialPanel("practice")}>{text("Manage / Delete","Διαχείριση / Διαγραφή")}</button>
-                <button className="workspace-beta-back-action" onClick={() => resetPanel("practice")} type="button">
-                  {text("Back to Practice & Mastery home", "Πίσω στην αρχική Εξάσκησης & Εμπέδωσης")}
-                </button>
-              </div>
-            </div>
-            <div className="workspace-beta-frame-wrap">
-              <iframe
-                key={`practice-${frameVersions.practice}`}
-                className="workspace-beta-frame"
-                name="studyapp-workspace-practice"
-                onLoad={(event) => wirePanelInfoLinks(event.currentTarget)}
-                src={panelRoutes.practice}
-                title={text("Functional Practice & Mastery panel", "Λειτουργικό πάνελ Εξάσκησης & Εμπέδωσης")}
-              />
-            </div>
-          </section>
-
-          {renderDivider(
-            2,
-            "Resize Practice & Mastery and AI Studio",
-            "Αλλαγή πλάτους Εξάσκησης & Εμπέδωσης και AI Studio",
-          )}
-
-          <section
-            className={"workspace-beta-panel workspace-beta-panel-studio workspace-beta-functional-panel" + (collapsedPanels.includes("ai") ? " is-collapsed" : "")}
-            aria-labelledby="workspace-studio-title"
-          >
-            <div className="workspace-beta-panel-header workspace-beta-functional-panel-header">
-              <button
-                className="workspace-beta-column-toggle"
-                aria-label={text(collapsedPanels.includes("ai") ? "Show AI Studio column" : "Hide AI Studio column", collapsedPanels.includes("ai") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                title={text(collapsedPanels.includes("ai") ? "Show column" : "Hide column", collapsedPanels.includes("ai") ? "Εμφάνιση στήλης" : "Απόκρυψη στήλης")}
-                aria-expanded={!collapsedPanels.includes("ai")}
-                onClick={() => togglePanelVisibility("ai")}
-                type="button"
-              ><span aria-hidden="true" className="workspace-beta-column-symbol" /></button>
-              <div>
-                <p className="workspace-beta-panel-kicker">04</p>
-                <h2 id="workspace-studio-title">AI Studio</h2>
-              </div>
-              <div className="workspace-beta-panel-tools">
-                <button type="button" onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)}>
-                  {text("Compare AI options", "Σύγκριση επιλογών AI")}
-                </button>
-                <button className="workspace-beta-back-action" onClick={() => {
-                  if (!localChatReady) {
-                    resetPanel("ai");
-                  } else if (localAiOptionsVisible) {
-                    setLocalAiOptionsVisible(false);
-                  } else {
-                    resetPanel("ai");
-                    setLocalAiOptionsVisible(true);
-                  }
-                }} type="button">
-                  {localEdition && localChatReady && localAiOptionsVisible
-                    ? text("Return to ChatGPT conversation", "Επιστροφή στη συνομιλία ChatGPT")
-                    : text("Back to AI Options", "Πίσω στις επιλογές AI")}
-                </button>
-              </div>
-            </div>
-            {localEdition ? (
-              <div className="workspace-local-connection-controls">
-                <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />
-              </div>
-            ) : null}
-            {localChatReady ? (
-              <div className="workspace-beta-local-chat-container" hidden={localAiOptionsVisible}>
-                <WorkspaceLocalChat key={chatGptPlanConnection?.connectionId ?? "existing-connection"} />
-              </div>
-            ) : null}
-            {!localChatReady || localAiOptionsVisible ? (
-              <div aria-label={text("StudyApp AI Assistant", "Βοηθός AI του StudyApp")} className="workspace-beta-ai-launch-row" role="img" />
-            ) : null}
-            {!localChatReady || localAiOptionsVisible ? <div className="workspace-beta-frame-wrap">
-              <iframe
-                key={`ai-${frameVersions.ai}`}
-                className="workspace-beta-frame"
-                name="studyapp-workspace-ai"
-                onLoad={(event) => wirePanelInfoLinks(event.currentTarget)}
-                src={panelRoutes.ai}
-                title={text("Functional AI Studio panel", "Λειτουργικό πάνελ AI Studio")}
-              />
-            </div> : null}
-          </section>
-        </div>
-      </main>
-      <footer className="workspace-beta-global-footer" aria-label={text("Workspace footer", "Υποσέλιδο χώρου εργασίας")}>
-        <span>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</span>
-        <span>{text("Your data stays under your control.", "Τα δεδομένα σου παραμένουν υπό τον έλεγχό σου.")}</span>
-        <span className="workspace-beta-footer-version">StudyApp BETA · {__APP_BUILD_ID__}</span>
-      </footer>
-
-      {materialPanel !== null ? <WorkspaceMaterialManager panel={materialPanel as MaterialPanel} onClose={() => setMaterialPanel(null)} /> : null}
-      {infoModalRoute ? (
-        <div
-          className="workspace-beta-info-modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeInfoModal();
-          }}
-        >
-          <section
-            aria-labelledby="workspace-beta-info-modal-title"
-            aria-modal="true"
-            className="workspace-beta-info-modal"
-            onKeyDown={trapParentModalFocus}
-            ref={modalRef}
-            role="dialog"
-          >
-            <header className="workspace-beta-info-modal-header">
-              <div>
-                <p>{infoModalKicker}</p>
-                <h2 id="workspace-beta-info-modal-title">{infoModalTitle}</h2>
-              </div>
-              <button
-                aria-label={text("Close", "Κλείσιμο")}
-                onClick={() => closeInfoModal()}
-                ref={modalCloseButtonRef}
-                type="button"
-              >
-                {text("Close", "Κλείσιμο")}
-              </button>
-            </header>
-            <iframe
-              className="workspace-beta-info-modal-frame"
-              name="studyapp-workspace-info-modal"
-              onLoad={(event) => wireModalFrame(event.currentTarget)}
-              ref={modalFrameRef}
-              src={`/#${infoModalRoute}`}
-              title={infoModalTitle}
-            />
-          </section>
-        </div>
-      ) : null}
-    </div>
-  ) : null}</>);
+  return renderPhaseOne();
 }
