@@ -14,17 +14,19 @@ test.use({ serviceWorkers: "block" });
 
 for (const language of ["en", "el"] as const) {
   for (const width of [1440, 320]) {
-    test(`Local AI and verified Windows version remain accessible (${language}, ${width}px)`, async ({ page }) => {
+    test(`Local Server and verified Windows version remain accessible (${language}, ${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((language) => localStorage.setItem("studyapp.language.v1", language), language);
       await page.route(latestApi, (route) => route.fulfill({ json: verified }));
       await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: {
         connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user",
       } }));
+      await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+      await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ json: { models: [], webReady: false } }));
       await page.goto("/#/workspace-beta");
 
       const header = page.locator(".workspace-beta-header");
-      const label = language === "en" ? "Local AI" : "Τοπικό AI";
+      const label = language === "en" ? "Local Server" : "Τοπικός Server";
       const on = language === "en" ? "On" : "Ενεργός";
       const server = header.getByRole("button", { name: `${label} · ${on}`, exact: true });
       const download = header.getByRole("link", { name: `${language === "en" ? "Download for Windows" : "Λήψη για Windows"} ${tag}`, exact: true });
@@ -38,6 +40,18 @@ for (const language of ["en", "el"] as const) {
       const signIn = language === "en" ? "Sign in with ChatGPT · Disconnected" : "Σύνδεση με ChatGPT · Αποσυνδεδεμένο";
       await expect(header.getByRole("button", { name: signIn, exact: true })).toBeInViewport();
       await expect(server).toBeInViewport();
+      const ollama = header.getByRole("button", { name: language === "en" ? "Ollama · Available" : "Ollama · Διαθέσιμο", exact: true });
+      const lmStudio = header.getByRole("button", { name: language === "en" ? "LM Studio · No models" : "LM Studio · Χωρίς μοντέλα", exact: true });
+      await expect(ollama).toBeInViewport();
+      await expect(lmStudio).toBeInViewport();
+      await expect(ollama.locator(".studyapp-header-state")).toBeVisible();
+      await lmStudio.click();
+      const modelStatus = header.getByRole("region", { name: "LM Studio", exact: true });
+      await expect(modelStatus).toBeInViewport();
+      const bounds = await modelStatus.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
       await expect(server.locator("strong")).toHaveText(label);
       await expect(server.locator(".studyapp-header-state")).toHaveText(on);
       await expect(download).toBeInViewport();
@@ -78,3 +92,29 @@ for (const invalid of ["unavailable", "draft", "prerelease", "wrong asset"] as c
     await expect(versioned).toHaveCount(0);
   });
 }
+
+test("Local status row leaves dashboard controls operable when it wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 850 });
+  await page.route(latestApi, (route) => route.fulfill({ json: verified }));
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: {
+    connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user",
+  } }));
+  await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+  await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ status: 503, json: { error: "runner unavailable" } }));
+  await page.goto("/#/workspace-beta");
+  await expect(page.getByRole("button", { name: "Ollama · Available", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "LM Studio · Unavailable", exact: true })).toBeVisible();
+  const menu = page.locator(".workspace-beta-dashboard-menu");
+  const trigger = menu.locator(":scope > summary");
+  await trigger.click();
+  const dropdown = menu.locator(".workspace-beta-info-popover");
+  await expect(dropdown).toBeVisible();
+  const box = await dropdown.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1000);
+  await dropdown.getByRole("button", { name: "GR", exact: true }).click();
+  await trigger.press("Escape");
+  await page.getByRole("button", { name: "Επιλογές AI", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Σύγκριση επιλογών AI", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1000);
+});

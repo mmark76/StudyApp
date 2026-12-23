@@ -80,8 +80,10 @@ in the Workspace. Use **Tools → Choose PDFs** with Ollama or LM Studio, then a
 for an answer, a summary or structured study. The Web search toggle sends the
 separately confirmed search query to Ollama's web service.
 
-The **Local AI** header status indicates availability of the local companion,
-not whether a model is loaded. The **Sign in with ChatGPT** header menu becomes
+The **Local Server** header status indicates availability of the local companion,
+not model availability. Separate **Ollama** and **LM Studio** controls show whether
+conversation models are available, no models are available, or the runner could
+not be reached or verified. The checks use existing local model discovery only. The **Sign in with ChatGPT** header menu becomes
 **ChatGPT** when connected and also links to the StudyApp plugin in ChatGPT,
 which opens an external page. **AI / API** is an
 inactive Coming soon indicator. **Download for Windows** displays the version
