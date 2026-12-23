@@ -285,5 +285,35 @@ class OllamaWebSearchDiagnosticsTest(unittest.TestCase):
             ollama.search_web("alan turing")
 
 
+class LocalJsonResponseDisconnectTest(unittest.TestCase):
+    def handler(self):
+        handler = object.__new__(server.Handler)
+        handler.close_connection = False
+        for name in ("send_response", "send_header", "end_headers", "wfile"):
+            setattr(handler, name, Mock())
+        return handler
+
+    def test_disconnect_sending_either_headers_or_body_closes_connection(self):
+        for error in (ConnectionAbortedError, BrokenPipeError, ConnectionResetError):
+            for target in ("end_headers", "body"):
+                with self.subTest(error=error, target=target):
+                    handler = self.handler()
+                    write = handler.end_headers if target == "end_headers" else handler.wfile.write
+                    write.side_effect = error("browser disconnected")
+                    handler._json({"error": "local provider could not complete"}, HTTPStatus.SERVICE_UNAVAILABLE)
+                    self.assertTrue(handler.close_connection)
+                    if target == "end_headers":
+                        handler.wfile.write.assert_not_called()
+
+    def test_unrelated_write_and_nonserializable_body_errors_propagate(self):
+        handler = self.handler()
+        handler.wfile.write.side_effect = OSError("genuine write failure")
+        with self.assertRaisesRegex(OSError, "genuine write failure"):
+            handler._json({"error": "backend failure"})
+        self.assertFalse(handler.close_connection)
+        with self.assertRaises(TypeError):
+            handler._json({"notSerializable": object()})
+
+
 if __name__ == "__main__":
     unittest.main()
