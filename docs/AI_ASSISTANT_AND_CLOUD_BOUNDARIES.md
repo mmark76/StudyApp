@@ -26,6 +26,9 @@ sends the typed question and may include the same bounded context only after
 explicit per-session opt-in and a matching connection ID. Users can turn the
 context off at any time; connection changes clear the decision and history.
 No file, study-tool or other provider conversation is included. The StudyApp plugin link opens a separate ChatGPT page.
+The separate Local Server, Ollama and LM Studio header controls distinguish
+companion availability from local conversation-model discovery. Status checks
+are loopback-only, send no study material and make no inference requests.
 
 ## Windows Local quick summary
 

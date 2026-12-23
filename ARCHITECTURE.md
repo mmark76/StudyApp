@@ -52,8 +52,11 @@ older `open` and `stop` entry points remain available. Web/PWA cannot read
 Local status through the launcher, and loopback Host/Origin checks still
 apply to companion lifecycle requests.
 
-The **Local AI** header label covers companion/server status, not model
-readiness. The **AI / API** header pill is disabled presentation only.
+The **Local Server** header label covers companion/server status, not model
+readiness. Separate Ollama and LM Studio controls check the existing model-list
+endpoints only for the Local edition, when the companion is confirmed, on
+focus, explicit check and a bounded interval while visible. Availability is
+not proof of successful inference. The **AI / API** header pill remains disabled.
 
 No PWA production AI request, real credit operation or payment is enabled.
 

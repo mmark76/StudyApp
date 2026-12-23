@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
-import { stopStudyAppLocal, STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL, STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
+import { useLocalProviderStatus } from "./useLocalProviderStatus";
+import { type LocalRunner, stopStudyAppLocal, STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL, STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
@@ -11,7 +12,7 @@ interface Props {
   onOpenChat?: () => void;
 }
 
-type HeaderMenu = "local" | "chat";
+type HeaderMenu = "local" | "chat" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
 export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat }: Props) {
@@ -22,6 +23,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
   const root = useRef<HTMLDivElement>(null);
   const triggers = useRef<Partial<Record<HeaderMenu, HTMLButtonElement | null>>>({});
   const confirmed = localEdition && status != null;
+  const providerStatus = useLocalProviderStatus(confirmed && stopState !== "off" && stopState !== "stopping");
   const ready = Boolean(status?.connected && status.planUsageAuthorized);
   const pending = status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
@@ -57,7 +59,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
   }
 
   function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
-    return <div className="studyapp-header-disclosure">
+    return <div className={`studyapp-header-disclosure${key === "ollama" || key === "lm-studio" ? " studyapp-header-provider" : ""}`}>
       <button className="studyapp-header-pill" type="button" ref={(node) => { triggers.current[key] = node; }}
         aria-label={`${label} · ${state}`} aria-expanded={open === key} aria-controls={`studyapp-header-${key}`}
         onClick={() => setOpen((current) => current === key ? null : key)}>
@@ -66,6 +68,33 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       </button>
       <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}</section>
     </div>;
+  }
+
+  function providerDisclosure(key: LocalRunner, name: string) {
+    const value = providerStatus.statuses[key];
+    const state = !confirmed && localEdition && status === undefined ? text("Checking…", "Έλεγχος…")
+      : value.state === "checking" ? text("Checking…", "Έλεγχος…")
+      : value.state === "available" ? text("Available", "Διαθέσιμο")
+      : value.state === "empty" ? text("No models", "Χωρίς μοντέλα")
+      : text("Unavailable", "Μη διαθέσιμο");
+    return disclosure(key, name, state, value.state === "available", <>
+      <strong>{name} · {state}</strong>
+      {!localEdition ? <p>{text("Open StudyApp Local to check this provider.", "Άνοιξε το StudyApp Local για τον έλεγχο του παρόχου.")}</p>
+        : !confirmed ? <p>{text("StudyApp Local server must be available first.", "Πρέπει πρώτα να είναι διαθέσιμος ο τοπικός server του StudyApp.")}</p>
+        : <>
+          {value.state === "available" ? <p>{text("Available conversation models:", "Διαθέσιμα μοντέλα συνομιλίας:")} {value.modelCount}</p>
+            : value.state === "empty" ? <p>{key === "ollama"
+              ? text("Install a local conversation model in Ollama.", "Εγκατάστησε ένα τοπικό μοντέλο συνομιλίας στο Ollama.")
+              : text("Load a conversation model in LM Studio.", "Φόρτωσε ένα μοντέλο συνομιλίας στο LM Studio.")}</p>
+            : value.state === "unavailable" ? <p>{key === "ollama"
+              ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
+              : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
+          <button type="button" disabled={providerStatus.checking || stopState === "off" || stopState === "stopping"}
+            onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
+          <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>
+          {key === "lm-studio" && <p>{text("Disconnect LM Link for fully local processing.", "Αποσύνδεσε το LM Link για πλήρως τοπική επεξεργασία.")}</p>}
+        </>}
+    </>);
   }
 
   const serverState = stopState === "off" ? text("Off", "Κλειστός") : stopState === "stopping" ? text("Stopping…", "Διακοπή…")
@@ -80,7 +109,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
   return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
   }}>
-    {disclosure("local", text("Local AI", "Τοπικό AI"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
+    {disclosure("local", text("Local Server", "Τοπικός Server"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
       {!localEdition && <a href={STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL}>{text("Start server", "Εκκίνηση server")}</a>}
       {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
@@ -94,6 +123,8 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       {localEdition ? <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">{text("Open Web controls", "Έλεγχοι στη Web έκδοση")}</a>
         : <p>{text("Requires the StudyApp Windows launcher.", "Απαιτείται το πρόγραμμα εκκίνησης Windows του StudyApp.")}</p>}
     </>)}
+    {providerDisclosure("ollama", "Ollama")}
+    {providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
