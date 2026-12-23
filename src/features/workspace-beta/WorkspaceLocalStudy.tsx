@@ -40,6 +40,10 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
         </label>
         <label><input type="checkbox" checked={talk.agent} onChange={(event) => talk.setAgent(event.currentTarget.checked)} />{text("Study mode", "Λειτουργία μελέτης")}</label>
       </div>
+      {!talk.webReady && !talk.loading && <p className="studyapp-talk-web-help">
+        <a href="https://ollama.com/settings/keys" target="_blank" rel="noopener noreferrer">{text("Set up Ollama Web Search", "Ρύθμιση αναζήτησης ιστού Ollama")}</a>
+        <br /><small>{text("Set your OLLAMA_API_KEY in Windows and restart StudyApp Local. Web search uses Ollama’s online service.", "Όρισε το δικό σου OLLAMA_API_KEY στα Windows και επανεκκίνησε το StudyApp Local. Η αναζήτηση χρησιμοποιεί τη διαδικτυακή υπηρεσία Ollama.")}</small>
+      </p>}
       {talk.web && talk.webReady && <label className="studyapp-talk-web-query">
         {text("Query sent to Ollama web search", "Ερώτημα που αποστέλλεται στην αναζήτηση Ollama")}
         <input type="search" maxLength={300} value={talk.webQuery} onChange={(event) => talk.setWebQuery(event.currentTarget.value)} />

@@ -280,6 +280,22 @@ test("the Local connection page provides Greek guidance after expiry", async ({ 
 });
 
 
+test("Local web search shows setup guidance only when unavailable", async ({ page }) => {
+  let webReady = false;
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady } }));
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-left-tools");
+  const checkbox = tools.getByRole("checkbox", { name: "Search web" });
+  const setup = tools.getByRole("link", { name: "Set up Ollama Web Search" });
+  await expect(checkbox).toBeDisabled();
+  await expect(setup).toHaveAttribute("href", "https://ollama.com/settings/keys");
+  await expect(tools.getByText("Set your OLLAMA_API_KEY", { exact: false })).toBeVisible();
+  webReady = true;
+  await page.getByRole("button", { name: "Refresh models" }).click();
+  await expect(checkbox).toBeEnabled();
+  await expect(setup).toHaveCount(0);
+});
+
 test("Local Tools places Study mode beside Search web with one scrollbar", async ({ page }) => {
   await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
