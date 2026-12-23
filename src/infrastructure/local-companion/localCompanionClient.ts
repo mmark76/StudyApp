@@ -446,10 +446,19 @@ export function explainChatGptPlanReviewCard(
   });
 }
 
-export function checkWriterFolder(folder: string, signal?: AbortSignal): Promise<{ valid: true }> {
+export function checkWriterFolder(folder: string, signal?: AbortSignal): Promise<{ valid: true; folder?: string }> {
   return request("/api/writer/check-folder", {
     method: "POST", signal, body: JSON.stringify({ folder }),
   });
+}
+
+export async function findDefaultWriterFolder(): Promise<string | null> {
+  const result = await request<{ folder: string | null }>("/api/writer/find-default", {
+    method: "POST", signal: AbortSignal.timeout(10_000), body: JSON.stringify({}),
+  });
+  if (result.folder === null) return null;
+  if (typeof result.folder !== "string" || !result.folder.trim()) throw new Error("Invalid Writer folder response.");
+  return result.folder;
 }
 
 export type WriterCatalogRelease = { supported: true; tag: string; digest: string };

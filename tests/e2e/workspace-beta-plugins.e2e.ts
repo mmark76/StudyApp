@@ -193,3 +193,61 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("Writer right-panel shortcut repairs a stale saved path only after explicit trust", async ({ page }) => {
+  await setup(page);
+  const old = "C:\\Users\\Student\\Old Writer";
+  const found = "C:\\Users\\Student\\OneDrive\\Documents\\Writer-Translator";
+  await page.addInitScript((folder) => localStorage.setItem("studyapp-writer-folder", folder), old);
+  const launches: unknown[] = [];
+  let finds = 0;
+  await page.route("**/api/writer/check-folder", route => {
+    const { folder } = route.request().postDataJSON();
+    return folder === found
+      ? route.fulfill({ json: { valid: true, folder: found } })
+      : route.fulfill({ status: 400, json: { error: "Invalid Writer folder", code: "writer_folder_invalid" } });
+  });
+  await page.route("**/api/writer/find-default", route => { finds++; return route.fulfill({ json: { folder: found } }); });
+  await page.route("**/api/writer/open", route => { launches.push(route.request().postDataJSON()); return route.fulfill({ json: { state: "START_REQUESTED" } }); });
+  await page.goto("/#/workspace-beta");
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Writer & Translator", exact: true }).click();
+  const writer = page.getByRole("dialog", { name: "Writer & Translator", exact: true });
+  const open = writer.getByRole("button", { name: "Open Writer & Translator", exact: true });
+  expect(finds).toBe(0);
+  page.once("dialog", async (dialog) => { expect(dialog.message()).toContain(found); await dialog.dismiss(); });
+  await open.click();
+  await expect(writer.getByLabel("Trusted Writer folder")).toHaveValue(found);
+  expect(await page.evaluate(() => localStorage.getItem("studyapp-writer-folder"))).toBe(old);
+  expect(launches).toEqual([]);
+  page.once("dialog", async (dialog) => { expect(dialog.message()).toContain(found); await dialog.accept(); });
+  await open.click();
+  await expect(writer.getByText("Writer start requested. Check your browser.")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("studyapp-writer-folder"))).toBe(found);
+  expect(launches).toEqual([{ folder: found, confirmed: true }]);
+  expect(finds).toBe(1);
+});
+
+test("Writer lets users select a custom installation and reports an early startup failure", async ({ page }) => {
+  await setup(page);
+  const chosen = "D:\\My Apps\\Writer-Translator";
+  const launches: unknown[] = [];
+  let finds = 0;
+  await page.route("**/api/writer/check-folder", route => route.fulfill({ json: { valid: true, folder: chosen } }));
+  await page.route("**/api/writer/find-default", route => { finds++; return route.fulfill({ json: { folder: null } }); });
+  await page.route("**/api/writer/open", route => {
+    launches.push(route.request().postDataJSON());
+    return route.fulfill({ status: 400, json: { error: "Writer stopped", code: "writer_exited_early" } });
+  });
+  await page.goto("/#/workspace-beta");
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Writer & Translator", exact: true }).click();
+  const writer = page.getByRole("dialog", { name: "Writer & Translator", exact: true });
+  await writer.getByRole("button", { name: "Find default Writer folder" }).click();
+  await expect(writer.getByText("No Writer installation was found in the default Documents folder.")).toBeVisible();
+  expect(finds).toBe(1);
+  await writer.getByLabel("Trusted Writer folder").fill(chosen);
+  page.once("dialog", dialog => dialog.accept());
+  await writer.getByRole("button", { name: "Open Writer & Translator", exact: true }).click();
+  await expect(writer.getByText(/Writer stopped during startup/)).toBeVisible();
+  expect(launches).toEqual([{ folder: chosen, confirmed: true }]);
+  expect(finds).toBe(1);
+});

@@ -10,7 +10,6 @@ import sys
 import time
 import socket
 import subprocess
-import shutil
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,20 +44,43 @@ CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 
 
+class WriterLaunchError(ChatGptConnectionError):
+    def __init__(self, message, code="writer_folder_invalid"):
+        super().__init__(message)
+        self.code = code
+
+
 def writer_folder(folder_text):
     if not isinstance(folder_text, str) or not folder_text.strip() or len(folder_text) > 4096 or "\x00" in folder_text or folder_text.strip().startswith(("\\", "//")):
-        raise ChatGptConnectionError("Set a valid Writer folder in Settings.")
+        raise WriterLaunchError("Choose a local Writer application folder.")
     try:
-        folder = Path(folder_text).expanduser()
+        folder = Path(folder_text.strip()).expanduser()
         if not folder.is_absolute():
-            raise ChatGptConnectionError("The Writer folder must be an absolute path.")
-        folder = folder.resolve()
-        script = (folder / "app" / "server.py").resolve()
-        if not script.is_relative_to(folder) or not script.is_file() or not (folder / "Start Local Writer.bat").is_file() or not (folder / "app" / "nlg_writer.py").is_file():
-            raise ChatGptConnectionError("The selected folder does not contain the Writer application.")
-    except (OSError, RuntimeError, ValueError) as error:
-        raise ChatGptConnectionError("The selected Writer folder is invalid.") from error
+            raise WriterLaunchError("The Writer folder must be an absolute path.")
+        # Do not silently follow a linked Writer directory, app folder or scripts.
+        for path, directory in ((folder, True), (folder / "app", True),
+                                (folder / "Start Local Writer.bat", False),
+                                (folder / "app" / "server.py", False),
+                                (folder / "app" / "nlg_writer.py", False)):
+            chat_history.safe_entry(path, directory)
+        folder = folder.resolve(strict=True)
+        script = folder / "app" / "server.py"
+        if str(folder).startswith(("\\", "//")):
+            raise WriterLaunchError("The Writer folder must be local.")
+    except (OSError, RuntimeError, ValueError, chat_history.HistoryError) as error:
+        raise WriterLaunchError("The selected folder does not contain a complete local Writer installation.") from error
     return folder, script
+
+
+def default_writer_folder():
+    # Alpha.8 setup creates this precise child of the Windows Documents Known
+    # Folder by default. It leaves no registry receipt. No disk scan or launch.
+    if not writer_plugin.windows_supported():
+        return None
+    try:
+        return str(writer_folder(str(chat_history.documents_folder() / "Writer-Translator"))[0])
+    except (WriterLaunchError, OSError, chat_history.HistoryError):
+        return None
 
 
 class StudyAppLocalServer(ThreadingHTTPServer):
@@ -129,7 +151,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _connection_error(self, error: Exception) -> None:
         body = {"error": str(error), "setupRequired": isinstance(error, ChatGptConnectionSetupRequired)}
-        if isinstance(error, ChatGptModelUnavailable):
+        if isinstance(error, WriterLaunchError):
+            body["code"] = error.code
+        elif isinstance(error, ChatGptModelUnavailable):
             body["code"] = "model_unavailable"
         elif isinstance(error, ChatGptProviderFailure):
             body["code"] = error.diagnostic_code
@@ -255,8 +279,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CONNECTION.create_important_terms(body.get("passages"), body.get("language"), body.get("model")))
                 return
             if path == "/api/writer/check-folder":
-                writer_folder(body.get("folder"))
-                self._json({"valid": True})
+                folder, _ = writer_folder(body.get("folder"))
+                self._json({"valid": True, "folder": str(folder)})
+                return
+            if path == "/api/writer/find-default":
+                self._json({"folder": default_writer_folder()})
                 return
             if path == "/api/writer/catalog":
                 if body.get("confirmed") is not True:
@@ -282,13 +309,21 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("confirmed") is not True:
                     raise ChatGptConnectionError("Confirm the Writer launch.")
                 folder, script = writer_folder(body.get("folder"))
-                python = shutil.which("python")
-                if not python:
-                    raise ChatGptConnectionError("Python was not found for the Writer.")
+                # The companion already runs under Python. PATH may point to a
+                # different version or the Windows Store alias.
+                python = sys.executable
+                if not python or not Path(python).is_file():
+                    raise WriterLaunchError("Python was not found for the Writer.", "writer_python_unavailable")
                 try:
-                    subprocess.Popen([python, str(script), "--open"], cwd=folder, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    process = subprocess.Popen([python, str(script), "--open"], cwd=folder, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+                    try:
+                        process.wait(timeout=1.5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    else:
+                        raise WriterLaunchError("The Writer stopped during startup. Check its launcher window.", "writer_exited_early")
                 except OSError as error:
-                    raise ChatGptConnectionError("The Writer could not be started.") from error
+                    raise WriterLaunchError("The Writer could not be started.", "writer_start_failed") from error
                 self._json({"state": "START_REQUESTED"})
                 return
             if path == "/api/local-session":
