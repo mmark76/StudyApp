@@ -27,6 +27,7 @@ jobs:
       - run: node --test scripts/windows-local-stop-check.cjs
       - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
       - run: py -3 -m unittest discover -s local-companion -p "test_legacy_cleanup*.py"
+      - run: py -3 -m unittest discover -s local-companion -p test_ollama_web_key.py
 
   checks:
     name: Typecheck, test, and build

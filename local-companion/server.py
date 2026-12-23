@@ -25,7 +25,7 @@ import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
-from credential_vault import CredentialVault
+from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
 
@@ -176,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path in {"/api/local-model/ollama/web-key/status", "/api/local-model/ollama/web-key/save", "/api/local-model/ollama/web-key/remove"}:
+                self._ollama_web_key(path)
+                return
             body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
             if path.startswith("/api/chat-history/"):
                 try:
@@ -385,6 +388,32 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         except ChatGptConnectionError as error:
             self._connection_error(error)
+
+    def _ollama_web_key(self, path: str) -> None:
+        # Fixed, same-origin local operations only. No raw key in any response.
+        if (
+            not self._host_valid()
+            or self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("Sec-Fetch-Site") != "same-origin"
+            or self.headers.get_content_type() != "application/json"
+            or (not path.endswith("/status") and os.name != "nt")
+        ):
+            self._json({"error": "Ollama web-search key setup is unavailable."}, HTTPStatus.FORBIDDEN)
+            return
+        try:
+            body = self._read_json(8192)
+            if path.endswith("/save") and set(body) == {"key"}:
+                result = studyapp_ollama.save_web_key(body["key"])
+            elif path.endswith("/remove") and not body:
+                result = studyapp_ollama.remove_web_key()
+            elif path.endswith("/status") and not body:
+                result = studyapp_ollama.web_key_status()
+            else:
+                raise CredentialVaultError("Invalid key operation.")
+        except (CredentialVaultError, ChatGptConnectionError, OSError, UnicodeError):
+            self._json({"error": "Could not complete local Ollama web-search key setup."}, HTTPStatus.BAD_REQUEST)
+            return
+        self._json({name: result.get(name) is True for name in ("configured", "stored", "environment", "canStore")})
 
     def _cleanup_obsolete_files(self, path: str, body: dict) -> None:
         global CLEANUP_REVIEW

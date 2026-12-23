@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+import { webTest } from "./workspace-dashboard";
+
+const fakeKey = "synthetic-web-key-for-test-only";
+
+test("Save the masked Ollama key once, use explicit web query, reload and remove locally", async ({ page }) => {
+  let stored = false, saves = 0, removes = 0, asks = 0, onlineRequests = 0;
+  const status = () => ({ configured: stored, stored, environment: false, canStore: true });
+  await page.route("https://ollama.com/**", route => { onlineRequests += 1; return route.abort(); });
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: stored } }));
+  await page.route("**/api/local-model/ollama/web-key/status", route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({});
+    return route.fulfill({ json: status() });
+  });
+  await page.route("**/api/local-model/ollama/web-key/save", route => {
+    saves += 1;
+    expect(route.request().postDataJSON()).toEqual({ key: fakeKey });
+    stored = true;
+    return route.fulfill({ json: status() });
+  });
+  await page.route("**/api/local-model/ollama/web-key/remove", route => {
+    removes += 1;
+    expect(route.request().postDataJSON()).toEqual({});
+    stored = false;
+    return route.fulfill({ json: status() });
+  });
+  await page.route("**/api/local-model/ollama/ask", route => {
+    asks += 1;
+    const body = route.request().postDataJSON();
+    expect(body.webQuery).toBe("public web query");
+    expect(body.confirmWeb).toBe(true);
+    expect(JSON.stringify(body)).not.toContain(fakeKey);
+    return route.fulfill({ json: { answer: "Web answer", sources: [] } });
+  });
+
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-left-tools");
+  const web = tools.getByRole("checkbox", { name: "Search web" });
+  await expect(web).toBeDisabled();
+  await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await tools.getByRole("button", { name: "Paste API key" }).click();
+  const key = tools.getByLabel("Ollama web-search API key", { exact: true });
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill(fakeKey);
+  await tools.getByRole("button", { name: "Save key", exact: true }).click();
+  await expect(tools.getByText("Key saved locally.", { exact: false })).toBeVisible();
+  await expect(key).toHaveValue("");
+  await expect(page.getByText(fakeKey, { exact: true })).toHaveCount(0);
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("fixture");
+  expect(saves).toBe(1);
+  expect(asks).toBe(0);
+  expect(onlineRequests).toBe(0);
+  expect(await page.evaluate(secret => JSON.stringify([localStorage, sessionStorage]).includes(secret), fakeKey)).toBe(false);
+
+  await page.reload();
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
+  await tools.getByRole("button", { name: "Manage API key" }).click();
+  await expect(key).toHaveValue("");
+  expect(saves).toBe(1);
+  await tools.getByRole("button", { name: "Close key settings" }).click();
+
+  await page.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await web.check();
+  const composer = page.getByRole("textbox", { name: "Talk Bar" });
+  await composer.fill("Private local question");
+  const send = page.getByRole("button", { name: "Send to Ollama" });
+  await expect(send).toBeDisabled();
+  await tools.getByLabel("Query sent to Ollama web search").fill("public web query");
+  await send.click();
+  await expect(page.getByText("Web answer", { exact: true })).toBeVisible();
+  expect(asks).toBe(1);
+  expect(onlineRequests).toBe(0); // Browser never talks to Ollama's web service directly.
+
+  await tools.getByRole("button", { name: "Manage API key" }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await tools.getByRole("button", { name: "Remove saved key" }).click();
+  await expect(tools.getByText("Saved key removed.", { exact: true })).toBeVisible();
+  await expect(web).toBeDisabled();
+  await expect(web).not.toBeChecked();
+  expect(removes).toBe(1);
+  await page.reload();
+  await expect(web).toBeDisabled();
+});
+
+webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/local-model/ollama/web-key/**", route => { calls += 1; return route.abort(); });
+  await page.goto("/#/workspace-beta");
+  await expect(page.getByRole("button", { name: "Paste API key" })).toHaveCount(0);
+  expect(calls).toBe(0);
+});

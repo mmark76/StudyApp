@@ -741,3 +741,31 @@
   min-inline-size: 0;
   padding: .35rem .65rem;
 }
+
+
+.studyapp-talk-web-key {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: .3rem;
+}
+.studyapp-talk-web-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.studyapp-talk-web-key-form {
+  display: grid;
+  gap: .4rem;
+  min-inline-size: 0;
+}
+.studyapp-talk-web-key-form label {
+  flex-wrap: wrap;
+}
+.studyapp-talk-web-key-form input[type="password"] {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font: inherit;
+}

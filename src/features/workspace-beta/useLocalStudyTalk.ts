@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
@@ -33,6 +33,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [webReady, setWebReady] = useState(false);
+  const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
@@ -45,6 +46,14 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [agent, setAgent] = useState(false);
   const [web, setWeb] = useState(false);
   const [webQuery, setWebQuery] = useState("");
+  const updateWebReady = useCallback((configured: boolean, resetSearch = false) => {
+    webStatusRevision.current += 1;
+    setWebReady(configured);
+    if (!configured || resetSearch) {
+      setWeb(false);
+      setWebQuery("");
+    }
+  }, []);
   const composer = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
   const activeScope = useRef("");
@@ -120,9 +129,10 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     setModels([]);
     setModel("");
-    setWebReady(false);
+    if (!enabled || provider === "chatgpt") setWebReady(false);
     if (!enabled) return;
     setLoading(true);
+    const revision = webStatusRevision.current;
     const controller = new AbortController();
     const result = provider === "chatgpt"
       ? getChatGptPlanModels().then((items) => ({ items, webReady: false }))
@@ -132,7 +142,10 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     void result.then(({ items, webReady }) => {
       if (controller.signal.aborted) return;
       setModels(items);
-      setWebReady(webReady);
+      if (revision === webStatusRevision.current) {
+        setWebReady(webReady);
+        if (!webReady) { setWeb(false); setWebQuery(""); }
+      }
       if (provider === "chatgpt") setModel(items[0]?.slug ?? "");
       if (!items.length) setError(text("No conversation models available.", "Δεν υπάρχουν διαθέσιμα μοντέλα συνομιλίας."));
     }).catch(() => {
@@ -276,7 +289,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, webQuery, setWebQuery,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, agent, setAgent, web, setWeb, webReady, updateWebReady, webQuery, setWebQuery,
   };
 }
 

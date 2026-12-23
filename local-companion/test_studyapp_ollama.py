@@ -8,6 +8,11 @@ import studyapp_ollama as ollama
 class OllamaTests(unittest.TestCase):
     def setUp(self):
         self.payload = {"model": "qwen3:8b", "message": "Synthetic question", "agent": False}
+        # Never inspect the developer/current user\u2019s saved web credential in tests.
+        vault = patch.object(ollama, "WEB_KEY_VAULT")
+        saved = vault.start()
+        saved.exists.return_value = False
+        self.addCleanup(vault.stop)
 
     @patch.object(ollama, "request_runner")
     def test_cloud_enabled_does_not_receive_a_question(self, runner):

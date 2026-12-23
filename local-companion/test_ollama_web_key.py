@@ -1,0 +1,194 @@
+from email.message import Message
+from http import HTTPStatus
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import json
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+import credential_vault
+from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
+import studyapp_ollama as ollama
+import server
+
+
+KEY = "synthetic-web-key-for-test-only"
+
+
+class FakeDpapi:
+    def protect(self, data):
+        return b"fixture:" + data[::-1]
+
+    def unprotect(self, data):
+        if not data.startswith(b"fixture:"):
+            raise CredentialVaultError("fixture error")
+        return data[len(b"fixture:"):][::-1]
+
+
+class VaultTests(unittest.TestCase):
+    def assert_roundtrip(self):
+        with TemporaryDirectory() as temp, patch.dict(os.environ, {"LOCALAPPDATA": temp}):
+            saved = OllamaWebKeyVault()
+            chatgpt = credential_vault.CredentialVault()
+            chatgpt._path.parent.mkdir(parents=True)
+            chatgpt._path.write_bytes(b"separate protected fixture")
+            saved.store(KEY)
+            self.assertTrue(saved.exists())
+            self.assertNotIn(KEY.encode(), saved._path.read_bytes())
+            self.assertEqual(OllamaWebKeyVault().load(), KEY)
+            saved.store("replacement-synthetic-key")
+            self.assertEqual(OllamaWebKeyVault().load(), "replacement-synthetic-key")
+            self.assertEqual(chatgpt._path.read_bytes(), b"separate protected fixture")
+            self.assertTrue(OllamaWebKeyVault().remove())
+            self.assertFalse(OllamaWebKeyVault().exists())
+            self.assertFalse(saved.remove())
+            self.assertEqual(chatgpt._path.read_bytes(), b"separate protected fixture")
+            self.assertEqual(list(saved._directory.glob("*.tmp")), [])
+
+    def test_synthetic_vault_roundtrip_and_isolation(self):
+        with patch.object(credential_vault, "WindowsDpapi", return_value=FakeDpapi()):
+            self.assert_roundtrip()
+
+    @unittest.skipUnless(os.name == "nt", "Real current-user DPAPI requires Windows")
+    def test_real_windows_dpapi_roundtrip_and_isolation(self):
+        self.assert_roundtrip()
+
+    def test_key_validation(self):
+        self.assertEqual(normalize_web_key(" \n" + KEY + "\n "), KEY)
+        for value in (None, {}, "", " ", "two keys", "key\r\nInjected: header", "κλειδί", "a" * 4097):
+            with self.assertRaises(CredentialVaultError):
+                normalize_web_key(value)
+
+    def test_linked_key_is_not_overwritten_or_removed(self):
+        with TemporaryDirectory() as temp, patch.dict(os.environ, {"LOCALAPPDATA": temp}), \
+                patch.object(credential_vault, "WindowsDpapi", return_value=FakeDpapi()):
+            vault = OllamaWebKeyVault()
+            vault._directory.mkdir(parents=True)
+            other = Path(temp) / "unrelated.txt"
+            other.write_bytes(b"retain this")
+            os.link(other, vault._path)
+            for action in (lambda: vault.store(KEY), vault.load, vault.remove):
+                with self.assertRaises(CredentialVaultError):
+                    action()
+            self.assertEqual(other.read_bytes(), b"retain this")
+            self.assertTrue(vault._path.exists())
+
+
+class ResolutionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        for p in (patch.dict(os.environ, {"LOCALAPPDATA": self.temp.name, "OLLAMA_API_KEY": "synthetic-environment-key"}),
+                  patch.object(credential_vault, "WindowsDpapi", return_value=FakeDpapi())):
+            p.start()
+            self.addCleanup(p.stop)
+        self.vault = OllamaWebKeyVault()
+        self.patcher = patch.object(ollama, "WEB_KEY_VAULT", self.vault)
+        self.patcher.start()
+        self.addCleanup(self.patcher.stop)
+
+    def test_save_reload_remove_and_only_search_contacts_service(self):
+        with patch.object(ollama.http.client, "HTTPSConnection") as https:
+            self.assertEqual(ollama.web_key_status()["configured"], True)
+            self.assertEqual(ollama.web_key_status()["stored"], False)
+            saved = ollama.save_web_key(KEY)
+            self.assertEqual(saved, {"configured": True, "stored": True, "environment": True, "canStore": os.name == "nt"})
+            self.assertNotIn(KEY, json.dumps(saved))
+            https.assert_not_called()
+            self.assertEqual(OllamaWebKeyVault().load(), KEY)
+            connection = https.return_value
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps({"results": [
+                {"title":"public source", "url":"https://example.com/public", "content":"public excerpt"},
+                {"title":"unexpected echo", "url":"https://example.com/echo", "content":KEY},
+            ]}).encode()
+            rows = ollama.search_web("public query")
+            https.assert_called_once_with("ollama.com", timeout=12)
+            method, path, body, headers = connection.request.call_args.args
+            self.assertEqual((method, path), ("POST", "/api/web_search"))
+            self.assertEqual(json.loads(body), {"query":"public query", "max_results":3})
+            self.assertEqual(headers["Authorization"], "Bearer " + KEY)
+            self.assertEqual(len(rows), 1)
+            self.assertNotIn(KEY, json.dumps(rows))
+            https.reset_mock()
+            removed = ollama.remove_web_key()
+            self.assertEqual(removed, {"configured": True, "stored": False, "environment": True, "canStore": os.name == "nt"})
+            https.assert_not_called()
+            ollama.search_web("another query")
+            self.assertEqual(connection.request.call_args.args[3]["Authorization"], "Bearer synthetic-environment-key")
+
+    def test_damaged_saved_key_blocks_fallback_until_removed(self):
+        self.vault._directory.mkdir(parents=True)
+        self.vault._path.write_bytes(b"invalid fixture")
+        self.assertEqual(ollama.web_key_status()["configured"], False)
+        self.assertEqual(ollama.web_key_status()["stored"], True)
+        with patch.object(ollama.http.client, "HTTPSConnection") as https:
+            with self.assertRaises(ollama.LocalModelError):
+                ollama.search_web("public query")
+            https.assert_not_called()
+            self.assertTrue(ollama.remove_web_key()["configured"])
+
+    def test_no_environment_or_saved_key_after_remove(self):
+        with patch.dict(os.environ, {"OLLAMA_API_KEY": ""}):
+            self.assertFalse(ollama.web_ready())
+            self.assertTrue(ollama.save_web_key(KEY)["configured"])
+            self.assertFalse(ollama.remove_web_key()["configured"])
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.handler = object.__new__(server.Handler)
+        self.handler.headers = Message()
+        self.handler.headers["Host"] = "127.0.0.1:8767"
+        self.handler.headers["Origin"] = "http://127.0.0.1:8767"
+        self.handler.headers["Sec-Fetch-Site"] = "same-origin"
+        self.handler.headers["Content-Type"] = "application/json"
+        self.handler._json = Mock()
+        self.handler._read_json = Mock()
+        self.result = {"configured": True, "stored": True, "environment": False, "canStore": True}
+        for patcher in (patch.object(server, "os", SimpleNamespace(name="nt")),
+                        patch.object(ollama, "save_web_key", return_value=self.result),
+                        patch.object(ollama, "remove_web_key", return_value={**self.result, "configured":False,"stored":False}),
+                        patch.object(ollama, "web_key_status", return_value=self.result)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def call(self, action, body):
+        self.handler._json.reset_mock()
+        self.handler._read_json.return_value = body
+        self.handler._ollama_web_key("/api/local-model/ollama/web-key/" + action)
+        return self.handler._json.call_args
+
+    def test_fixed_boolean_status_and_no_raw_echo(self):
+        self.assertEqual(self.call("save", {"key":KEY}).args[0], self.result)
+        ollama.save_web_key.assert_called_once_with(KEY)
+        self.handler._read_json.assert_called_with(8192)
+        ollama.web_key_status.return_value = {**self.result, "unexpected": KEY}
+        self.assertEqual(self.call("status", {}).args[0], self.result)
+        self.assertFalse(self.call("remove", {}).args[0]["stored"])
+        self.assertEqual(self.call("save", {"key":KEY, "path":"elsewhere"}).args[1], HTTPStatus.BAD_REQUEST)
+        ollama.save_web_key.assert_called_once()
+
+    def test_fixed_error_never_echoes_a_key(self):
+        ollama.save_web_key.side_effect = CredentialVaultError(KEY)
+        result = self.call("save", {"key":KEY})
+        self.assertEqual(result.args[1], HTTPStatus.BAD_REQUEST)
+        self.assertNotIn(KEY, json.dumps(result.args[0]))
+
+    def test_cross_site_and_nonwindows_saves_refused(self):
+        self.handler.headers.replace_header("Sec-Fetch-Site", "cross-site")
+        self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
+        self.handler.headers.replace_header("Sec-Fetch-Site", "same-origin")
+        self.handler.headers.replace_header("Origin", "https://example.com")
+        self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
+        self.handler.headers.replace_header("Origin", "http://127.0.0.1:8767")
+        with patch.object(server, "os", SimpleNamespace(name="posix")):
+            self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
+        ollama.save_web_key.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

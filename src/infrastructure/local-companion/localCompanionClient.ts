@@ -223,6 +223,57 @@ export function requestChatGptPlanStudySuggestions(
   });
 }
 
+export interface OllamaWebKeyStatus {
+  configured: boolean;
+  stored: boolean;
+  environment: boolean;
+  canStore: boolean;
+}
+
+export const MAX_OLLAMA_WEB_KEY_LENGTH = 4096;
+
+async function webKeyRequest(
+  action: "status" | "save" | "remove",
+  body: object,
+  signal?: AbortSignal,
+): Promise<OllamaWebKeyStatus> {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local.");
+  // A credential-bearing request must never follow a redirect, and no
+  // response-provided text is surfaced by this dedicated local endpoint.
+  const response = await fetch("/api/local-model/ollama/web-key/" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    credentials: "omit",
+    mode: "same-origin",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new LocalCompanionError("Local key setup unavailable.");
+  const value: unknown = await response.json();
+  if (!value || typeof value !== "object") throw new LocalCompanionError("Invalid local key status.");
+  const { configured, stored, environment, canStore } = value as Record<string, unknown>;
+  if (typeof configured !== "boolean" || typeof stored !== "boolean" ||
+      typeof environment !== "boolean" || typeof canStore !== "boolean") {
+    throw new LocalCompanionError("Invalid local key status.");
+  }
+  return { configured, stored, environment, canStore };
+}
+
+export function getOllamaWebKeyStatus(signal?: AbortSignal) {
+  return webKeyRequest("status", {}, signal);
+}
+
+export function saveOllamaWebKey(key: string) {
+  return webKeyRequest("save", { key });
+}
+
+export function removeOllamaWebKey() {
+  return webKeyRequest("remove", {});
+}
+
 export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) {
   const result = await localPost(`/api/local-model/${runner}/models`, {}, signal);
   if (!Array.isArray(result.models) || !result.models.every((model: unknown) => typeof model === "string")) {
