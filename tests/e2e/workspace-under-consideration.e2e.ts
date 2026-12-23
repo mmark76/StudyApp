@@ -27,8 +27,15 @@ for (const [language, viewport] of [
     await page.goto("/#/workspace-beta");
     const tools = page.locator(".studyapp-right-tools");
     const title = language === "en" ? "Under consideration" : "Υπό εξέταση";
-    const candidates = tools.getByRole("region", { name: title, exact: true });
-    await expect(candidates.getByRole("heading", { name: title })).toBeVisible();
+    const candidates = tools.locator("details.studyapp-under-consideration");
+    const disclosure = candidates.locator("summary");
+    await expect(disclosure).toHaveText(title);
+    await expect(disclosure).toBeVisible();
+    await expect(candidates.locator("ul")).toBeHidden();
+    await expect(candidates).not.toHaveAttribute("open", "");
+    await disclosure.focus();
+    await disclosure.press("Enter");
+    await expect(candidates.locator("ul")).toBeVisible();
     await expect(candidates.getByRole("listitem")).toHaveText(labels[language]);
     await expect(candidates.locator("a, button, input, select, textarea, [tabindex], [role=button], [role=link], [contenteditable]")).toHaveCount(0);
     const url = page.url();
@@ -49,5 +56,13 @@ for (const [language, viewport] of [
     await expect(dialog.locator("iframe")).toHaveAttribute("src", "/#/core-knowledge?view=goals");
     await dialog.getByRole("button", { name: language === "en" ? "Close tool" : "Κλείσιμο εργαλείου" }).click();
     await expect(candidates.getByRole("listitem")).toHaveText(labels[language]);
+    await disclosure.click();
+    await expect(candidates.locator("ul")).toBeHidden();
+    await disclosure.click();
+    await expect(candidates.locator("ul")).toBeVisible();
+    await disclosure.focus();
+    await disclosure.press("Space");
+    await expect(candidates.locator("ul")).toBeHidden();
+    await expect(active).toBeVisible();
   });
 }

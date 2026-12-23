@@ -2,9 +2,13 @@ name: Publish reviewed StudyApp release
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -12,8 +16,86 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    if: >-
+      ${{ github.repository == 'mmark76/StudyApp' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'workflow_dispatch' ||
+           (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'CI' &&
+            github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.eligibility.outputs.eligible }}
+      source_sha: ${{ steps.eligibility.outputs.source_sha }}
+      version: ${{ steps.eligibility.outputs.version }}
+    steps:
+      - name: Checkout the exact CI or manually selected main SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Decide whether reviewed version is eligible
+        id: eligibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          current="$(git -C "$GITHUB_WORKSPACE" ls-remote origin refs/heads/main | cut -f1)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ && "$current" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            [[ "$TRIGGER_RUN" =~ ^[0-9]+$ && "$TRIGGER_SHA" =~ ^[0-9a-f]{40}$ ]]
+            # A queued or stale CI run must never release a different main.
+            if [[ "$sha" != "$current" || "$sha" != "$GITHUB_SHA" || "$sha" != "$TRIGGER_SHA" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "The CI commit is no longer exact current main; skip."
+              exit 0
+            fi
+          else
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$sha" = "$current"
+            test "$sha" = "$GITHUB_SHA"
+          fi
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]
+          git -C "$GITHUB_WORKSPACE" ls-remote --tags origin "refs/tags/v$version" > "$RUNNER_TEMP/existing-tag"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/release-tags"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            previous="$(git show "$sha^1:VERSION" | tr -d '\r\n')"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN" > "$RUNNER_TEMP/trigger-ci.json"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$sha/pulls?per_page=100" --jq '.[]' | \
+              jq -s '.' > "$RUNNER_TEMP/merged-prs.json"
+            decision="$(python3 scripts/reviewed-release-gate.py auto "$sha" "$GITHUB_SHA" "$current" "$TRIGGER_SHA" "$TRIGGER_RUN" "$version" "$previous" \
+              "$RUNNER_TEMP/trigger-ci.json" "$RUNNER_TEMP/merged-prs.json" "$RUNNER_TEMP/existing-tag" "$RUNNER_TEMP/release-tags")"
+            if [[ "$decision" == skip ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "No new reviewed, unreleased version; skip."
+              exit 0
+            fi
+            test "$decision" = publish
+          else
+            # Preserve the reviewed manual fallback, including duplicate refusal.
+            test ! -s "$RUNNER_TEMP/existing-tag"
+            if grep -Fx "v$version" "$RUNNER_TEMP/release-tags"; then
+              echo "Release already exists; refusing to overwrite" >&2
+              exit 1
+            fi
+          fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   package:
-    if: github.ref == 'refs/heads/main'
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,20 +107,24 @@ jobs:
       - name: Checkout reviewed main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          ref: ${{ needs.gate.outputs.source_sha }}
           persist-credentials: true
           fetch-depth: 0
       - name: Verify reviewed main and unique version
         id: review
         env:
           GH_TOKEN: ${{ github.token }}
+          GATED_SHA: ${{ needs.gate.outputs.source_sha }}
+          GATED_VERSION: ${{ needs.gate.outputs.version }}
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
           current="$(git -C "$GITHUB_WORKSPACE" ls-remote origin refs/heads/main | cut -f1)"
           test "$sha" = "$current"
           test "$sha" = "$GITHUB_SHA"
+          test "$sha" = "$GATED_SHA"
           version="$(tr -d '\r\n' < VERSION)"
+          test "$version" = "$GATED_VERSION"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tags="$(git -C "$GITHUB_WORKSPACE" ls-remote --tags origin "refs/tags/v$version")"
           if test -n "$tags"; then
@@ -51,7 +137,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
             -f branch=main -f head_sha="$sha" -f status=completed -f per_page=100 > "$RUNNER_TEMP/ci-runs.json"
-          SOURCE_SHA="$sha" node -e 'const r=require(process.argv[1]);if(!r.workflow_runs?.some(x=>x.head_sha===process.env.SOURCE_SHA&&x.conclusion==="success"&&x.event==="push"))process.exit(1)' "$RUNNER_TEMP/ci-runs.json"
+          SOURCE_SHA="$sha" node -e 'const r=require(process.argv[1]);if(!r.workflow_runs?.some(x=>x.head_sha===process.env.SOURCE_SHA&&x.head_branch==="main"&&x.status==="completed"&&x.conclusion==="success"&&x.event==="push"&&x.path===".github/workflows/ci.yml"&&x.repository?.full_name===process.env.GITHUB_REPOSITORY&&x.head_repository?.full_name===process.env.GITHUB_REPOSITORY))process.exit(1)' "$RUNNER_TEMP/ci-runs.json"
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

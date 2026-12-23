@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
+import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { type LocalRunner, stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
@@ -101,6 +102,8 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
               : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
+          {key === "ollama" && expanded && open === "ollama" &&
+            <WorkspaceOllamaRunner onChange={providerStatus.refresh} />}
           <button type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
           <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>

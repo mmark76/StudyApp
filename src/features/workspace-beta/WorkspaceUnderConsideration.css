@@ -7,13 +7,18 @@
   font-size: var(--workspace-type-body);
   overflow-wrap: anywhere;
 }
-.studyapp-under-consideration h3 {
-  margin: 0 0 .35rem;
+.studyapp-under-consideration summary {
+  margin: 0;
+  cursor: pointer;
   font-size: var(--workspace-type-small);
   font-weight: var(--workspace-weight-heading);
 }
+.studyapp-under-consideration summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 .studyapp-under-consideration ul {
-  margin: 0;
+  margin: .35rem 0 0;
   padding-inline-start: 1.15rem;
 }
 .studyapp-under-consideration li {
