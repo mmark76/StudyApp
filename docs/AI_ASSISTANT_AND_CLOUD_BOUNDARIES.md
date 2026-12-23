@@ -354,3 +354,6 @@ are saved locally, atomically, only after review and explicit Save.
 ### Windows Local Important Terms
 
 Windows Local Important Terms is a separately confirmed action for one selected file, not a Talk Bar attachment workflow. Ollama stays local. Connected ChatGPT receives up to three bounded excerpts with title and source locations only after explicit confirmation; excerpts can include all the readable text of a short file. No web, tool use or provider fallback is enabled.
+
+
+The optional local Plugins catalogue queries Ollama and LM Studio only through existing read-only model discovery; it does not load models, start or stop external runtimes, or submit prompts. The official Writer installer lookup is separate from all AI providers and transmits no study material or credentials.

@@ -394,3 +394,26 @@ export function explainChatGptPlanReviewCard(
     body: JSON.stringify({ confirmExternalRequest: true, card, language, model }),
   });
 }
+
+export function checkWriterFolder(folder: string, signal?: AbortSignal): Promise<{ valid: true }> {
+  return request("/api/writer/check-folder", {
+    method: "POST", signal, body: JSON.stringify({ folder }),
+  });
+}
+
+export type WriterCatalogRelease = { supported: true; tag: string; digest: string };
+export async function checkWriterRelease(): Promise<WriterCatalogRelease | null> {
+  const result = await request<Record<string, unknown>>("/api/writer/catalog", {
+    method: "POST", signal: AbortSignal.timeout(140_000), body: JSON.stringify({ confirmed: true }),
+  });
+  if (result?.supported !== true || result.tag === null) return null;
+  if (typeof result.tag !== "string" || !/^v(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-alpha\.(?:0|[1-9]\d{0,8}))?$/.test(result.tag)
+    || typeof result.digest !== "string" || !/^[a-f0-9]{64}$/.test(result.digest)) throw new Error("Unverified Writer release");
+  return { supported: true, tag: result.tag, digest: result.digest };
+}
+export function installWriterRelease(release: WriterCatalogRelease): Promise<{ state: "SETUP_REQUESTED" }> {
+  return request("/api/writer/install", {
+    method: "POST", signal: AbortSignal.timeout(400_000),
+    body: JSON.stringify({ tag: release.tag, digest: release.digest, confirmed: true }),
+  });
+}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
-import { useLocalProviderStatus } from "./useLocalProviderStatus";
+import type { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { type LocalRunner, stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
@@ -10,20 +10,21 @@ interface Props {
   connection: ReturnType<typeof useLocalChatGptConnection>;
   onRemoved: (revocationUnconfirmed: boolean) => void;
   onOpenChat?: () => void;
+  providerStatus: ReturnType<typeof useLocalProviderStatus>;
+  stopState: "idle" | "stopping" | "off" | "error";
+  setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
 }
 
 type HeaderMenu = "local" | "chat" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat, providerStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [open, setOpen] = useState<HeaderMenu | null>(null);
-  const [stopState, setStopState] = useState<"idle" | "stopping" | "off" | "error">("idle");
   const root = useRef<HTMLDivElement>(null);
   const triggers = useRef<Partial<Record<HeaderMenu, HTMLButtonElement | null>>>({});
   const confirmed = localEdition && status != null;
-  const providerStatus = useLocalProviderStatus(confirmed && stopState !== "off" && stopState !== "stopping");
   const ready = Boolean(status?.connected && status.planUsageAuthorized);
   const pending = status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);

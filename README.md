@@ -347,9 +347,16 @@ validation falls back to the exact approved HTTPS destination if the setting is
 missing or changed. Vite environment variables are public configuration and
 must never contain secrets.
 
-## Writer & Translator in StudyApp Local
+## Optional plugins in StudyApp Local
 
-The Tools panel includes an optional link to a separate local Writer & Translator application. In Settings, enter and save the absolute path of the trusted Writer folder containing `Start Local Writer.bat` and `app/server.py`. The Tools button asks for confirmation and asks the local companion to start that application; it reports a start request rather than guaranteeing that a browser opened. The Writer and its Python environment must already be available. This control is disabled in the web edition. No study material is automatically sent or copied to the Writer; the user chooses any text to transfer.
+Open **⋯ → Plugins** to manage optional features without changing the core StudyApp installation.
+
+- **Writer & Translator:** Check installer retrieves the public official Writer release metadata and SHA-256 checksum only on request. Install verifies the downloaded EXE, opens its normal unsigned Windows installer after confirmation, and asks you to save its trusted application folder. The folder can also be saved in Settings. Open confirms the folder and requests launch of the separate app; a request does not guarantee installation or startup. Disable hides its shortcut without stopping or deleting the application or its texts. Removal is via the Writer's own uninstaller (if available) or Windows settings, not StudyApp.
+- **Split PDF Tool:** bundled local plugin, enabled by default for existing users. Disable hides its shortcut and prevents opening the tool, without deleting PDFs or saved split files. Enable restores it. No separate installation needed.
+- **Ollama and LM Studio:** optional external model providers. The catalogue reports local connection/model availability, not installation status, and links to official installers. Start/configure and remove them independently; StudyApp never installs, starts or removes shared model runtimes automatically.
+
+All preferences remain on this device. No study material is sent to the plugin catalogue or the Writer. A future managed-package manifest and dedicated installation directory are prerequisites for in-app removal and installation ownership.
+
 
 In Windows Local, a discreet **Update available** notice appears in the Workspace
 header when public GitHub metadata confirms a newer stable Windows release.

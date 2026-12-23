@@ -49,6 +49,12 @@ export const legalPages = {
         ],
       },
       {
+        heading: copy("Optional plugins", "Προαιρετικά πρόσθετα"),
+        paragraphs: [
+          copy("Plugin preferences and the configured Writer folder stay on this device. Checking the Writer installer contacts its official public GitHub release repository only on request, without sending study material or credentials. Opening the installer or an external download is a separate user action.", "Οι επιλογές προσθέτων και ο ρυθμισμένος φάκελος Writer παραμένουν σε αυτή τη συσκευή. Ο έλεγχος εγκαταστάτη Writer επικοινωνεί με το επίσημο δημόσιο αποθετήριο εκδόσεων GitHub μόνο κατόπιν αιτήματος, χωρίς αποστολή υλικού μελέτης ή διαπιστευτηρίων. Το άνοιγμα εγκαταστάτη ή εξωτερικής λήψης είναι ξεχωριστή ενέργεια του χρήστη."),
+        ],
+      },
+      {
         heading: copy("AI Assistant", "Βοηθός AI"),
         paragraphs: [
           copy("StudyApp AI Assistant provides a normal external link to the dedicated Custom GPT. You provide study material directly in ChatGPT; StudyApp does not read, copy or send your library or study material for this handoff.", "Ο Βοηθός AI του StudyApp παρέχει έναν κανονικό εξωτερικό σύνδεσμο προς το ειδικό Custom GPT. Προσθέτεις το υλικό μελέτης απευθείας στο ChatGPT· το StudyApp δεν διαβάζει, δεν αντιγράφει και δεν στέλνει τη βιβλιοθήκη ή το υλικό μελέτης σου για αυτή τη μετάβαση."),

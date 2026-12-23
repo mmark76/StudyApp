@@ -1,0 +1,129 @@
+import { test, expect, type Page } from "@playwright/test";
+import { openAppMenu } from "./workspace-dashboard";
+
+const connection = { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" };
+async function setup(page: Page) {
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: connection }));
+  await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+  await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ status: 503, json: { error: "not reachable" } }));
+}
+async function openPlugins(page: Page) {
+  await openAppMenu(page);
+  await page.getByRole("button", { name: "Plugins", exact: true }).click();
+  return page.getByRole("dialog", { name: "Plugins", exact: true });
+}
+
+test("plugin catalogue preserves bundled PDF and Writer preferences without installation or deletion", async ({ page }) => {
+  await setup(page);
+  let externalRequests = 0;
+  await page.route("**/api/writer/**", (route) => { externalRequests++; return route.abort(); });
+  await page.goto("/#/workspace-beta");
+  const tools = page.locator(".studyapp-right-tools");
+  await expect(tools.getByRole("button", { name: "Split PDF Tool", exact: true })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Writer & Translator", exact: true })).toBeVisible();
+  const catalog = await openPlugins(page);
+  const writer = catalog.getByRole("article", { name: "Writer & Translator" });
+  const pdf = catalog.getByRole("article", { name: "Split PDF Tool" });
+  await expect(writer.getByText("Not configured", { exact: false })).toBeVisible();
+  await expect(catalog.getByRole("article", { name: "Ollama", exact: true })).toContainText("Available");
+  await expect(catalog.getByRole("article", { name: "LM Studio", exact: true })).toContainText("Unavailable");
+  await writer.getByRole("button", { name: "Disable", exact: true }).click();
+  await pdf.getByRole("button", { name: "Disable", exact: true }).click();
+  await expect(writer).toContainText("Disabled");
+  await expect(pdf).toContainText("Disabled");
+  await catalog.getByRole("button", { name: "Close tool" }).click();
+  await expect(page.getByRole("button", { name: "Split PDF Tool", exact: true })).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: "Writer & Translator", exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(tools.getByRole("button", { name: "Writer & Translator", exact: true })).toHaveCount(0);
+  await openPlugins(page);
+  await pdf.getByRole("button", { name: "Enable", exact: true }).click();
+  await writer.getByRole("button", { name: "Enable", exact: true }).click();
+  await catalog.getByRole("button", { name: "Close tool" }).click();
+  await expect(tools.getByRole("button", { name: "Split PDF Tool", exact: true })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Writer & Translator", exact: true })).toBeVisible();
+  expect(externalRequests).toBe(0);
+});
+
+test("Writer installer only opens after an explicit checked release and confirmation", async ({ page }) => {
+  await setup(page);
+  const calls: unknown[] = [];
+  const digest = "a".repeat(64);
+  await page.route("**/api/writer/catalog", (route) => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { supported: true, tag: "v0.1.0-alpha.8", digest } });
+  });
+  await page.route("**/api/writer/install", (route) => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { state: "SETUP_REQUESTED" } });
+  });
+  await page.goto("/#/workspace-beta");
+  const catalog = await openPlugins(page);
+  expect(calls).toEqual([]);
+  await expect(catalog.getByRole("button", { name: /^Install v/ })).toHaveCount(0);
+  await catalog.getByRole("button", { name: "Check installer" }).click();
+  const install = catalog.getByRole("button", { name: "Install v0.1.0-alpha.8" });
+  await expect(install).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await install.click();
+  expect(calls).toEqual([{ confirmed: true }]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await install.click();
+  await expect(catalog.getByText(/Setup requested/)).toBeVisible();
+  expect(calls).toEqual([{ confirmed: true }, { tag: "v0.1.0-alpha.8", digest, confirmed: true }]);
+});
+
+test("Greek catalogue can be opened on a narrow screen without horizontal overflow", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("studyapp.language.v1", "el"));
+  await page.goto("/#/workspace-beta");
+  await openAppMenu(page);
+  await page.getByRole("button", { name: "Πρόσθετα", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Πρόσθετα", exact: true });
+  await expect(dialog.getByText("Ενσωματωμένο πρόσθετο", { exact: false })).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the disabled bundled PDF route stays unavailable, and enabling restores its real tool", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("pluginFixture")) {
+      localStorage.setItem("studyapp.plugin.pdf-split.disabled.v1", "true");
+      sessionStorage.setItem("pluginFixture", "yes");
+    }
+  });
+  await page.goto("/#/tools");
+  await expect(page.getByText("This plugin is disabled.", { exact: false })).toBeVisible();
+  await page.goto("/#/workspace-beta");
+  const catalog = await openPlugins(page);
+  const pdf = catalog.getByRole("article", { name: "Split PDF Tool" });
+  await pdf.getByRole("button", { name: "Enable", exact: true }).click();
+  await pdf.getByRole("button", { name: "Open Split PDF" }).click();
+  await expect(page.frameLocator('iframe[name="studyapp-workspace-info-modal"]').getByRole("heading", { name: "Split PDF Tool", exact: true })).toBeVisible();
+});
+
+test("configured Writer is checked without launch; no verified release means no Install button", async ({ page }) => {
+  await setup(page);
+  let launchRequests = 0;
+  await page.addInitScript(() => localStorage.setItem("studyapp-writer-folder", "C:\\Writer"));
+  await page.route("**/api/writer/check-folder", (route) => route.fulfill({ json: { valid: true } }));
+  await page.route("**/api/writer/catalog", (route) => route.fulfill({ json: { supported: true, tag: null } }));
+  await page.route("**/api/writer/open", (route) => { launchRequests++; return route.fulfill({ json: { state: "START_REQUESTED" } }); });
+  await page.goto("/#/workspace-beta");
+  const catalog = await openPlugins(page);
+  await expect(catalog.getByText("Folder verified", { exact: false })).toBeVisible();
+  await catalog.getByRole("button", { name: "Check installer" }).click();
+  await expect(catalog.getByText("No verified Windows installer is available.")).toBeVisible();
+  await expect(catalog.getByRole("button", { name: /^Install v/ })).toHaveCount(0);
+  expect(launchRequests).toBe(0);
+  await catalog.getByRole("button", { name: "Open Writer", exact: true }).click();
+  const writer = page.getByRole("dialog", { name: "Writer & Translator", exact: true });
+  await expect(writer.getByRole("button", { name: "Open Writer & Translator" })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await writer.getByRole("button", { name: "Open Writer & Translator" }).click();
+  await expect(writer.getByText("Writer start requested. Check your browser.")).toBeVisible();
+  expect(launchRequests).toBe(1);
+});

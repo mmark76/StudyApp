@@ -543,3 +543,8 @@ The optional Writer & Translator Tools button is available only in StudyApp Loca
 ### Windows Local Important Terms
 
 The Windows Local Important Terms action uses the selected file and sends up to three bounded excerpts to its explicitly chosen provider. Reviewed term/definition strings are stored in a new practice chapter via existing imported-unit settings; the Core Knowledge Terms view and storage model are unchanged.
+
+
+### Optional plugin catalogue (StudyApp Local)
+
+The workspace's Plugins dialog presents three plugin types: bundled PDF Split (local preference gate, enabled by default, guarded tools route), external Writer (configured trusted Windows folder, optional launch, official verified installer request), and shared external local AI runners (existing status hook, guidance and official links). Preferences use separate browser-local keys and do not modify IndexedDB. No new runtime or dependency is bundled. The Writer installer checks the official repository's published semantic version, exact installer and checksum asset URLs, bounded sizes, GitHub SHA-256 and checksum file; the companion independently re-checks before opening the normal setup UI. The catalogue never treats a setup request as completed installation. There is deliberately no in-app arbitrary-path uninstall or external runner lifecycle management. Future managed add-ons must have explicit package ownership, a dedicated data-independent location, verified manifests, rollback and removal tests. Migrate remaining study tools one at a time behind clear preferences, preserving data, manual workflows and existing access.
