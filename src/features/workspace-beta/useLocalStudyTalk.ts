@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
+import { askChatGptPlan, streamLocalTalk, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
@@ -40,6 +40,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
+  const [provisional, setProvisional] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
   const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "lm-studio": [] });
   const [chatContextDecision, setChatContextDecision] = useState<{ connectionId: string; allowed: boolean } | null>(null);
@@ -100,6 +101,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     request.current?.abort();
     request.current = null;
     setPending("");
+    setProvisional("");
   }
 
   function select(next: StudyProvider) {
@@ -123,6 +125,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   useEffect(() => {
     setPending("");
+    setProvisional("");
     return () => { request.current?.abort(); request.current = null; };
   }, [scope, enabled]);
 
@@ -206,6 +209,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     const controller = new AbortController();
     request.current = controller;
     setPending(question);
+    setProvisional("");
     setStage("answer");
     setError("");
     onAccepted();
@@ -250,10 +254,15 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         // Source-bearing and web turns are not carried forward as ordinary chat.
         const contextEligible = !files.length && !selectedPdfs && !web;
         const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
-        const result = await askLocalModel(provider, {
+        const result = await streamLocalTalk(provider, {
           model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
           ...(previous.length ? { conversationHistory: previous } : {}),
           ...(webQuery ? { webQuery, confirmWeb: true } : {}),
+        }, (delta) => {
+          if (request.current === controller && activeScope.current === scope) {
+            setProvisional((previous) => previous + delta);
+            setStage("answer");
+          }
         }, controller.signal);
         turn = { question, ...result, sampled: pdf.overview === "sampled",
           webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
@@ -288,12 +297,13 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (request.current === controller) {
         request.current = null;
         setPending("");
+        setProvisional("");
       }
     }
   }
 
   return {
-    provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
+    provider, select, composer, models, model, setModel, loading, error, pending, provisional, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
     chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady,

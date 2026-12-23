@@ -8,7 +8,7 @@ const pack = resolve(__dirname, "prepare-studyapp-local-package.mjs");
 const companionFiles = [
   "README.md", "browser_session.py", "chat_history.py", "credential_vault.py", "openai_connection.py",
   "requirements-chatgpt-plan.txt", "server.py", "writer_plugin.py", "local_update.py", "legacy_cleanup.py",
-  "launch_managed.py", "local_model.py", "studyapp_ollama.py", "managed_ollama.py", "studyapp_lm_study.py",
+  "launch_managed.py", "local_model.py", "local_stream.py", "studyapp_ollama.py", "managed_ollama.py", "studyapp_lm_study.py",
   "install-studyapp-local-launcher.ps1", "setup-chatgpt-connection.ps1",
   "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
   "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
@@ -23,7 +23,7 @@ function fixture(t) {
     "dist/templates/flashcards-template.json", ...launchers,
     ...companionFiles.map((name) => "local-companion/" + name),
     "AGENTS.md", "src/App.tsx", ".git/config", ".env",
-    "local-companion/test_local_update.py", "local-companion/test_chat_history.py", "local-companion/test_chat_history_api.py", "local-companion/test_legacy_cleanup.py", "local-companion/test_legacy_cleanup_api.py", "local-companion/test_ollama_web_key.py", "local-companion/test_managed_ollama.py", "local-companion/.chatgpt-plan-venv/secret.txt",
+    "local-companion/test_local_update.py", "local-companion/test_chat_history.py", "local-companion/test_chat_history_api.py", "local-companion/test_legacy_cleanup.py", "local-companion/test_legacy_cleanup_api.py", "local-companion/test_ollama_web_key.py", "local-companion/test_managed_ollama.py", "local-companion/test_local_stream.py", "local-companion/.chatgpt-plan-venv/secret.txt",
     "local-companion/__pycache__/server.pyc", "local-companion/Start-StudyApp-Local.bat",
     "local-companion/credentials.json", "Enable Launch Button.bat", "Disable Launch Button.bat",
   ];

@@ -23,6 +23,7 @@ import chat_history
 import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
+import local_stream
 import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
 from credential_vault import CredentialVault, CredentialVaultError
@@ -208,6 +209,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path in {"/api/local-model/ollama/stream", "/api/local-model/lm-studio/stream", "/api/local-model/stream/cancel"}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json(120_000)
+                run_id = body.pop("runId", None)
+                if not isinstance(run_id, str) or not local_stream.RUN_ID.fullmatch(run_id):
+                    raise LocalModelError("Invalid local Talk Bar run.")
+                if path.endswith("/cancel"):
+                    if body:
+                        raise LocalModelError("Invalid local Talk Bar cancellation.")
+                    local_stream.cancel(run_id)
+                    self._json({"ok": True})
+                else:
+                    local_stream.serve(self, run_id, path.split("/")[3], body)
+                return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):

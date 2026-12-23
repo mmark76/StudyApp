@@ -551,3 +551,77 @@ export async function managedOllamaAction(action: "status" | "start" | "stop", r
   }
   throw new LocalCompanionError("Invalid StudyApp Ollama state.");
 }
+
+
+// This route is specific to local Talk Bar turns. Dedicated study tools and
+// ChatGPT continue using their existing complete-response routes.
+export async function streamLocalTalk(
+  runner: LocalRunner, body: LocalStudyQuestion, onText: (delta: string) => void, signal: AbortSignal,
+): Promise<{ answer: string; sources: LocalStudySource[] }> {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local to use a local model.");
+  const runId = crypto.randomUUID().replace(/-/g, "");
+  const deadline = AbortSignal.timeout(920_000);
+  const combined = AbortSignal.any([signal, deadline]);
+  const cancel = () => {
+    void localPost("/api/local-model/stream/cancel", { runId }, AbortSignal.timeout(5000)).catch(() => {});
+  };
+  combined.addEventListener("abort", cancel, { once: true });
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let completed: { answer: string; sources: LocalStudySource[] } | undefined;
+  try {
+    combined.throwIfAborted();
+    const response = await fetch(`/api/local-model/${runner}/stream`, {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, runId }), signal: combined,
+    });
+    if (!response.ok || !response.body || !response.headers.get("Content-Type")?.includes("application/x-ndjson")) {
+      throw new LocalCompanionError("The local streaming request could not be started.");
+    }
+    reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let buffer = "", partial = "", started = false, total = 0;
+    while (!completed) {
+      const chunk = await reader.read();
+      combined.throwIfAborted();
+      if (chunk.done) throw new LocalCompanionError("The local model disconnected before completing its answer.");
+      total += chunk.value.byteLength;
+      if (total > 2_000_000) throw new LocalCompanionError("The local streaming response was too large.");
+      buffer += decoder.decode(chunk.value, { stream: true });
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        if (!line || line.length > 128_000 || completed) throw new LocalCompanionError("Invalid local streaming event.");
+        const event: unknown = JSON.parse(line);
+        if (!event || typeof event !== "object" || !("type" in event)) throw new LocalCompanionError("Invalid local streaming event.");
+        if (event.type === "start" && !started) started = true;
+        else if (!started) throw new LocalCompanionError("The local stream was not started.");
+        else if (event.type === "heartbeat") continue;
+        else if (event.type === "text" && "text" in event && typeof event.text === "string" && event.text) {
+          partial += event.text;
+          if (partial.length > 12_000) throw new LocalCompanionError("The local answer exceeded its size limit.");
+          onText(event.text);
+        } else if (event.type === "complete" && "answer" in event && typeof event.answer === "string"
+          && event.answer.trim() && event.answer === partial.trim() && "sources" in event
+          && Array.isArray(event.sources) && event.sources.every(isStudySource)) {
+          completed = { answer: event.answer, sources: event.sources };
+        } else if (event.type === "error" && "message" in event && typeof event.message === "string" && event.message.length <= 512) {
+          throw new LocalCompanionError(event.message);
+        } else throw new LocalCompanionError("Invalid local streaming event.");
+      }
+      if (buffer.length > 128_000 || (completed && buffer)) throw new LocalCompanionError("Invalid local streaming response.");
+    }
+    combined.throwIfAborted();
+    return completed;
+  } catch (failure) {
+    if (deadline.aborted && !signal.aborted) {
+      throw new LocalCompanionError("The local model did not respond within the allotted 15 minutes. Try a faster model or a shorter question.");
+    }
+    if (failure instanceof LocalCompanionError || signal.aborted) throw failure;
+    throw new LocalCompanionError("The local streaming response could not be completed.");
+  } finally {
+    combined.removeEventListener("abort", cancel);
+    if (!completed) cancel();
+    void reader?.cancel().catch(() => {});
+  }
+}

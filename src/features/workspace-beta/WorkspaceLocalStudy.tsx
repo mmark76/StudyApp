@@ -77,7 +77,7 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
   }[talk.stage];
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [talk.messages, talk.pending, talk.stage]);
+  }, [talk.messages, talk.pending, talk.stage, talk.provisional]);
 
   function userMessage(question: string, pending = false) {
     return <div className="studyapp-chat-user-row">
@@ -123,7 +123,12 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
       </div>)}
       {talk.pending && <div className="studyapp-chat-turn">
         {userMessage(talk.pending, true)}
-        <p className="studyapp-chat-pending" role="status">{stage}</p>
+        {talk.provisional && <article className="studyapp-chat-assistant" aria-label={text("Provisional answer", "Προσωρινή απάντηση")}>
+          <p className="studyapp-chat-answer">{talk.provisional}</p>
+        </article>}
+        <p className="studyapp-chat-pending" role="status">{talk.provisional
+          ? text("Generating… incomplete until finished.", "Δημιουργία… η απάντηση δεν έχει ολοκληρωθεί.")
+          : stage}</p>
       </div>}
     </div>
   </section>;

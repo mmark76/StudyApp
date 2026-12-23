@@ -1,3 +1,4 @@
+import { streamFixture } from "./localTalkStreamFixture";
 import { openLocalChat, openLocalChatMenu, openTools, openWebSearchMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
 
@@ -301,11 +302,11 @@ test("Local Talk Bar keeps Search web below the composer, with one tools scrollb
   const requests: { model: string; agent?: boolean; endpoint: string }[] = [];
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: false } }));
   await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["lm-fixture"], webReady: false } }));
-  for (const endpoint of ["**/api/local-model/ollama/ask", "**/api/local-model/lm-studio/ask", "**/api/local-model/lm-studio/study"]) {
+  for (const endpoint of ["**/api/local-model/ollama/stream", "**/api/local-model/lm-studio/stream"]) {
     await page.route(endpoint, route => {
       const body = route.request().postDataJSON();
       requests.push({ ...body, endpoint: new URL(route.request().url()).pathname });
-      return route.fulfill({ json: { answer: "Reply to " + body.message, sources: [] } });
+      return route.fulfill(streamFixture("Reply to " + body.message));
     });
   }
   await page.setViewportSize({ width: 1917, height: 900 });
@@ -341,9 +342,9 @@ test("Local Talk Bar keeps Search web below the composer, with one tools scrollb
   await page.getByRole("button", { name: "Send to LM Studio" }).click();
   await expect(page.getByText("Reply to Which files did I select?", { exact: true })).toBeVisible();
   expect(requests.map(({ model, agent, endpoint }) => ({ model, agent, endpoint }))).toEqual([
-    { model: "fixture", agent: false, endpoint: "/api/local-model/ollama/ask" },
-    { model: "lm-fixture", agent: undefined, endpoint: "/api/local-model/lm-studio/ask" },
-    { model: "lm-fixture", agent: false, endpoint: "/api/local-model/lm-studio/study" },
+    { model: "fixture", agent: false, endpoint: "/api/local-model/ollama/stream" },
+    { model: "lm-fixture", agent: false, endpoint: "/api/local-model/lm-studio/stream" },
+    { model: "lm-fixture", agent: false, endpoint: "/api/local-model/lm-studio/stream" },
   ]);
 });
 

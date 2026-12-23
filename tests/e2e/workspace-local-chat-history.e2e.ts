@@ -1,3 +1,4 @@
+import { streamFixture } from "./localTalkStreamFixture";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
@@ -51,15 +52,15 @@ async function installHistoryFixture(page: Page, initialEnabled: boolean) {
   await page.route("**/api/chatgpt-plan/models", (route) => route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
   await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
   await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
+  await page.route("**/api/local-model/ollama/stream", async (route) => {
     const request = route.request().postDataJSON();
     payloads.push(request);
-    if (request.message === "Fail") return route.fulfill({ status: 400, json: { error: "Synthetic failure" } });
+    if (request.message === "Fail") return route.fulfill({ contentType: "application/x-ndjson", body: '{"type":"start"}\n{"type":"error","message":"Synthetic failure"}\n' });
     if (request.message === "Cancel me") {
       await canceledResponseGate;
-      return route.fulfill({ json: { answer: "Canceled answer", sources: [] } }).catch(() => undefined);
+      return route.fulfill(streamFixture("Canceled answer")).catch(() => undefined);
     }
-    return route.fulfill({ json: { answer: "Answer to " + request.message, sources: [] } });
+    return route.fulfill(streamFixture("Answer to " + request.message));
   });
   await page.route("**/api/chatgpt-plan/ask", (route) => {
     const request = route.request().postDataJSON();

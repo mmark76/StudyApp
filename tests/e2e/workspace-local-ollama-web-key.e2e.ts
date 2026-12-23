@@ -1,3 +1,4 @@
+import { streamFixture, localTalkPayload } from "./localTalkStreamFixture";
 import { expect, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { openWebSearchMenu, webTest } from "./workspace-dashboard";
@@ -27,27 +28,27 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
     stored = false;
     return route.fulfill({ json: status() });
   });
-  await page.route("**/api/local-model/ollama/ask", route => {
+  await page.route("**/api/local-model/ollama/stream", route => {
     asks += 1;
-    const body = route.request().postDataJSON();
+    const body = localTalkPayload(route.request().postDataJSON());
     expect(body.message).toBe("public web query");
     expect(body.webQuery).toBe("public web query");
     expect(body.conversationHistory).toBeUndefined();
     expect(body.confirmWeb).toBe(true);
     expect(JSON.stringify(body)).not.toContain(fakeKey);
-    return route.fulfill({ json: { answer: "Web answer", sources: [] } });
+    return route.fulfill(streamFixture("Web answer"));
   });
 
-  await page.route("**/api/local-model/lm-studio/study", route => {
+  await page.route("**/api/local-model/lm-studio/stream", route => {
     asks += 1;
-    const body = route.request().postDataJSON();
+    const body = localTalkPayload(route.request().postDataJSON());
     expect(body.model).toBe("lm-fixture");
     expect(body.message).toBe("public LM query");
     expect(body.webQuery).toBe("public LM query");
     expect(body.confirmWeb).toBe(true);
     expect(body.conversationHistory).toBeUndefined();
     expect(JSON.stringify(body)).not.toContain(fakeKey);
-    return route.fulfill({ json: { answer: "LM web answer", sources: [] } });
+    return route.fulfill(streamFixture("LM web answer"));
   });
 
   await page.goto("/#/workspace-beta");
@@ -192,10 +193,10 @@ test("One Talk Bar guards web search readiness, composition and duplicate submis
   await page.route("https://ollama.com/**", route => { onlineRequests++; return route.abort(); });
   await page.route("**/api/chatgpt-plan/ask", route => { chatRequests++; return route.abort(); });
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
-  await page.route("**/api/local-model/ollama/ask", async route => {
-    requests.push(route.request().postDataJSON());
+  await page.route("**/api/local-model/ollama/stream", async route => {
+    requests.push(localTalkPayload(route.request().postDataJSON()));
     await responseGate;
-    await route.fulfill({ json: { answer: "Confirmed query answer", sources: [] } });
+    await route.fulfill(streamFixture("Confirmed query answer"));
   });
   await page.goto("/#/workspace-beta");
   const controls = page.locator(".workspace-beta-talk-bar");
@@ -261,10 +262,10 @@ test("Confirmed web search proceeds without unmatched readable PDF excerpts, whi
     embeddings.push(input);
     return route.fulfill({ json: { model: "fixture-embedding", vectors: input.map(item => item === query ? [0, 1] : [1, 0]) } });
   });
-  await page.route("**/api/local-model/ollama/ask", route => {
-    const body = route.request().postDataJSON();
+  await page.route("**/api/local-model/ollama/stream", route => {
+    const body = localTalkPayload(route.request().postDataJSON());
     asks.push(body);
-    return route.fulfill({ json: { answer: body.message === query ? "Web-only answer" : "File-grounded answer", sources: [] } });
+    return route.fulfill(streamFixture(body.message === query ? "Web-only answer" : "File-grounded answer"));
   });
   await page.goto("/#/workspace-beta");
   const bar = page.locator(".workspace-beta-talk-bar");
@@ -324,7 +325,7 @@ test("An unreadable PDF still reports its extraction error in web mode instead o
   let asks = 0;
   let embeddings = 0;
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
-  await page.route("**/api/local-model/ollama/ask", route => { asks++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/stream", route => { asks++; return route.abort(); });
   await page.route("**/api/local-model/ollama/embeddings", route => { embeddings++; return route.abort(); });
   await page.goto("/#/workspace-beta");
   const bar = page.locator(".workspace-beta-talk-bar");
