@@ -19,7 +19,7 @@ session. There is no saved index or automatic file scan. Ordinary Talk Bar reque
 Search web uses the same Talk Bar message as the online query when the user
 submits it and explicitly confirms that exact query. The web service receives
 that confirmed query and the user's API key for authentication, not their study
-files or conversation history. In Windows Local, API Keys accepts a
+files or conversation history. If the selected readable files yield no matching excerpts, a confirmed web search proceeds without those excerpts and labels the answer accordingly. Local-only questions still require relevant excerpts; extraction and indexing errors remain explicit. In Windows Local, API Keys accepts a
 password-style input once and stores it in a separate current-user DPAPI record.
 The input is cleared after submission; no raw saved key is returned, stored in
 browser storage, included in prompts or logged. A saved key takes precedence

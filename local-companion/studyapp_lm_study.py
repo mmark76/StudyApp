@@ -2,7 +2,7 @@
 import json
 import re
 
-from local_model import EMBEDDING_MODEL, LocalModelError, LocalModelTimeout, embeddings, loaded_lm_studio_models, request_runner
+from local_model import EMBEDDING_MODEL, LocalModelError, LocalModelTimeout, embeddings, loaded_lm_studio_models, remaining_talk_timeout, request_runner, talk_deadline, talk_timeout_message
 from studyapp_ollama import PLAN_TOOL, run_tool, study_messages, study_reply, study_request, web_ready
 
 
@@ -21,15 +21,15 @@ def embed(body: dict) -> dict:
     return {"model": EMBEDDING_MODEL, **result}
 
 
-def complete(model: str, messages: list[dict], *, agent: bool = False) -> dict:
+def complete(model: str, messages: list[dict], *, agent: bool = False, deadline: float | None = None) -> dict:
     payload = {"model": model, "messages": messages, "stream": False, "max_tokens": 768}
     if agent:
         payload["tools"] = [PLAN_TOOL]
         payload["tool_choice"] = "auto"
     try:
-        response = request_runner(1234, "/v1/chat/completions", payload, timeout=180)
+        response = request_runner(1234, "/v1/chat/completions", payload, timeout=remaining_talk_timeout(deadline))
     except LocalModelTimeout:
-        raise LocalModelError("LM Studio did not finish the answer in three minutes. Try a smaller model or a shorter question.") from None
+        raise LocalModelError(talk_timeout_message("LM Studio")) from None
     except LocalModelError:
         if agent:
             raise LocalModelError("LM Studio could not run the study agent. Check the server and choose a tool-capable model.") from None
@@ -74,14 +74,15 @@ def ask(body: dict) -> dict:
     if not isinstance(model, str) or model not in loaded_lm_studio_models():
         raise LocalModelError("Select a loaded conversation model in LM Studio.")
     messages, sources = study_messages(question, selected, web_query, filenames)
-    answer = complete(model, messages, agent=agent)
+    deadline = talk_deadline()
+    answer = complete(model, messages, agent=agent, deadline=deadline)
     calls = answer.get("tool_calls")
     if calls:
         if not agent:
             raise LocalModelError("Study agent is turned off.")
         normalized, results = execute_tools(calls)
         follow_up = [*messages, {"role": "assistant", "content": answer.get("content") or "", "tool_calls": normalized}, *results]
-        answer = complete(model, follow_up)
+        answer = complete(model, follow_up, deadline=deadline)
         if answer.get("tool_calls"):
             raise LocalModelError("The study agent reached its tool limit.")
     return study_reply(answer, sources, "LM Studio")

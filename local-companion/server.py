@@ -103,14 +103,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, body: dict, status: HTTPStatus = HTTPStatus.OK) -> None:
         encoded = json.dumps(body, separators=(",", ":")).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(encoded)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.end_headers()
-        self.wfile.write(encoded)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(encoded)
+        except (ConnectionAbortedError, BrokenPipeError, ConnectionResetError):
+            # The local browser can cancel or close while a model is working.
+            # Only suppress peer disconnects while writing this response.
+            self.close_connection = True
+
 
     def _html(self, body: str, status: HTTPStatus) -> None:
         encoded = body.encode("utf-8")

@@ -50,3 +50,14 @@ class LMStudioStudyTests(unittest.TestCase):
     def test_unknown_tool_cannot_run(self):
         with self.assertRaisesRegex(LocalModelError, "unsupported study tool"):
             lm.execute_tools([{"id": "one", "type": "function", "function": {"name": "unknown", "arguments": "{}"}}])
+
+
+class TalkBudgetTest(unittest.TestCase):
+    @patch.object(lm, "request_runner")
+    def test_lm_studio_study_uses_fifteen_minutes_and_reports_expiry(self, runner):
+        runner.return_value = {"choices": [{"message": {"content": "A reply"}}]}
+        self.assertEqual(lm.complete("fixture", [])["content"], "A reply")
+        self.assertEqual(runner.call_args.kwargs["timeout"], 900)
+        runner.side_effect = lm.LocalModelTimeout()
+        with self.assertRaisesRegex(lm.LocalModelError, "15 minutes"):
+            lm.complete("fixture", [])

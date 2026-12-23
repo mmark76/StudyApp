@@ -317,8 +317,20 @@ function isStudySource(value: unknown): value is LocalStudySource {
 export async function askLocalModel(runner: LocalRunner, body: LocalStudyQuestion, signal: AbortSignal) {
   const direct = runner === "lm-studio" && !body.agent && !body.passages.length && !body.webQuery && !body.selectedPdfs;
   const endpoint = `/api/local-model/${runner}/${runner === "ollama" || direct ? "ask" : "study"}`;
-  const result = await localPost(endpoint, direct ? { model: body.model, message: body.message,
-    ...(body.conversationHistory?.length ? { conversationHistory: body.conversationHistory } : {}) } : body, signal);
+  // The companion gives local inference 15 minutes. Allow a little extra
+  // for request setup and for its timeout message to reach the browser.
+  const deadline = AbortSignal.timeout(920_000);
+  let result: Awaited<ReturnType<typeof localPost>>;
+  try {
+    result = await localPost(endpoint, direct ? { model: body.model, message: body.message,
+      ...(body.conversationHistory?.length ? { conversationHistory: body.conversationHistory } : {}) } : body,
+      AbortSignal.any([signal, deadline]));
+  } catch (failure) {
+    if (deadline.aborted && !signal.aborted) {
+      throw new LocalCompanionError("The local model did not respond within the allotted 15 minutes. Try a faster model or a shorter question.");
+    }
+    throw failure;
+  }
   if (typeof result.answer !== "string" || !result.answer.trim()) throw new LocalCompanionError("The model returned no answer.");
   return { answer: result.answer, sources: Array.isArray(result.sources) ? result.sources.filter(isStudySource) : [] };
 }
