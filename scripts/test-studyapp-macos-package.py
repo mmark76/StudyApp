@@ -10,8 +10,7 @@ import stat
 import subprocess
 import sys
 import time
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from http.client import HTTPConnection
 import zipfile
 
 
@@ -39,14 +38,16 @@ def request(path: str, *, data=None, headers=None, status=200):
     fields = dict(headers or {})
     if body is not None:
         fields.setdefault("Content-Type", "application/json")
-    req = Request(ORIGIN + path, data=body, headers=fields)
+    # Use a literal loopback socket. urllib may consult the runner's system
+    # or environment proxy, which cannot reach this user's local process.
+    connection = HTTPConnection("127.0.0.1", 8767, timeout=3)
     try:
-        with urlopen(req, timeout=3) as result:
-            assert result.status == status, (path, result.status)
-            return result.read()
-    except HTTPError as error:
-        assert error.code == status, (path, error.code)
-        return error.read()
+        connection.request("POST" if body is not None else "GET", path, body=body, headers=fields)
+        result = connection.getresponse()
+        assert result.status == status, (path, result.status)
+        return result.read()
+    finally:
+        connection.close()
 
 
 def main() -> None:
@@ -74,6 +75,7 @@ def main() -> None:
     env.pop("OLLAMA_API_KEY", None)
     process = subprocess.Popen([str(launcher)], env=env, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
+    finished = False
     try:
         deadline = time.monotonic() + 30
         while True:
@@ -82,7 +84,7 @@ def main() -> None:
             try:
                 html = request("/")
                 break
-            except (OSError, URLError):
+            except OSError:
                 if time.monotonic() >= deadline:
                     raise RuntimeError("StudyApp did not bind its expected loopback endpoint.")
                 time.sleep(0.25)
@@ -117,16 +119,19 @@ def main() -> None:
         with socket.socket() as sock:
             sock.settimeout(1)
             assert sock.connect_ex(("127.0.0.1", 8767)) != 0
+        finished = True
         print("Verified native macOS bundle launch, version, platform feature gates, loopback request guards and stop.")
     finally:
         if process.poll() is None:
             # Only the directly started launcher, whose trap stops its child.
             process.terminate()
             try:
-                process.communicate(timeout=10)
+                output, _ = process.communicate(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.communicate()
+                output, _ = process.communicate()
+            if not finished:
+                print("Launcher diagnostic output:", output, file=sys.stderr)
 
 
 if __name__ == "__main__":

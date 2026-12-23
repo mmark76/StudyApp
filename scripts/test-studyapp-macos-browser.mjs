@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const origin = "http://127.0.0.1:8767";
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--no-proxy-server"] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   // This smoke test uses only the packaged localhost app, not any live model
