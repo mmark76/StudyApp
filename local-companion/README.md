@@ -3,14 +3,36 @@
 This folder belongs to the optional Windows-only **StudyApp Local** edition. It
 does not alter the browser/PWA edition.
 
-The Windows release contains `Start StudyApp Local.bat` at its top level. After
-extracting the complete ZIP, run that file directly. It serves the bundled `dist/` application only at `http://127.0.0.1:8767`. Python 3
-is the only prerequisite; the launcher creates the local virtual environment
-and opens the Local edition
-in the default browser. The application then offers an explicit connection with
-an eligible ChatGPT account. Connection approval happens in the user's browser;
-the refresh token is encrypted with Windows DPAPI and can be read only by that
-Windows user.
+For a first installation, obtain the version-matched Windows Setup EXE and
+its SHA-256 file from the authorized private GitHub release, if both are
+listed. Verify it by running `Get-FileHash -Algorithm SHA256 <path-to-EXE>`
+and comparing the hash with the checksum file. The EXE is unsigned, and Windows
+may show a SmartScreen warning. Open it yourself and select Install. Setup
+automatically creates the App folder under the actual Windows Documents folder
+(`Documents\StudyApp\App` by default). You can choose a different parent.
+The browser cannot execute the installer automatically. Setup refuses any
+existing App folder, and does not change Windows registry, Chat History/Data
+siblings, existing credentials or browser storage. It includes the same
+runtime-only payload as the portable ZIP, not the development repository.
+No additional app, Python, model, or dependency is downloaded during setup.
+
+To use the portable ZIP instead, extract the complete version-matched ZIP.
+Both editions contain `Start StudyApp Local.bat` at the package root. Run that
+file directly. It serves the bundled `dist/` application only at
+`http://127.0.0.1:8767`. Python 3 for Windows including the py launcher is
+required; the launcher creates the local virtual environment and opens the
+Local edition in the default browser. Neither Git nor Node.js is required.
+Ollama and LM Studio are optional. The application offers an explicit connection
+with an eligible ChatGPT account; the refresh token is encrypted with Windows
+DPAPI and can be read only by that Windows user.
+
+The existing in-app updater is unchanged. If it cannot access the private
+release metadata, use the authorized GitHub release and retain the previous
+installation until the replacement is checked. Setup is first-install only:
+it does not replace an existing App folder. There is no automatic uninstaller;
+after stopping StudyApp, manually retire only the App folder if needed and
+keep the sibling history/data folders and browser storage. Keep backups before
+removing anything.
 
 If starting directly and a previous StudyApp Local window still owns port 8767,
 run the adjacent `Stop StudyApp Local Server.bat` first. It stops only a process whose
@@ -81,8 +103,7 @@ system prompt. Document excerpts, web results and selected filenames are sent as
 data when used.
 
 In the header, select **Local** for server actions or **ChatGPT** for connection
-and **Open Chat**. **Download for Windows** in the header links to the official
-GitHub release. Use the separately supplied ZIP to install this private pilot.
+and **Open Chat**. **Download for Windows** in the header points to GitHub releases; private release access requires an authorized signed-in account. Use the verified setup EXE when listed or the portable ZIP.
 
 ### Ollama setup
 

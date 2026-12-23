@@ -4,12 +4,32 @@ A bilingual, local-first personal knowledge and learning application.
 
 ## Get StudyApp Local
 
-The [public website](https://studyapp.markellosecosystem.com/) is a Windows
-download and setup page, not a hosted StudyApp workspace. Download and extract
-the entire Windows ZIP, then run `Start StudyApp Local.bat` (Python 3 required).
-See the [Windows setup guide](local-companion/README.md). Local/PWA build code
-is retained; publishing the public download page does not migrate or erase
-existing browser data or change the Windows package.
+StudyApp is distributed privately. If you have repository access, open the
+[authorized GitHub releases](https://github.com/mmark76/StudyApp/releases)
+while signed in. For a release that lists both the matching
+`StudyApp-Local-Windows-Setup-v<version>.exe` and its `.sha256` file:
+
+1. Download the two assets and compare the EXE's SHA-256 with the checksum.
+2. Open the EXE yourself and choose Install. Windows may show an unsigned-app /
+   SmartScreen warning; use only the verified installer obtained from the
+   authorized release. A browser cannot silently start setup.
+3. By default setup creates `Documents\StudyApp\App` using Windows' actual
+   Documents location. No manual extraction, elevation, or registration is needed.
+4. Run `Start StudyApp Local.bat` in App, or choose the explicit launch option
+   during setup. Python 3 for Windows with the py launcher is required at runtime.
+   Git and Node.js are not needed. Ollama and LM Studio are optional and are
+   not installed automatically.
+
+If Setup is not listed for your version, or if you prefer the portable edition,
+download and extract the complete version-matched Windows ZIP and run the same
+start file. Setup never overwrites an existing App folder; use the supported
+update process instead. The existing in-app updater uses release metadata and
+may be unavailable while the repository is private; it does not request or
+embed credentials. Setup creates no uninstaller and never deletes sibling
+history/data or browser storage. Back up your study data before manually
+retiring an old app folder. Keep the Chat History/Data folders separate.
+
+See the [Windows setup guide](local-companion/README.md) for details.
 
 ## Historical production checkpoint
 

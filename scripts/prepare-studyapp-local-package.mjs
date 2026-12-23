@@ -1,15 +1,15 @@
-import { access, cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, join, relative, resolve } from "node:path";
+import { cp, lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { extname, join, relative, resolve } from "node:path";
 
 const requiredCompanionFiles = [
   "README.md",
   "browser_session.py",
+  "chat_history.py",
   "credential_vault.py",
   "openai_connection.py",
   "requirements-chatgpt-plan.txt",
   "server.py",
   "writer_plugin.py",
-  "chat_history.py",
   "local_update.py",
   "launch_managed.py",
   "local_model.py",
@@ -45,7 +45,7 @@ try {
 
 async function requireFile(path) {
   try {
-    await access(path);
+    if (!(await lstat(path)).isFile()) throw new Error("Not a regular file");
   } catch {
     throw new Error(`Required StudyApp Local package file is missing: ${relative(root, path)}`);
   }
@@ -59,18 +59,36 @@ for (const file of requiredCompanionFiles) {
   await requireFile(join(root, "local-companion", file));
 }
 
+// The distributable ZIP and installer share this runtime-only allowlist.
+const allowedDistExtensions = new Set([
+  ".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
+  ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt",
+]);
+async function runtimeDistFiles(directory) {
+  if (!(await lstat(directory)).isDirectory()) throw new Error("Invalid dist directory.");
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const source = join(directory, entry.name);
+    if (entry.name.startsWith(".") || /^(?:node_modules|src|tests?|__pycache__)$/i.test(entry.name)) {
+      throw new Error(`Unexpected development file in production dist: ${relative(root, source)}`);
+    }
+    if (entry.isDirectory()) files.push(...await runtimeDistFiles(source));
+    else if (entry.isFile() && allowedDistExtensions.has(extname(entry.name).toLowerCase())) files.push(source);
+    else throw new Error(`Unexpected production dist entry: ${relative(root, source)}`);
+  }
+  return files;
+}
+const distFiles = await runtimeDistFiles(join(root, "dist"));
 await mkdir(output, { recursive: true });
-await cp(join(root, "dist"), join(output, "dist"), { recursive: true });
-await cp(join(root, "local-companion"), join(output, "local-companion"), {
-  recursive: true,
-  filter: (source) => {
-    const name = basename(source);
-    return name !== ".chatgpt-plan-venv"
-      && name !== "__pycache__"
-      && name !== "Start-StudyApp-Local.bat"
-      && !name.endsWith(".pyc");
-  },
-});
+for (const source of distFiles) {
+  const target = join(output, relative(root, source));
+  await mkdir(resolve(target, ".."), { recursive: true });
+  await cp(source, target);
+}
+await mkdir(join(output, "local-companion"), { recursive: true });
+for (const file of requiredCompanionFiles) {
+  await cp(join(root, "local-companion", file), join(output, "local-companion", file));
+}
 await cp(join(root, "Start StudyApp Local.bat"), join(output, "Start StudyApp Local.bat"));
 await cp(join(root, "Start Ollama for StudyApp.bat"), join(output, "Start Ollama for StudyApp.bat"));
 await cp(join(root, "Stop StudyApp Local Server.bat"), join(output, "Stop StudyApp Local Server.bat"));
