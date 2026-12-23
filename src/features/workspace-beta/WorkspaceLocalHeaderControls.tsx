@@ -100,11 +100,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
 
   const serverState = stopState === "off" ? text("Off", "Κλειστός") : stopState === "stopping" ? text("Stopping…", "Διακοπή…")
     : confirmed ? text("On", "Ενεργός") : localEdition && status === undefined ? text("Checking…", "Έλεγχος…") : text("Unconfirmed", "Ανεπιβεβαίωτο");
-  const chatState = pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
+  const chatState = status?.chatGptSupported === false ? text("Unavailable", "Μη διαθέσιμο") : pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
     : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
-  const chatLabel = localEdition && !status?.connected && !pending
+  const chatLabel = localEdition && status?.chatGptSupported !== false && !status?.connected && !pending
     ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT") : "ChatGPT";
 
   return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
@@ -116,7 +116,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
       {confirmed || stopState === "off" || stopState === "stopping"
         ? <button type="button" disabled={stopBlocked || Boolean(busy) || stopState === "off" || stopState === "stopping"} onClick={stopServer}>{text("Stop server", "Διακοπή server")}</button>
-        : <p>{text("To stop the server, save your work and run Stop StudyApp Local Server.bat from the extracted folder.", "Για διακοπή του server, αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat από τον αποσυμπιεσμένο φάκελο.")}</p>}
+        : <p>{!localEdition ? text("To stop the server, save your work and run Stop StudyApp Local Server.bat from the extracted folder.", "Για διακοπή του server, αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat από τον αποσυμπιεσμένο φάκελο.") : text("To stop the server, save your work and close the local launcher window.", "Για διακοπή του server, αποθήκευσε την εργασία σου και κλείσε το τοπικό παράθυρο εκκίνησης.")}</p>}
       {stopBlocked && <p>{pending
         ? text("Finish or cancel ChatGPT approval first.", "Ολοκλήρωσε ή ακύρωσε πρώτα την έγκριση ChatGPT.")
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}

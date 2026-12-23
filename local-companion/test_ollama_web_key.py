@@ -233,7 +233,7 @@ class ApiTests(unittest.TestCase):
         self.handler.headers.replace_header("Origin", "https://example.com")
         self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
         self.handler.headers.replace_header("Origin", "http://127.0.0.1:8767")
-        with patch.object(server, "os", SimpleNamespace(name="posix")):
+        with patch.object(server, "os", SimpleNamespace(name="posix")), patch.object(ollama, "web_key_can_store", return_value=False):
             self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
         ollama.save_web_key.assert_not_called()
 

@@ -6,6 +6,7 @@ const requiredCompanionFiles = [
   "browser_session.py",
   "chat_history.py",
   "credential_vault.py",
+  "desktop_platform.py",
   "openai_connection.py",
   "requirements-chatgpt-plan.txt",
   "server.py",

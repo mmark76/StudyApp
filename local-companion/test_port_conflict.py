@@ -9,6 +9,12 @@ import server
 
 
 class PortConflictTests(unittest.TestCase):
+    def test_loopback_bind_does_not_resolve_dns(self):
+        with patch.object(socket, "getfqdn", side_effect=AssertionError("unexpected reverse DNS")):
+            with server.StudyAppLocalServer(("127.0.0.1", 0), server.Handler) as httpd:
+                self.assertEqual(httpd.server_name, "127.0.0.1")
+                self.assertGreater(httpd.server_port, 0)
+
     def test_real_unrelated_listener_is_left_running(self):
         for exclusive in (False, True):
             if exclusive and not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -33,7 +39,7 @@ class PortConflictTests(unittest.TestCase):
         message = output.getvalue()
         self.assertIn("port 8767 is in use or unavailable", message)
         self.assertIn("another application", message)
-        self.assertIn("Stop StudyApp Local Server.bat", message)
+        self.assertIn("stop it from its local app", message)
         self.assertIn("Η θύρα χρησιμοποιείται ή δεν είναι διαθέσιμη", message)
         browser.assert_not_called()
 
@@ -46,6 +52,7 @@ class PortConflictTests(unittest.TestCase):
                 fake_server.serve_forever.side_effect = lambda: events.append("serve")
                 with patch.object(server, "StudyAppLocalServer", return_value=fake_server), \
                      patch.object(server, "CONNECTION") as connection, \
+                     patch.object(server, "windows_features_supported", return_value=True), \
                      patch.dict(server.os.environ, {"STUDYAPP_LOCAL_SUPPRESS_BROWSER": "1"}), \
                      contextlib.redirect_stdout(io.StringIO()):
                     def probe():

@@ -36,8 +36,8 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
     event?.preventDefault();
     if (working.current) return;
     if (action === "remove" && !window.confirm(text(
-      "Remove the saved Ollama API key from this computer? If a Windows environment key is set, it will be used instead. This does not revoke the key at Ollama.",
-      "Να αφαιρεθεί το αποθηκευμένο κλειδί Ollama από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον Windows, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο Ollama.",
+      "Remove the saved Ollama API key from this computer? If a environment key is set, it will be used instead. This does not revoke the key at Ollama.",
+      "Να αφαιρεθεί το αποθηκευμένο κλειδί Ollama από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο Ollama.",
     ))) return;
     // No controlled React state, storage, hidden form value, or output of the
     // raw key. Clear the password input before awaiting the local request.
@@ -80,11 +80,11 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
     </div>
     {open && <form className="studyapp-talk-web-key-form" onSubmit={(event) => void change("save", event)} autoComplete="off">
       <small>{text("One Ollama web-search key works with both Ollama and LM Studio.", "Ένα κλειδί αναζήτησης Ollama λειτουργεί με Ollama και LM Studio.")}</small>
-      <small>{text("The key is protected for your Windows user and stays on this computer until used to search the web with Ollama’s online service.",
-        "Το κλειδί προστατεύεται για τον χρήστη Windows και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία Ollama.")}</small>
+      <small>{text("The key is protected in your desktop keyring and stays on this computer until used to search the web with Ollama’s online service.",
+        "Το κλειδί προστατεύεται στο keyring της συσκευής και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία Ollama.")}</small>
       {status?.stored && !status.configured && <small role="status">{text("The saved key is unavailable. Replace or remove it.", "Το αποθηκευμένο κλειδί δεν είναι διαθέσιμο. Αντικατάστησε ή αφαίρεσέ το.")}</small>}
       {status?.stored && status.configured && <small>{text("Saved key active. Paste a new key to replace it.", "Το αποθηκευμένο κλειδί είναι ενεργό. Επικόλλησε νέο κλειδί για αντικατάσταση.")}</small>}
-      {!status?.stored && status?.environment && <small>{text("Windows environment key active. Saving here overrides it.", "Ενεργό κλειδί περιβάλλοντος Windows. Η αποθήκευση εδώ έχει προτεραιότητα.")}</small>}
+      {!status?.stored && status?.environment && <small>{text("environment key active. Saving here overrides it.", "Ενεργό κλειδί περιβάλλοντος. Η αποθήκευση εδώ έχει προτεραιότητα.")}</small>}
       <label>{text("Ollama web-search API key", "Κλειδί API αναζήτησης Ollama")}
         <input ref={input} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false}
           maxLength={MAX_OLLAMA_WEB_KEY_LENGTH} disabled={busy || status?.canStore === false} />
@@ -96,9 +96,9 @@ export function WorkspaceWebSearchKey({ ready, onStatus }: {
         {status?.stored && <button className="button secondary" type="button" disabled={busy || status.canStore === false}
           onClick={() => void change("remove")}>{text("Remove saved key", "Αφαίρεση αποθηκευμένου κλειδιού")}</button>}
       </div>
-      {status?.canStore === false && <small>{text("Saving the key requires Windows Local.", "Η αποθήκευση απαιτεί το Windows Local.")}</small>}
-      <small>{text("A saved key takes precedence over OLLAMA_API_KEY. Removing it restores the Windows environment key if one exists.",
-        "Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του OLLAMA_API_KEY. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.")}</small>
+      {status?.canStore === false && <small>{text("Saving the key requires an available, unlocked desktop keyring (Windows DPAPI, Linux Secret Service or macOS Keychain).", "Η αποθήκευση απαιτεί διαθέσιμο, ξεκλείδωτο keyring (Windows DPAPI, Linux Secret Service ή macOS Keychain).")}</small>}
+      <small>{text("A saved key takes precedence over OLLAMA_API_KEY. Removing it restores the environment key if one exists.",
+        "Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του OLLAMA_API_KEY. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος, αν υπάρχει.")}</small>
     </form>}
     {!open && !notice && status?.stored && status.configured && <small>{text("Saved key active.", "Το αποθηκευμένο κλειδί είναι ενεργό.")}</small>}
     {notice && <small role="status">{notice === "saved"
