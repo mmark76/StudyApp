@@ -123,8 +123,8 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       {localEdition ? <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">{text("Open Web controls", "Έλεγχοι στη Web έκδοση")}</a>
         : <p>{text("Requires the StudyApp Windows launcher.", "Απαιτείται το πρόγραμμα εκκίνησης Windows του StudyApp.")}</p>}
     </>)}
-    {providerDisclosure("ollama", "Ollama")}
-    {providerDisclosure("lm-studio", "LM Studio")}
+    {localEdition && providerDisclosure("ollama", "Ollama")}
+    {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}

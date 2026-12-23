@@ -228,6 +228,24 @@
   line-height: 1.15;
 }
 
+/* Keep the last dashboard action at the right edge even when a wider
+   Local-only service row causes the header to wrap. This also keeps its
+   disclosure inside the viewport and prevents it covering neighbouring controls. */
+.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-provider) .workspace-beta-dashboard-menu {
+  margin-inline-start: auto;
+  flex: none;
+  position: static;
+}
+
+.workspace-beta-functional-shell.workspace-beta-phase-one>.workspace-beta-header:has(.studyapp-header-provider) .workspace-beta-dashboard-menu > .workspace-beta-info-popover {
+  position: absolute;
+  inset-block-start: calc(100% + .3rem);
+  inset-inline-end: .45rem;
+  inset-inline-start: auto;
+  width: min(330px, calc(100vw - 1.4rem));
+  max-block-size: min(65dvh, calc(100dvh - 9rem));
+}
+
 /* Multiple service buttons may wrap; keep open menus within the header. */
 @media (max-width: 1600px) {
   .studyapp-header-disclosure {

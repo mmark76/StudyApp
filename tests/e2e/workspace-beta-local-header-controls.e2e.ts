@@ -29,6 +29,8 @@ test("Web presents both controls, launches only on click, and cannot infer an Of
   const local = page.getByRole("button", { name: "Local Server · Unconfirmed" });
   await expect(local).toBeVisible();
   await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ollama ·/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^LM Studio ·/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "AI / API · Coming soon", exact: true })).toBeDisabled();
   await local.click();
   const server = page.getByRole("region", { name: "Local Server", exact: true });

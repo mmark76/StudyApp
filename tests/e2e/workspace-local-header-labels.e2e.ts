@@ -92,3 +92,29 @@ for (const invalid of ["unavailable", "draft", "prerelease", "wrong asset"] as c
     await expect(versioned).toHaveCount(0);
   });
 }
+
+test("Local status row leaves dashboard controls operable when it wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 850 });
+  await page.route(latestApi, (route) => route.fulfill({ json: verified }));
+  await page.route("**/api/chatgpt-plan/connection", (route) => route.fulfill({ json: {
+    connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user",
+  } }));
+  await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+  await page.route("**/api/local-model/lm-studio/models", (route) => route.fulfill({ status: 503, json: { error: "runner unavailable" } }));
+  await page.goto("/#/workspace-beta");
+  await expect(page.getByRole("button", { name: "Ollama · Available", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "LM Studio · Unavailable", exact: true })).toBeVisible();
+  const menu = page.locator(".workspace-beta-dashboard-menu");
+  const trigger = menu.locator(":scope > summary");
+  await trigger.click();
+  const dropdown = menu.locator(".workspace-beta-info-popover");
+  await expect(dropdown).toBeVisible();
+  const box = await dropdown.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1000);
+  await dropdown.getByRole("button", { name: "GR", exact: true }).click();
+  await trigger.press("Escape");
+  await page.getByRole("button", { name: "Επιλογές AI", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Σύγκριση επιλογών AI", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1000);
+});
