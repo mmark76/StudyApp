@@ -417,3 +417,50 @@ export function installWriterRelease(release: WriterCatalogRelease): Promise<{ s
     body: JSON.stringify({ tag: release.tag, digest: release.digest, confirmed: true }),
   });
 }
+
+export type ChatHistoryProvider = LocalRunner | "chatgpt";
+export interface ChatHistorySettings {
+  enabled: boolean;
+  baseFolder: string;
+  folder: string;
+  generation: string;
+}
+export interface SavedChatPair { id: string; question: string; answer: string }
+export interface SavedChatHistory { generation: string; turns: SavedChatPair[] }
+const historyIdPattern = /^[a-f0-9]{32}$/;
+export const CHAT_HISTORY_SETTINGS_EVENT = "studyapp.chat-history.changed.v1";
+
+function chatHistoryRequest<T>(action: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
+  return request("/api/chat-history/" + action, {
+    method: "POST", signal: signal ?? AbortSignal.timeout(10_000), body: JSON.stringify(body),
+  });
+}
+
+function validateHistorySettings(value: ChatHistorySettings): ChatHistorySettings {
+  if (typeof value.enabled !== "boolean" || typeof value.baseFolder !== "string" || typeof value.folder !== "string"
+    || typeof value.generation !== "string" || !historyIdPattern.test(value.generation)) throw new Error("Invalid local history settings.");
+  return value;
+}
+
+export async function getChatHistorySettings(signal?: AbortSignal): Promise<ChatHistorySettings> {
+  return validateHistorySettings(await chatHistoryRequest<ChatHistorySettings>("status", {}, signal));
+}
+export async function configureChatHistory(enabled: boolean, baseFolder: string): Promise<ChatHistorySettings> {
+  return validateHistorySettings(await chatHistoryRequest<ChatHistorySettings>("configure", { enabled, baseFolder, confirmed: true }));
+}
+export async function clearChatHistory(): Promise<ChatHistorySettings> {
+  return validateHistorySettings(await chatHistoryRequest<ChatHistorySettings>("clear", { confirmed: true }));
+}
+export function openChatHistoryFolder(): Promise<{ opened: true }> {
+  return chatHistoryRequest("open-folder", { confirmed: true });
+}
+export async function readChatHistory(provider: ChatHistoryProvider, connectionId?: string | null, signal?: AbortSignal): Promise<SavedChatHistory> {
+  const value = await chatHistoryRequest<SavedChatHistory>("read", { provider, connectionId: provider === "chatgpt" ? connectionId : null }, signal);
+  if (!historyIdPattern.test(value.generation) || !Array.isArray(value.turns) || value.turns.length > 200 ||
+    value.turns.some((turn) => !turn || !historyIdPattern.test(turn.id) || typeof turn.question !== "string" || typeof turn.answer !== "string"
+      || !turn.question.trim() || !turn.answer.trim() || turn.question.length > 24_000 || turn.answer.length > 120_000)) throw new Error("Invalid local history.");
+  return value;
+}
+export function appendChatHistory(provider: ChatHistoryProvider, connectionId: string | null | undefined, pair: SavedChatPair, generation: string): Promise<{ saved: boolean }> {
+  return chatHistoryRequest("append", { provider, connectionId: provider === "chatgpt" ? connectionId : null, generation, ...pair });
+}

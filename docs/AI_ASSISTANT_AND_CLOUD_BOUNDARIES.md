@@ -357,3 +357,6 @@ Windows Local Important Terms is a separately confirmed action for one selected 
 
 
 The optional local Plugins catalogue queries Ollama and LM Studio only through existing read-only model discovery; it does not load models, start or stop external runtimes, or submit prompts. The official Writer installer lookup is separate from all AI providers and transmits no study material or credentials.
+
+
+Optional local chat history is distinct from ChatGPT account history. It stores only successfully completed ordinary question/answer pairs after local opt-in in the selected Windows StudyApp data folder, not credentials, attachments, source material, web or study-tool results. The archive is readable local JSON; a redirected or synced folder can copy it online. The companion keeps provider and exact active ChatGPT connection partitions separate; restored messages are shown but never automatically replayed. Resuming a cloud conversation requires new explicit confirmation for the current session, sends no more than the existing four recent pairs and 6,000 characters, keeps `store: false` and never sends another provider or connection's archive.

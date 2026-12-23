@@ -9,6 +9,7 @@ const requiredCompanionFiles = [
   "requirements-chatgpt-plan.txt",
   "server.py",
   "writer_plugin.py",
+  "chat_history.py",
   "local_update.py",
   "launch_managed.py",
   "local_model.py",

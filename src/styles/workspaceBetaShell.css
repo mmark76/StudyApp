@@ -2729,7 +2729,8 @@ body:has(.workspace-panel-embed-shell),
   white-space: nowrap;
 }
 
-.workspace-beta-talk-bar:has(textarea:focus:placeholder-shown) > .workspace-beta-talk-hint {
+/* Keep Cancel stable when focus moves away from an empty composer during a pending request. */
+.workspace-beta-talk-bar:not([data-pending="true"]):has(textarea:focus:placeholder-shown) > .workspace-beta-talk-hint {
   position: static;
   inline-size: auto;
   block-size: auto;
