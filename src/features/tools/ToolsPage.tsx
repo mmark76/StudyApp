@@ -6,9 +6,20 @@ import {
   StorageNotice,
   storageNoticePlacements,
 } from "../../shared/components/StorageNotice";
+import { pluginEnabled } from "../workspace-beta/pluginPreferences";
+import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
 import { SplitPdfTool } from "../study-materials/SplitPdfTool";
 
 export function ToolsPage() {
+  const { text } = useLanguage();
+  if (isStudyAppLocalEdition() && !pluginEnabled("pdf-split")) return <section className="content-panel">
+    <h2>{text("Split PDF Tool", "Διαχωρισμός PDF")}</h2>
+    <p>{text("This plugin is disabled. Enable it from the StudyApp Plugins catalogue.", "Το πρόσθετο είναι απενεργοποιημένο. Ενεργοποίησέ το από τα Πρόσθετα του StudyApp.")}</p>
+  </section>;
+  return <EnabledToolsPage />;
+}
+
+function EnabledToolsPage() {
   const { text } = useLanguage();
   const localFiles = useLiveQuery(
     () => studyDatabase.studyFiles.orderBy("createdAt").reverse().toArray(),

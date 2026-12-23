@@ -367,3 +367,8 @@ The Privacy & Analytics page combines the existing disclosures without changing 
 ### Windows Local Important Terms
 
 The dedicated Windows Local Important Terms action requires a separate per-run confirmation before selected excerpts and their title and locations go to connected ChatGPT (`store: false`); it sends no original file and requests no tools or web. Ollama stays local with no external fallback. The output is treated as untrusted data and shown as plain text with validated excerpt quotes before the user can save.
+
+
+### Optional plugin catalogue
+
+Writer folder verification and install use local Host + Origin gated POST endpoints; no process starts during a folder check. Only explicitly requested metadata checks contact the fixed official Writer GitHub repository. The companion bounds metadata/checksum/download size and duration, accepts only the expected HTTPS assets and GitHub release-asset redirects, confirms the chosen published tag and SHA-256 from metadata and its exact checksum file before validating downloaded bytes and size. The installer remains unsigned and opens its visible setup UI without shell, silent install or elevation request. The catalogue does not delete Writer folders, user text, model runtimes or PDFs; disabling a bundled/Writer shortcut is a browser-local preference, not a package removal. Future managed uninstall requires explicit ownership evidence and a dedicated data-independent package directory.

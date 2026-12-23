@@ -12,6 +12,9 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { LanguageSwitcher } from "../../shared/components/LanguageSwitcher";
 import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
+import { WorkspacePlugins } from "./WorkspacePlugins";
+import { pluginEnabled, savePluginEnabled, type OptionalPlugin, pluginPreferenceKey } from "./pluginPreferences";
+import { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
 import { WorkspaceAiQuiz } from "./WorkspaceAiQuiz";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
@@ -46,7 +49,7 @@ type PhaseOnePanelWidths = [number, number, number];
 type WorkspaceInfoRoute = "/appearance" | "/ai-assistant-comparison" | "/instructions" | "/important-info" | "/local-installation-guide";
 type WorkspaceSourcePopupRoute = "/library" | "/study/theory" | "/tools" | "/summary" | "/progress";
 type WorkspaceModalRoute = WorkspaceInfoRoute | WorkspaceSourcePopupRoute;
-type WorkspaceView = "writer" | "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
+type WorkspaceView = "plugins" | "writer" | "pdf-search" | "empty" | "add-material" | "material" | "local" | "learning-goals" | "key-points" | "important-terms" | "summary" | "flashcards" | "review" | "quiz" | "progress" | "roadmap";
 
 interface PhaseOneResizeDragState {
   divider: PhaseOneDivider;
@@ -56,7 +59,7 @@ interface PhaseOneResizeDragState {
 }
 
 const workspaceTools: ReadonlyArray<{
-  id: Exclude<WorkspaceView, "writer" | "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
+  id: Exclude<WorkspaceView, "plugins" | "writer" | "roadmap" | "pdf-search" | "empty" | "add-material" | "material" | "local">;
   english: string;
   greek: string;
   icon: WorkspaceMenuIconName;
@@ -168,9 +171,31 @@ export function WorkspaceBetaPage() {
   const [latestReleaseMetadata, setLatestReleaseMetadata] = useState<unknown>(null);
   const localConnection = useLocalChatGptConnection(localEdition);
   const chatGptPlanConnection = localConnection.status;
+  const [stopState, setStopState] = useState<"idle" | "stopping" | "off" | "error">("idle");
+  const serverConfirmed = localEdition && chatGptPlanConnection != null && stopState !== "off" && stopState !== "stopping";
+  const providerStatus = useLocalProviderStatus(serverConfirmed);
+  const [writerEnabled, setWriterEnabled] = useState(() => pluginEnabled("writer"));
+  const [pdfEnabled, setPdfEnabled] = useState(() => pluginEnabled("pdf-split"));
+  function togglePlugin(id: OptionalPlugin, enabled: boolean) {
+    try {
+      savePluginEnabled(id, enabled);
+      (id === "writer" ? setWriterEnabled : setPdfEnabled)(enabled);
+      return true;
+    } catch { return false; }
+  }
+  useEffect(() => {
+    const refreshPreferences = (event: StorageEvent) => {
+      if (event.key === null || event.key === pluginPreferenceKey("writer")) setWriterEnabled(pluginEnabled("writer"));
+      if (event.key === null || event.key === pluginPreferenceKey("pdf-split")) setPdfEnabled(pluginEnabled("pdf-split"));
+    };
+    window.addEventListener("storage", refreshPreferences);
+    return () => window.removeEventListener("storage", refreshPreferences);
+  }, []);
+
   const [writerLaunchMessage, setWriterLaunchMessage] = useState("");
   const [writerLaunching, setWriterLaunching] = useState(false);
   async function launchWriter() {
+    if (!pluginEnabled("writer") || writerLaunching) return;
     let folder = "";
     try { folder = localStorage.getItem(WRITER_FOLDER_KEY) ?? ""; } catch { /* report below */ }
     if (!folder.trim()) { setWriterLaunchMessage(text("Set the Writer folder in Settings first.", "Όρισε πρώτα τον φάκελο Writer στις Ρυθμίσεις.")); return; }
@@ -320,6 +345,7 @@ export function WorkspaceBetaPage() {
   }, [infoModalRoute, releaseArchiveOpen]);
 
   function openInfoModal(route: WorkspaceModalRoute, returnFocusTarget?: HTMLElement) {
+    if (localEdition && route === "/tools" && !pluginEnabled("pdf-split")) return;
     modalReturnFocusRef.current = returnFocusTarget
       ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setInfoModalRoute(route);
@@ -705,13 +731,13 @@ export function WorkspaceBetaPage() {
             selectWorkspaceView("roadmap", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
-          <button type="button" onClick={(event) => {
+          {(!localEdition || writerEnabled) && <button type="button" onClick={(event) => {
             selectWorkspaceView("writer", event.currentTarget);
             setWriterLaunchMessage("");
             closeWorkspaceMenu(event.currentTarget);
-          }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>
+          }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>}
         </div>
-        <div className="workspace-beta-tools-availability">
+        {(!localEdition || pdfEnabled) && <div className="workspace-beta-tools-availability">
           <button className="workspace-beta-nav-link" onClick={(event) => {
             const trigger = event.currentTarget;
             const summary = trigger.closest("details")?.querySelector("summary");
@@ -720,10 +746,7 @@ export function WorkspaceBetaPage() {
           }} type="button">
             <WorkspaceMenuIcon name="split" />{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}
           </button>
-        </div>
-        <p className="workspace-beta-tools-availability">
-          <a href="https://github.com/mmark76/StudyApp/releases/download/v1.5.20/Writer-Translator-Setup.exe" title={text("Unsigned Windows setup. Save the Writer folder in StudyApp Local Settings after installation.", "Μη υπογεγραμμένος εγκαταστάτης Windows. Μετά την εγκατάσταση αποθήκευσε τον φάκελο Writer στις Ρυθμίσεις του StudyApp Local.")}><WorkspaceMenuIcon name="download" />{text("Download Writer setup", "Λήψη εγκαταστάτη Writer")}</a>
-        </p>
+        </div>}
       </div>
     );
 
@@ -766,7 +789,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger workspace-beta-header-ai-options" ref={aiOptionsTriggerRef}
@@ -777,6 +800,12 @@ export function WorkspaceBetaPage() {
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
+                {localEdition && <button type="button" onClick={(event) => {
+                  const menu = event.currentTarget.closest("details");
+                  const summary = menu?.querySelector("summary");
+                  if (menu) menu.open = false;
+                  selectWorkspaceView("plugins", summary ?? event.currentTarget);
+                }}><WorkspaceMenuIcon name="archive" />{text("Plugins", "Πρόσθετα")}</button>}
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
@@ -908,6 +937,7 @@ export function WorkspaceBetaPage() {
                   : workspaceView === "roadmap" ? text("Study Roadmaps", "Χάρτες μελέτης")
                   : workspaceView === "pdf-search" ? text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")
                   : workspaceView === "local" ? text("ChatGPT connection", "Σύνδεση ChatGPT")
+                  : workspaceView === "plugins" ? text("Plugins", "Πρόσθετα")
                   : workspaceView === "writer" ? "Writer & Translator"
                   : text("Sources and Material", "Πηγές και Υλικό")}
               </h3>
@@ -924,9 +954,14 @@ export function WorkspaceBetaPage() {
                 <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>
                 <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</button>
               </div>)
+            : workspaceView === "plugins" && localEdition ? <WorkspacePlugins
+                writerEnabled={writerEnabled} pdfEnabled={pdfEnabled} onToggle={togglePlugin}
+                serverConfirmed={serverConfirmed} providers={providerStatus}
+                onOpenWriter={() => { setWriterLaunchMessage(""); selectWorkspaceView("writer"); }}
+                onOpenPdf={() => openInfoModal("/tools")} />
             : workspaceView === "writer" ? <div className="workspace-beta-study-material">
               <p>{text("Writer & Translator is a separate Windows application. No study material is transferred.", "Ο Writer & Translator είναι ξεχωριστή εφαρμογή Windows. Δεν μεταφέρεται υλικό μελέτης.")}</p>
-              {localEdition ? <button className="button secondary" type="button" disabled={writerLaunching} onClick={() => void launchWriter()}>{text("Open Writer & Translator", "Άνοιγμα Writer & Translator")}</button>
+              {localEdition ? <button className="button secondary" type="button" disabled={writerLaunching || !writerEnabled} onClick={() => void launchWriter()}>{text("Open Writer & Translator", "Άνοιγμα Writer & Translator")}</button>
                 : <p>{text("Available in StudyApp Local for Windows.", "Διαθέσιμο στο StudyApp Local για Windows.")}</p>}
               {writerLaunchMessage && <p role="status">{writerLaunchMessage}</p>}
             </div>

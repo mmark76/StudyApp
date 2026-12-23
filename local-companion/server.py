@@ -16,6 +16,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, unquote, urlparse
 
 import local_update
+import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
@@ -28,12 +29,29 @@ PORT = 8767
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 UPDATE_LOCK = Lock()
+WRITER_INSTALLER = writer_plugin.Installer()
 UPDATE_HOME = os.environ.get("STUDYAPP_MANAGED_HOME")
 UPDATE_EXIT = 0
 CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
+
+
+def writer_folder(folder_text):
+    if not isinstance(folder_text, str) or not folder_text.strip() or len(folder_text) > 4096 or "\x00" in folder_text or folder_text.strip().startswith(("\\", "//")):
+        raise ChatGptConnectionError("Set a valid Writer folder in Settings.")
+    try:
+        folder = Path(folder_text).expanduser()
+        if not folder.is_absolute():
+            raise ChatGptConnectionError("The Writer folder must be an absolute path.")
+        folder = folder.resolve()
+        script = (folder / "app" / "server.py").resolve()
+        if not script.is_relative_to(folder) or not script.is_file() or not (folder / "Start Local Writer.bat").is_file() or not (folder / "app" / "nlg_writer.py").is_file():
+            raise ChatGptConnectionError("The selected folder does not contain the Writer application.")
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ChatGptConnectionError("The selected Writer folder is invalid.") from error
+    return folder, script
 
 
 class StudyAppLocalServer(ThreadingHTTPServer):
@@ -197,22 +215,34 @@ class Handler(BaseHTTPRequestHandler):
                     raise ChatGptConnectionError("Confirm sending the selected excerpts before creating important terms.")
                 self._json(CONNECTION.create_important_terms(body.get("passages"), body.get("language"), body.get("model")))
                 return
+            if path == "/api/writer/check-folder":
+                writer_folder(body.get("folder"))
+                self._json({"valid": True})
+                return
+            if path == "/api/writer/catalog":
+                if body.get("confirmed") is not True:
+                    raise ChatGptConnectionError("Confirm checking public Writer releases.")
+                try:
+                    self._json(WRITER_INSTALLER.status())
+                except (OSError, ValueError, writer_plugin.UpdateError):
+                    raise ChatGptConnectionError("Could not verify an official Writer release.") from None
+                return
+            if path == "/api/writer/install":
+                if body.get("confirmed") is not True:
+                    raise ChatGptConnectionError("Confirm opening the Writer installer.")
+                tag, digest = body.get("tag"), body.get("digest")
+                if not isinstance(tag, str) or not isinstance(digest, str) or len(tag) > 80 or len(digest) != 64:
+                    raise ChatGptConnectionError("Check the Writer release again.")
+                try:
+                    WRITER_INSTALLER.open_setup(tag, digest)
+                except (OSError, ValueError, writer_plugin.UpdateError):
+                    raise ChatGptConnectionError("Could not verify or open the Writer installer.") from None
+                self._json({"state": "SETUP_REQUESTED"})
+                return
             if path == "/api/writer/open":
                 if body.get("confirmed") is not True:
                     raise ChatGptConnectionError("Confirm the Writer launch.")
-                folder_text = body.get("folder")
-                if not isinstance(folder_text, str) or not folder_text.strip() or len(folder_text) > 4096 or "\x00" in folder_text:
-                    raise ChatGptConnectionError("Set a valid Writer folder in Settings.")
-                try:
-                    folder = Path(folder_text).expanduser()
-                    if not folder.is_absolute():
-                        raise ChatGptConnectionError("The Writer folder must be an absolute path.")
-                    folder = folder.resolve()
-                    script = (folder / "app" / "server.py").resolve()
-                    if not script.is_relative_to(folder) or not script.is_file() or not (folder / "Start Local Writer.bat").is_file() or not (folder / "app" / "nlg_writer.py").is_file():
-                        raise ChatGptConnectionError("The selected folder does not contain the Writer application.")
-                except (OSError, RuntimeError, ValueError) as error:
-                    raise ChatGptConnectionError("The selected Writer folder is invalid.") from error
+                folder, script = writer_folder(body.get("folder"))
                 python = shutil.which("python")
                 if not python:
                     raise ChatGptConnectionError("Python was not found for the Writer.")

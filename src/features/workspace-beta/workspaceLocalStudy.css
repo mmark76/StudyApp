@@ -720,3 +720,15 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.workspace-plugins { display: grid; gap: .75rem; min-inline-size: 0; }
+.workspace-plugins > p:empty, .workspace-plugin-card > p:empty { display: none; }
+.workspace-plugin-card {
+  display: grid; gap: .4rem; min-inline-size: 0;
+  padding: .8rem; border: 1px solid var(--slate-300); border-radius: .5rem;
+}
+.workspace-plugin-card p { margin: 0; }
+.workspace-plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.workspace-plugin-folder { display: grid; gap: .35rem; min-inline-size: 0; }
+.workspace-plugin-folder input { inline-size: 100%; min-inline-size: 0; font: inherit; }
+.workspace-plugin-folder .button { justify-self: start; }
