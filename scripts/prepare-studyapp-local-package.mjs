@@ -15,6 +15,7 @@ const requiredCompanionFiles = [
   "launch_managed.py",
   "local_model.py",
   "studyapp_ollama.py",
+  "managed_ollama.py",
   "studyapp_lm_study.py",
   "install-studyapp-local-launcher.ps1",
   "setup-chatgpt-connection.ps1",
