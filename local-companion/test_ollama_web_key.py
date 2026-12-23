@@ -238,5 +238,52 @@ class ApiTests(unittest.TestCase):
         ollama.save_web_key.assert_not_called()
 
 
+class OllamaWebSearchDiagnosticsTest(unittest.TestCase):
+    def setUp(self):
+        key = patch.object(ollama, "_web_key", return_value=KEY)
+        key.start()
+        self.addCleanup(key.stop)
+        http = patch.object(ollama.http.client, "HTTPSConnection")
+        self.connect = http.start()
+        self.addCleanup(http.stop)
+        self.connection = self.connect.return_value
+        self.response = self.connection.getresponse.return_value
+        self.response.status = 200
+
+    def test_upstream_http_status_errors_never_read_or_disclose_the_body(self):
+        for status, expected in ((401, "denied access"), (403, "denied access"), (402, "payment"),
+                                 (429, "request limit"), (408, "timed out"), (504, "timed out"),
+                                 (503, "temporarily unavailable"), (404, "rejected the request")):
+            with self.subTest(status=status):
+                self.response.status = status
+                self.response.read.return_value = KEY.encode()
+                with self.assertRaisesRegex(ollama.LocalModelError, expected) as caught:
+                    ollama.search_web("alan turing")
+                self.assertIn(f"HTTP {status}", str(caught.exception))
+                self.assertNotIn(KEY, str(caught.exception))
+        self.response.read.assert_not_called()
+
+    def test_timeout_and_network_failure_do_not_echo_transport_details(self):
+        for failure, expected in ((TimeoutError(KEY), "timed out"), (OSError(KEY), "Could not connect")):
+            with self.subTest(failure=type(failure)):
+                self.connection.getresponse.side_effect = failure
+                with self.assertRaisesRegex(ollama.LocalModelError, expected) as caught:
+                    ollama.search_web("alan turing")
+                self.assertNotIn(KEY, str(caught.exception))
+        self.assertEqual(self.connection.close.call_count, 2)
+
+    def test_null_means_no_matches_but_invalid_payloads_are_diagnosed(self):
+        self.response.read.return_value = b'{"results":null}'
+        self.assertEqual(ollama.search_web("alan turing"), [])
+        for payload in (b"not json", b"{}", b'{"results":"wrong"}'):
+            with self.subTest(payload=payload):
+                self.response.read.return_value = payload
+                with self.assertRaisesRegex(ollama.LocalModelError, "invalid"):
+                    ollama.search_web("alan turing")
+        self.response.read.return_value = b"x" * (ollama.MAX_WEB_RESPONSE + 1)
+        with self.assertRaisesRegex(ollama.LocalModelError, "oversized"):
+            ollama.search_web("alan turing")
+
+
 if __name__ == "__main__":
     unittest.main()
