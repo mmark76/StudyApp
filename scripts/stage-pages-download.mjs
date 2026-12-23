@@ -22,7 +22,7 @@ const languageCopy = {
     "README_LABEL": "README · Overview and usage",
     "INSTALL_LABEL": "Installation, startup and troubleshooting",
     "UPDATE_HEADING": "Updating to a newer version",
-    "UPDATE_STEP": "Extract the new ZIP to a separate folder and test that it starts before deleting the old folder. See the installation guide if you use the Windows launch button."
+    "UPDATE_STEP": "Extract the new ZIP to a separate folder and test that it starts before deleting the old folder. Use Start StudyApp Local.bat from the new folder."
   },
   "el": {
     "LANGUAGE": "el",
@@ -41,7 +41,7 @@ const languageCopy = {
     "README_LABEL": "README · Επισκόπηση και χρήση",
     "INSTALL_LABEL": "Εγκατάσταση, εκκίνηση και αντιμετώπιση προβλημάτων",
     "UPDATE_HEADING": "Αναβάθμιση σε νεότερη έκδοση",
-    "UPDATE_STEP": "Αποσυμπίεσε το νέο ZIP σε ξεχωριστό φάκελο και δοκίμασε την εκκίνηση πριν διαγράψεις τον παλιό φάκελο. Δες τον οδηγό εγκατάστασης αν χρησιμοποιείς το κουμπί εκκίνησης των Windows."
+    "UPDATE_STEP": "Αποσυμπίεσε το νέο ZIP σε ξεχωριστό φάκελο και δοκίμασε την εκκίνηση πριν διαγράψεις τον παλιό φάκελο. Εκτέλεσε το Start StudyApp Local.bat από τον νέο φάκελο."
   }
 };
 

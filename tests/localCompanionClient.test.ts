@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LocalChatGptPlanPage } from "../src/features/assistant/LocalChatGptPlanPage";
 import { SourcesPage } from "../src/features/sources/SourcesPage";
 import { WorkspaceLocalChat } from "../src/features/workspace-beta/WorkspaceLocalChat";
-import { askChatGptPlan, getChatGptPlanModels, isStudyAppLocalEdition, STUDYAPP_LOCAL_PROTOCOL_URL } from "../src/infrastructure/local-companion/localCompanionClient";
+import { askChatGptPlan, getChatGptPlanModels, isStudyAppLocalEdition } from "../src/infrastructure/local-companion/localCompanionClient";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -72,8 +72,8 @@ describe("StudyApp Local page", () => {
 
     expect(markup).toContain("Available in StudyApp Local");
     expect(markup).toContain("external-link flow");
-    expect(markup).toContain(`href="${STUDYAPP_LOCAL_PROTOCOL_URL}"`);
-    expect(markup).toContain("Click to open only if already installed");
+    expect(markup).not.toContain("studyapp-local://");
+    expect(markup).toContain("Start StudyApp Local.bat");
     expect(markup).not.toContain("local-chatgpt-plan-question");
     expect(markup).not.toContain("Connect with ChatGPT");
   });

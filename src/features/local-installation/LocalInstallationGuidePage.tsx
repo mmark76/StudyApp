@@ -48,17 +48,10 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
-      title: text("Enable the Web launch button (optional)", "Ενεργοποίησε την εκκίνηση από τη Web έκδοση (προαιρετικό)"),
-      description: text(
-        "Run Enable Launch Button.bat from the extracted folder. It registers studyapp-local://open for your Windows user, needs no administrator rights and connects the website's Open StudyApp Local action to this folder. Choose to open StudyApp Local when setup asks.",
-        "Εκτέλεσε το Enable Launch Button.bat από τον αποσυμπιεσμένο φάκελο. Καταχωρίζει το studyapp-local://open για τον δικό σου χρήστη Windows, δεν χρειάζεται δικαιώματα διαχειριστή και συνδέει την ενέργεια Άνοιγμα StudyApp Local του ιστοτόπου με αυτόν τον φάκελο. Επίλεξε να ανοίξει το StudyApp Local όταν σε ρωτήσει η εγκατάσταση.",
-      ),
-    },
-    {
       title: text("Start StudyApp Local", "Άνοιξε το StudyApp Local"),
       description: text(
-        "The launcher opens the Local Workspace in your default browser. The local server is available at http://127.0.0.1:8767. You can also run Start StudyApp Local.bat directly from the extracted folder.",
-        "Ο launcher ανοίγει τον Τοπικό Χώρο εργασίας στο προεπιλεγμένο πρόγραμμα περιήγησης. Ο τοπικός server είναι διαθέσιμος στη διεύθυνση http://127.0.0.1:8767. Μπορείς επίσης να εκτελέσεις απευθείας το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο.",
+        "Run Start StudyApp Local.bat directly from the extracted folder. It opens the Local Workspace in your default browser at http://127.0.0.1:8767.",
+        "Εκτέλεσε απευθείας το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο. Ανοίγει τον Τοπικό Χώρο εργασίας στον προεπιλεγμένο browser στη διεύθυνση http://127.0.0.1:8767.",
       ),
     },
     {
@@ -100,24 +93,17 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
-      title: text("Update the Web launch button (if enabled)", "Ενημέρωσε την εκκίνηση από τη Web έκδοση (αν έχει ενεργοποιηθεί)"),
-      description: text(
-        "Run Enable Launch Button.bat from the new folder. This updates the registered path to the new package; no administrator rights are required.",
-        "Εκτέλεσε το Enable Launch Button.bat από τον νέο φάκελο. Έτσι ενημερώνεται η καταχωρισμένη διαδρομή προς το νέο πακέτο· δεν απαιτούνται δικαιώματα διαχειριστή.",
-      ),
-    },
-    {
       title: text("Start and verify the new version", "Άνοιξε και έλεγξε τη νέα έκδοση"),
       description: text(
-        "Start StudyApp Local, then check the version= value in RELEASE.txt in the new folder, confirm the server opens at http://127.0.0.1:8767, check ChatGPT connection status and try basic functionality. Reconnect and approve again if needed; a previous authorization may not remain active.",
-        "Άνοιξε το StudyApp Local και έλεγξε την τιμή version= στο RELEASE.txt του νέου φακέλου. Επιβεβαίωσε ότι ανοίγει ο server στη διεύθυνση http://127.0.0.1:8767, έλεγξε την κατάσταση σύνδεσης ChatGPT και δοκίμασε τις βασικές λειτουργίες. Αν χρειάζεται, συνδέσου και ενέκρινε ξανά· η προηγούμενη εξουσιοδότηση μπορεί να μην παραμένει ενεργή.",
+        "Run Start StudyApp Local.bat, then check the version= value in RELEASE.txt in the new folder, confirm the server opens at http://127.0.0.1:8767, check ChatGPT connection status and try basic functionality. Reconnect and approve again if needed; a previous authorization may not remain active.",
+        "Εκτέλεσε το Start StudyApp Local.bat και έλεγξε την τιμή version= στο RELEASE.txt του νέου φακέλου. Επιβεβαίωσε ότι ανοίγει ο server στη διεύθυνση http://127.0.0.1:8767, έλεγξε την κατάσταση σύνδεσης ChatGPT και δοκίμασε τις βασικές λειτουργίες. Αν χρειάζεται, συνδέσου και ενέκρινε ξανά· η προηγούμενη εξουσιοδότηση μπορεί να μην παραμένει ενεργή.",
       ),
     },
     {
       title: text("Retire the previous package when ready", "Αφαίρεσε το προηγούμενο πακέτο όταν είσαι έτοιμος"),
       description: text(
-        "After successful checks, you may remove the old extracted application folder in File Explorer. Do not remove browser profile data or other personal files. The update does not automatically delete files, credentials or study data.",
-        "Μετά τους επιτυχείς ελέγχους, μπορείς να αφαιρέσεις τον παλιό φάκελο της εφαρμογής από την Εξερεύνηση αρχείων. Μην αφαιρέσεις δεδομένα προφίλ περιήγησης ή άλλα προσωπικά αρχεία. Η ενημέρωση δεν διαγράφει αυτόματα αρχεία, διαπιστευτήρια ή δεδομένα μελέτης.",
+        "After successful checks, you may remove the old extracted application folder in File Explorer. If you registered the old Web launcher, remove that registration using the previous version’s own uninstall file first. Do not remove browser profile data or other personal files. The update does not automatically delete files, credentials or study data.",
+        "Μετά τους επιτυχείς ελέγχους, μπορείς να αφαιρέσεις τον παλιό φάκελο της εφαρμογής από την Εξερεύνηση αρχείων. Αν είχες καταχωρίσει την παλιά εκκίνηση από τη Web έκδοση, κατάργησέ την πρώτα με το αρχείο απεγκατάστασης της προηγούμενης έκδοσης. Μην αφαιρέσεις δεδομένα προφίλ περιήγησης ή άλλα προσωπικά αρχεία. Η ενημέρωση δεν διαγράφει αυτόματα αρχεία, διαπιστευτήρια ή δεδομένα μελέτης.",
       ),
     },
   ];

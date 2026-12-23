@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
-import { stopStudyAppLocal, STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL, STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL } from "../../infrastructure/local-companion/localCompanionClient";
+import { stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
@@ -82,17 +82,15 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
   }}>
     {disclosure("local", text("Local AI", "Τοπικό AI"), serverState, confirmed && stopState !== "off" && stopState !== "stopping", <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
-      {!localEdition && <a href={STUDYAPP_LOCAL_START_ONLY_PROTOCOL_URL}>{text("Start server", "Εκκίνηση server")}</a>}
+      {!localEdition && <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>}
       {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
       {confirmed || stopState === "off" || stopState === "stopping"
         ? <button type="button" disabled={stopBlocked || Boolean(busy) || stopState === "off" || stopState === "stopping"} onClick={stopServer}>{text("Stop server", "Διακοπή server")}</button>
-        : <a href={STUDYAPP_LOCAL_STOP_ONLY_PROTOCOL_URL}>{text("Stop server", "Διακοπή server")}</a>}
+        : <p>{text("To stop the server, save your work and run Stop StudyApp Local Server.bat from the extracted folder.", "Για διακοπή του server, αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat από τον αποσυμπιεσμένο φάκελο.")}</p>}
       {stopBlocked && <p>{pending
         ? text("Finish or cancel ChatGPT approval first.", "Ολοκλήρωσε ή ακύρωσε πρώτα την έγκριση ChatGPT.")
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}
       {stopState === "error" && <p role="alert">{text("The stop could not be confirmed.", "Η διακοπή δεν επιβεβαιώθηκε.")}</p>}
-      {localEdition ? <a href="https://studyapp.markellosecosystem.com/#/workspace-beta" rel="noopener noreferrer" target="_blank">{text("Open Web controls", "Έλεγχοι στη Web έκδοση")}</a>
-        : <p>{text("Requires the StudyApp Windows launcher.", "Απαιτείται το πρόγραμμα εκκίνησης Windows του StudyApp.")}</p>}
     </>)}
     {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />

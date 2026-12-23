@@ -43,14 +43,13 @@ listener without clearing an existing DPAPI-protected ChatGPT authorization.
 Explicit Disconnect clears that authorization and attempts provider revocation.
 This lifecycle does not control the ChatGPT website.
 
-The optional per-user Windows launcher accepts four fixed protocol requests.
-The Workspace header uses `studyapp-local://start` and
-`studyapp-local://stop-local`. Start leaves an already verified listener
-running. Stop requires confirmation and asks the verified companion to shut
-down only when ChatGPT is disconnected and approval is not pending. The
-older `open` and `stop` entry points remain available. Web/PWA cannot read
-Local status through the launcher, and loopback Host/Origin checks still
-apply to companion lifecycle requests.
+The public website is download-only. New packages use the direct Windows
+Start/Stop batch files; the Workspace header stops the confirmed companion
+locally, only when ChatGPT is disconnected and approval is not pending.
+The legacy per-user protocol handler continues to accept its four fixed
+requests for existing registrations, but there are no new launch-button
+wrappers or protocol links in the current UI. Releases and in-app updates do
+not alter the Windows registry. Loopback Host/Origin checks remain unchanged.
 
 The **Local AI** header label covers companion/server status, not model
 readiness. The **AI / API** header pill is disabled presentation only.

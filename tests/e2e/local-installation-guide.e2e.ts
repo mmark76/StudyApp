@@ -14,6 +14,8 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
   await expect(guide.getByRole("heading", { name: "Update StudyApp Local" })).toBeVisible();
   await expect(guide.getByText("Keep this Terminal running. You can minimize it, but do not close it.")).toBeVisible();
   await expect(guide.getByText("Use Download for Windows in the header for the official GitHub release.")).toBeVisible();
+  await expect(guide.getByText("Run Start StudyApp Local.bat directly", { exact: false })).toBeVisible();
+  await expect(guide.getByText("Enable the Web launch button (optional)")).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await openAppMenu(page);
@@ -26,6 +28,8 @@ test("Workspace BETA opens the bilingual StudyApp Local installation guide", asy
   await expect(greekGuide.getByRole("heading", { name: "Ενημέρωση StudyApp Local" })).toBeVisible();
   await expect(greekGuide.getByText("Διατήρησε το παράθυρο ανοιχτό. Μπορείς να το ελαχιστοποιήσεις, αλλά όχι να το κλείσεις.")).toBeVisible();
   await expect(greekGuide.getByText("Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση στο GitHub.")).toBeVisible();
+  await expect(greekGuide.getByText("Εκτέλεσε απευθείας το Start StudyApp Local.bat", { exact: false })).toBeVisible();
+  await expect(greekGuide.getByText("Ενεργοποίησε την εκκίνηση από τη Web έκδοση (προαιρετικό)")).toHaveCount(0);
 });
 
 test("mobile Workspace menu includes the Local installation guide", async ({ page }) => {
