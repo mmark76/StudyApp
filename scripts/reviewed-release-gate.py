@@ -102,6 +102,33 @@ def classify_release_run(run, jobs, sha, run_id):
     return "publish"
 
 
+
+def classify_mirror_run(run, jobs, sha, run_id):
+    own_run(run, sha, run_id, ".github/workflows/publish-public-downloads.yml",
+            {"workflow_dispatch", "workflow_run"})
+    require(run.get("name") == "Publish public StudyApp downloads", "Unexpected public mirror workflow name")
+    require(isinstance(jobs, dict) and isinstance(jobs.get("jobs"), list), "Invalid public mirror jobs")
+    matching = [job for job in jobs["jobs"] if isinstance(job, dict) and job.get("name") == "publish"]
+    require(len(matching) == 1, "Missing or duplicate public mirror publish job")
+    job = matching[0]
+    require(job.get("status") == "completed", "Public mirror job did not complete")
+    if run["event"] == "workflow_run" and job.get("conclusion") == "skipped":
+        return "skip"
+    require(job.get("conclusion") == "success", "Public mirror job did not succeed")
+    steps = job.get("steps") or []
+    resolve = [step for step in steps if isinstance(step, dict)
+               and step.get("name") == "Resolve the exact successful private Windows release"]
+    promote = [step for step in steps if isinstance(step, dict)
+               and step.get("name") == "Publish only Windows runtime assets to the empty distribution repository"]
+    require(len(resolve) == 1 and resolve[0].get("status") == "completed"
+            and resolve[0].get("conclusion") == "success" and len(promote) == 1
+            and promote[0].get("status") == "completed", "Public mirror promotion result is not verified")
+    if run["event"] == "workflow_run" and promote[0].get("conclusion") == "skipped":
+        return "skip"
+    require(promote[0].get("conclusion") == "success", "Public mirror did not promote an actual release")
+    return "publish"
+
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -112,9 +139,10 @@ def main(args):
         result = auto_decision(source, workflow, current, trigger, int(run_id), version, previous,
                                read_json(run_file), read_json(pr_file), bool(Path(tag_file).read_text().strip()),
                                Path(releases_file).read_text().splitlines())
-    elif len(args) == 5 and args[0] == "mirror":
-        _, run_file, jobs_file, sha, run_id = args
-        result = classify_release_run(read_json(run_file), read_json(jobs_file), sha, int(run_id))
+    elif len(args) == 5 and args[0] in {"mirror", "pages"}:
+        command, run_file, jobs_file, sha, run_id = args
+        classify = classify_release_run if command == "mirror" else classify_mirror_run
+        result = classify(read_json(run_file), read_json(jobs_file), sha, int(run_id))
     else:
         raise ValueError("Invalid reviewed-release command")
     print(result)

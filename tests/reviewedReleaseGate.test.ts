@@ -45,4 +45,15 @@ describe("reviewed automatic release and manual recovery", () => {
     expect(flow).toContain("secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN");
     expect(flow).not.toContain("contents: write");
   });
+  it("only refreshes Pages after a real mirror promotion or ordinary green main CI", () => {
+    const flow = read(".github/workflows/deploy-pages.yml");
+    expect(flow).toContain("workflows: [CI, Publish public StudyApp downloads]");
+    expect(flow).toContain("github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push'");
+    expect(flow).toContain('test "$TRIGGER_NAME" = CI');
+    expect(flow).toContain("scripts/reviewed-release-gate.py pages");
+    expect(flow).toContain('echo "eligible=false" >> "$GITHUB_OUTPUT"');
+    expect(flow.match(/if: steps\.pages_gate\.outputs\.eligible == 'true'/g)).toHaveLength(3);
+    expect(flow).toContain("node scripts/public-pages-tree.mjs");
+    expect(flow).toContain("secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN");
+  });
 });

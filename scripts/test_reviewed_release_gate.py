@@ -163,5 +163,41 @@ class MirrorEligibility(unittest.TestCase):
             self.assertEqual(invoke(published_jobs()), "publish")
 
 
+
+class PagesEligibility(unittest.TestCase):
+    def fixture(self, event="workflow_run", conclusion="success"):
+        run = run_fixture(".github/workflows/publish-public-downloads.yml",
+                          "Publish public StudyApp downloads", event, RELEASE_ID)
+        jobs = {"jobs": [{"name": "publish", "status": "completed", "conclusion": "success",
+                          "steps": [
+                              {"name": "Resolve the exact successful private Windows release",
+                               "status": "completed", "conclusion": "success"},
+                              {"name": "Publish only Windows runtime assets to the empty distribution repository",
+                               "status": "completed", "conclusion": conclusion},
+                          ]}]}
+        return run, jobs
+
+    def test_real_mirror_refreshes_and_noop_skips_pages(self):
+        for event in ("workflow_dispatch", "workflow_run"):
+            run, jobs = self.fixture(event)
+            self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "publish")
+        run, jobs = self.fixture(conclusion="skipped")
+        self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "skip")
+        jobs["jobs"][0]["conclusion"] = "skipped"
+        jobs["jobs"][0]["steps"] = []
+        self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "skip")
+
+    def test_unverified_or_failed_mirror_cannot_refresh_pages(self):
+        run, jobs = self.fixture(conclusion="failure")
+        with self.assertRaises(ValueError):
+            gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID)
+        run, jobs = self.fixture("workflow_dispatch", "skipped")
+        with self.assertRaises(ValueError):
+            gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID)
+        run, jobs = self.fixture()
+        with self.assertRaises(ValueError):
+            gate.classify_mirror_run({**run, "head_repository": {"full_name": "fork/StudyApp"}}, jobs, SHA, RELEASE_ID)
+
+
 if __name__ == "__main__":
     unittest.main()
