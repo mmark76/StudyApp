@@ -37,11 +37,10 @@ import { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnectio
 import { WorkspaceAiLearningGoals } from "./WorkspaceAiLearningGoals";
 import {
   isStudyAppLocalEdition,
-  openWriterFromFolder,
-  WRITER_FOLDER_KEY,
 } from "../../infrastructure/local-companion/localCompanionClient";
 
 import { WorkspaceAiImportantTerms } from "./WorkspaceAiImportantTerms";
+import { WorkspaceWriterLauncher } from "./WorkspaceWriterLauncher";
 
 type WorkspacePanelId = "sources" | "knowledge" | "practice" | "ai";
 type PhaseOneDivider = 0 | 1;
@@ -192,23 +191,6 @@ export function WorkspaceBetaPage() {
     return () => window.removeEventListener("storage", refreshPreferences);
   }, []);
 
-  const [writerLaunchMessage, setWriterLaunchMessage] = useState("");
-  const [writerLaunching, setWriterLaunching] = useState(false);
-  async function launchWriter() {
-    if (!pluginEnabled("writer") || writerLaunching) return;
-    let folder = "";
-    try { folder = localStorage.getItem(WRITER_FOLDER_KEY) ?? ""; } catch { /* report below */ }
-    if (!folder.trim()) { setWriterLaunchMessage(text("Set the Writer folder in Settings first.", "Όρισε πρώτα τον φάκελο Writer στις Ρυθμίσεις.")); return; }
-    if (!window.confirm(text(`Open the Writer from this trusted folder?\n${folder}`, `Να ανοίξει ο Writer από αυτόν τον έμπιστο φάκελο;\n${folder}`))) return;
-    setWriterLaunching(true); setWriterLaunchMessage("");
-    try {
-      await openWriterFromFolder(folder);
-      setWriterLaunchMessage(text("Writer start requested. Check your browser.", "Ζητήθηκε η εκκίνηση του Writer. Έλεγξε τον browser."));
-      return true;
-    } catch {
-      setWriterLaunchMessage(text("Could not start Writer. Check its folder and Python installation.", "Δεν ήταν δυνατή η εκκίνηση. Έλεγξε τον φάκελο Writer και το Python."));
-    } finally { setWriterLaunching(false); }
-  }
   const [toolSource, setToolSource] = useState<File | null>(null);
   const [toolMode, setToolMode] = useState<"manual" | "ai" | null>(null);
   const summaryAction = useRef<WorkspaceAiSummaryAction>(null);
@@ -738,7 +720,6 @@ export function WorkspaceBetaPage() {
           }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
           {(!localEdition || writerEnabled) && <button type="button" onClick={(event) => {
             selectWorkspaceView("writer", event.currentTarget);
-            setWriterLaunchMessage("");
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>}
         </div>
@@ -960,13 +941,12 @@ export function WorkspaceBetaPage() {
             : workspaceView === "plugins" && localEdition ? <WorkspacePlugins
                 writerEnabled={writerEnabled} pdfEnabled={pdfEnabled} onToggle={togglePlugin}
                 serverConfirmed={serverConfirmed} providers={providerStatus}
-                onOpenWriter={() => { setWriterLaunchMessage(""); selectWorkspaceView("writer"); }}
+                onOpenWriter={() => selectWorkspaceView("writer")}
                 onOpenPdf={() => openInfoModal("/tools")} />
             : workspaceView === "writer" ? <div className="workspace-beta-study-material">
               <p>{text("Writer & Translator is a separate Windows application. No study material is transferred.", "Ο Writer & Translator είναι ξεχωριστή εφαρμογή Windows. Δεν μεταφέρεται υλικό μελέτης.")}</p>
-              {localEdition ? <button className="button secondary" type="button" disabled={writerLaunching || !writerEnabled} onClick={() => void launchWriter()}>{text("Open Writer & Translator", "Άνοιγμα Writer & Translator")}</button>
+              {localEdition ? <WorkspaceWriterLauncher enabled={writerEnabled} />
                 : <p>{text("Available in StudyApp Local for Windows.", "Διαθέσιμο στο StudyApp Local για Windows.")}</p>}
-              {writerLaunchMessage && <p role="status">{writerLaunchMessage}</p>}
             </div>
             : workspaceView === "pdf-search" ? (localEdition ? <WorkspacePdfSearch />
               : <p>{text("This search uses LM Studio in StudyApp Local for Windows.", "Η αναζήτηση χρησιμοποιεί το LM Studio στο StudyApp Local για Windows.")}</p>)

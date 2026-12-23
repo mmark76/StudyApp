@@ -20,7 +20,7 @@ the bounded study session planner only when Study mode is enabled. Selecting
 Search web and entering a separate query authorizes sending that query to
 Ollama's HTTPS web service when the message is submitted. The web service
 receives that query and the user's API key for authentication, not their study
-files or ordinary local question. In Windows Local, Paste API key accepts a
+files or ordinary local question. In Windows Local, API Keys accepts a
 password-style input once and stores it in a separate current-user DPAPI record.
 The input is cleared after submission; no raw saved key is returned, stored in
 browser storage, included in prompts or logged. A saved key takes precedence

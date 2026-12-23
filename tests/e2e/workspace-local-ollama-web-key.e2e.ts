@@ -3,11 +3,12 @@ import { webTest } from "./workspace-dashboard";
 
 const fakeKey = "synthetic-web-key-for-test-only";
 
-test("Save the masked Ollama key once, use explicit web query, reload and remove locally", async ({ page }) => {
+test("Save the masked Ollama key once, use both local providers, reload and remove locally", async ({ page }) => {
   let stored = false, saves = 0, removes = 0, asks = 0, onlineRequests = 0;
   const status = () => ({ configured: stored, stored, environment: false, canStore: true });
   await page.route("https://ollama.com/**", route => { onlineRequests += 1; return route.abort(); });
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: stored } }));
+  await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["lm-fixture"], webReady: stored } }));
   await page.route("**/api/local-model/ollama/web-key/status", route => {
     expect(route.request().method()).toBe("POST");
     expect(route.request().postDataJSON()).toEqual({});
@@ -34,12 +35,26 @@ test("Save the masked Ollama key once, use explicit web query, reload and remove
     return route.fulfill({ json: { answer: "Web answer", sources: [] } });
   });
 
+  await page.route("**/api/local-model/lm-studio/study", route => {
+    asks += 1;
+    const body = route.request().postDataJSON();
+    expect(body.model).toBe("lm-fixture");
+    expect(body.message).toBe("Private LM question");
+    expect(body.webQuery).toBe("public LM query");
+    expect(body.confirmWeb).toBe(true);
+    expect(body.conversationHistory).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(fakeKey);
+    return route.fulfill({ json: { answer: "LM web answer", sources: [] } });
+  });
+
   await page.goto("/#/workspace-beta");
   const tools = page.locator(".studyapp-left-tools");
   const web = tools.getByRole("checkbox", { name: "Search web" });
   await expect(web).toBeDisabled();
+  await expect(tools.getByText("Search web requires an Ollama API key.", { exact: true })).toBeVisible();
   await page.getByLabel("Model", { exact: true }).selectOption("fixture");
-  await tools.getByRole("button", { name: "Paste API key" }).click();
+  await tools.getByRole("button", { name: "API Keys" }).click();
+  await expect(tools.getByText("One Ollama web-search key works with both Ollama and LM Studio.", { exact: true })).toBeVisible();
   const key = tools.getByLabel("Ollama web-search API key", { exact: true });
   await expect(key).toHaveAttribute("type", "password");
   await key.fill(fakeKey);
@@ -58,7 +73,7 @@ test("Save the masked Ollama key once, use explicit web query, reload and remove
   await page.reload();
   await expect(web).toBeEnabled();
   await expect(web).not.toBeChecked();
-  await tools.getByRole("button", { name: "Manage API key" }).click();
+  await tools.getByRole("button", { name: "API Keys" }).click();
   await expect(key).toHaveValue("");
   expect(saves).toBe(1);
   await tools.getByRole("button", { name: "Close key settings" }).click();
@@ -75,13 +90,30 @@ test("Save the masked Ollama key once, use explicit web query, reload and remove
   expect(asks).toBe(1);
   expect(onlineRequests).toBe(0); // Browser never talks to Ollama's web service directly.
 
-  await tools.getByRole("button", { name: "Manage API key" }).click();
+  await page.getByLabel("AI provider").selectOption("lm-studio");
+  await page.getByLabel("Model", { exact: true }).selectOption("lm-fixture");
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
+  await web.check();
+  await composer.fill("Private LM question");
+  const lmSend = page.getByRole("button", { name: "Send to LM Studio" });
+  await expect(lmSend).toBeDisabled();
+  await tools.getByLabel("Query sent to Ollama web search").fill("public LM query");
+  await lmSend.click();
+  await expect(page.getByText("LM web answer", { exact: true })).toBeVisible();
+  expect(asks).toBe(2);
+  expect(saves).toBe(1);
+  expect(onlineRequests).toBe(0);
+  await tools.getByRole("button", { name: "API Keys" }).click();
   page.once("dialog", dialog => dialog.accept());
   await tools.getByRole("button", { name: "Remove saved key" }).click();
   await expect(tools.getByText("Saved key removed.", { exact: true })).toBeVisible();
   await expect(web).toBeDisabled();
   await expect(web).not.toBeChecked();
   expect(removes).toBe(1);
+  await expect(tools.getByText("Search web requires an Ollama API key.", { exact: true })).toBeVisible();
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await expect(web).toBeDisabled();
   await page.reload();
   await expect(web).toBeDisabled();
 });
@@ -90,6 +122,6 @@ webTest("browser/PWA never shows or contacts the Windows key vault", async ({ pa
   let calls = 0;
   await page.route("**/api/local-model/ollama/web-key/**", route => { calls += 1; return route.abort(); });
   await page.goto("/#/workspace-beta");
-  await expect(page.getByRole("button", { name: "Paste API key" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "API Keys" })).toHaveCount(0);
   expect(calls).toBe(0);
 });

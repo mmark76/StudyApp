@@ -64,7 +64,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     try {
       const result = await installWriterRelease(release);
       if (result.state !== "SETUP_REQUESTED") throw new Error("Unexpected setup response");
-      setMessage(text("Setup requested. Finish the Windows installer and save its folder below.", "Ζητήθηκε ο εγκαταστάτης. Ολοκλήρωσε την εγκατάσταση Windows και αποθήκευσε τον φάκελό της παρακάτω."));
+      setMessage(text("Setup requested. Finish the Windows installer, then use Open Writer to find its default folder or enter your chosen folder.", "Ζητήθηκε ο εγκαταστάτης. Ολοκλήρωσε την εγκατάσταση Windows και επίλεξε Άνοιγμα Writer για εύρεση του προεπιλεγμένου φακέλου ή πληκτρολόγησε τη διαδρομή που επέλεξες."));
     } catch {
       setRelease(null);
       setMessage(text("Could not verify or open the installer. Check releases again.", "Δεν επαληθεύτηκε ή δεν άνοιξε ο εγκαταστάτης. Έλεγξε ξανά τις εκδόσεις."));
@@ -110,7 +110,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
       <p>{text("Write and translate locally. Disable hides the shortcut and keeps your installation and files.", "Σύνταξη και μετάφραση τοπικά. Η απενεργοποίηση κρύβει τη συντόμευση και διατηρεί την εγκατάσταση και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
         <button className="button secondary" type="button" disabled={busy !== null} onClick={() => toggle("writer", !writerEnabled)}>{writerEnabled ? text("Disable", "Απενεργοποίηση") : text("Enable", "Ενεργοποίηση")}</button>
-        {writerEnabled && folderState === "valid" && <button className="button secondary" type="button" onClick={onOpenWriter}>{text("Open Writer", "Άνοιγμα Writer")}</button>}
+        {writerEnabled && <button className="button secondary" type="button" onClick={onOpenWriter}>{text("Open Writer", "Άνοιγμα Writer")}</button>}
         {writerEnabled && serverConfirmed && <button className="button secondary" type="button" disabled={busy !== null} onClick={() => void checkRelease()}>{busy === "checking" ? text("Checking…", "Έλεγχος…") : text("Check installer", "Έλεγχος εγκαταστάτη")}</button>}
         {writerEnabled && serverConfirmed && release && <button className="button secondary" type="button" disabled={busy !== null} onClick={() => void install()}>{busy === "installing" ? text("Verifying installer…", "Επαλήθευση εγκαταστάτη…") : text(`Install ${release.tag}`, `Εγκατάσταση ${release.tag}`)}</button>}
       </div>
