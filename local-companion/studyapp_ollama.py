@@ -8,12 +8,12 @@ from threading import RLock
 from urllib.parse import urlsplit
 
 from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages
-from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
+from credential_vault import CredentialVaultError, create_ollama_web_key_vault, normalize_web_key
 
 LOCAL_PORTS = (11435, 11434)
 EMBED_MODELS = ("bge-m3", "embeddinggemma", "nomic-embed-text")
 MAX_WEB_RESPONSE = 512_000
-WEB_KEY_VAULT = OllamaWebKeyVault()
+WEB_KEY_VAULT = create_ollama_web_key_vault()
 WEB_KEY_LOCK = RLock()
 MODEL_NAME = re.compile(r"[A-Za-z0-9._/-]+(?::[A-Za-z0-9._-]+)?\Z")
 PLAN_TOOL = {
@@ -160,6 +160,10 @@ def _web_key() -> str:
         return _environment_key()
 
 
+def web_key_can_store() -> bool:
+    return bool(getattr(WEB_KEY_VAULT, "available", lambda: os.name == "nt")())
+
+
 def web_key_status() -> dict:
     with WEB_KEY_LOCK:
         try:
@@ -167,7 +171,7 @@ def web_key_status() -> dict:
         except (OSError, CredentialVaultError):
             stored = True  # Fail closed on an unverifiable saved record.
         return {"configured": bool(_web_key()), "stored": stored,
-                "environment": bool(_environment_key()), "canStore": os.name == "nt"}
+                "environment": bool(_environment_key()), "canStore": web_key_can_store()}
 
 
 def save_web_key(value: object) -> dict:
