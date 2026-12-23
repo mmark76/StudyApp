@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
-const releasesApi = "https://api.github.com/repos/mmark76/StudyApp/releases?per_page=100";
+const releasesApi = "https://api.github.com/repos/mmark76/StudyApp-Releases/releases?per_page=100";
 
 interface ReleaseArchiveItem {
   tag: string;
@@ -18,6 +18,7 @@ export function getOfficialZipRelease(value: unknown): ReleaseArchiveItem | null
   if (release.draft === true || release.prerelease === true || !Array.isArray(assets)) return null;
 
   const filenames = [
+    `StudyApp-Local-Windows-Stable-${tag}.zip`,
     `StudyApp-Local-Windows-${tag}.zip`,
     `StudyApp-${tag}.zip`,
   ];
@@ -25,7 +26,7 @@ export function getOfficialZipRelease(value: unknown): ReleaseArchiveItem | null
     if (!asset || typeof asset !== "object") return false;
     const fields = asset as Record<string, unknown>;
     return fields.name === candidate
-      && fields.browser_download_url === `https://github.com/mmark76/StudyApp/releases/download/${tag}/${candidate}`;
+      && fields.browser_download_url === `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${candidate}`;
   }));
   if (!filename) return null;
 
@@ -35,7 +36,7 @@ export function getOfficialZipRelease(value: unknown): ReleaseArchiveItem | null
     commit: typeof targetCommitish === "string" && /^[0-9a-f]{7,40}$/iu.test(targetCommitish)
       ? targetCommitish.slice(0, 7)
       : null,
-    zipUrl: `https://github.com/mmark76/StudyApp/releases/download/${tag}/${filename}`,
+    zipUrl: `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${filename}`,
   };
 }
 
@@ -51,6 +52,7 @@ export function WorkspaceReleaseArchive() {
         const response = await fetch(releasesApi, {
           signal: controller.signal,
           headers: { Accept: "application/vnd.github+json" },
+          credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-cache",
         });
         if (!response.ok) throw new Error("GitHub releases are unavailable");
         const payload: unknown = await response.json();

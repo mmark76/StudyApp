@@ -1,0 +1,135 @@
+name: Publish public StudyApp downloads
+
+on:
+  workflow_run:
+    workflows: [Publish reviewed StudyApp release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Retry only an already reviewed private Windows release (vX.Y.Z)"
+        required: true
+        type: string
+
+# This workflow cannot write to the private source repository. The scoped
+# public-repository credential is exposed only to the final promotion step.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: studyapp-public-downloads
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      ${{ github.repository == 'mmark76/StudyApp' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'workflow_dispatch' ||
+           (github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event == 'workflow_dispatch' &&
+            github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted private workflow and verification code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Resolve the exact successful private Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.version_tag }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/public-windows-assets"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            [[ "$TRIGGER_RUN" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN" > "$RUNNER_TEMP/private-run.json"
+            sha="$(jq -er '.head_sha' "$RUNNER_TEMP/private-run.json")"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            version="$(gh api --method GET "repos/$GITHUB_REPOSITORY/contents/VERSION" -f ref="$sha" --jq .content | base64 -d | tr -d '\r\n')"
+            tag="v$version"
+            run="$TRIGGER_RUN"
+          else
+            tag="$REQUESTED_TAG"
+            [[ "$tag" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]
+            sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs" \
+              -f head_sha="$sha" -f branch=main -f status=completed -f per_page=100 > "$RUNNER_TEMP/private-runs.json"
+            run="$(jq -er --arg sha "$sha" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success" and .event == "workflow_dispatch")] | .[0].id' "$RUNNER_TEMP/private-runs.json")"
+            [[ "$run" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$RUNNER_TEMP/private-run.json"
+          fi
+          [[ "$tag" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]
+          jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success" and .path == ".github/workflows/release.yml"' "$RUNNER_TEMP/private-run.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" | jq -e --arg sha "$sha" '.object.type == "commit" and .object.sha == $sha' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" > "$RUNNER_TEMP/private-jobs.json"
+          jq -e 'any(.jobs[]; .name == "windows-installer" and .conclusion == "success" and
+            any(.steps[]; .name == "Build and verify Windows setup using the exact reviewed release ZIP" and .conclusion == "success")) and
+            any(.jobs[]; .name == "publish" and .conclusion == "success")' "$RUNNER_TEMP/private-jobs.json" >/dev/null
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$sha" -f branch=main -f status=completed -f per_page=100 | \
+            jq -e --arg sha "$sha" 'any(.workflow_runs[]; .head_sha == $sha and .event == "push" and .conclusion == "success")' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/private-release.json"
+          zip="StudyApp-Local-Windows-Stable-$tag.zip"
+          setup="StudyApp-Local-Windows-Setup-$tag.exe"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$zip" --pattern "$zip.sha256" --pattern "$setup" --pattern "$setup.sha256" \
+            --dir "$RUNNER_TEMP/public-windows-assets"
+          python3 scripts/verify-public-release.py private "$RUNNER_TEMP/private-release.json" "$RUNNER_TEMP/public-windows-assets" "$tag" "$sha"
+          echo "PUBLIC_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "REVIEWED_SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+      - name: Publish only Windows runtime assets to the empty distribution repository
+        env:
+          GH_TOKEN: ${{ secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Configure STUDYAPP_PUBLIC_RELEASE_TOKEN." >&2; exit 1; }
+          repo="mmark76/StudyApp-Releases"
+          tag="$PUBLIC_RELEASE_TAG"
+          gh api "repos/$repo" | jq -e --arg repo "$repo" '.full_name == $repo and .private == false and .default_branch == "main"' >/dev/null
+          target="$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          # The auto-generated public release source archive must be just a
+          # README, never a copy of the private repository or its history.
+          tree="$(gh api "repos/$repo/git/commits/$target" --jq '.tree.sha')"
+          gh api "repos/$repo/git/trees/$tree?recursive=1" | jq -e '.truncated == false and (.tree | length) == 1 and .tree[0].path == "README.md" and .tree[0].type == "blob"' >/dev/null
+          gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/public-release-tags"
+          if grep -Fx "$tag" "$RUNNER_TEMP/public-release-tags"; then
+            echo "Public release/draft already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh api "repos/$repo/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)' >/dev/null
+          python3 - "$tag" "$RUNNER_TEMP/public-release-tags" <<'PY'
+          import re, sys
+          from pathlib import Path
+          def version(tag):
+              assert re.fullmatch(r"v(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})", tag)
+              return tuple(map(int, tag[1:].split(".")))
+          current = version(sys.argv[1])
+          for old in Path(sys.argv[2]).read_text().splitlines():
+              if old.strip() and version(old) >= current:
+                  raise SystemExit("Cannot promote a non-newer public release.")
+          PY
+          zip="StudyApp-Local-Windows-Stable-$tag.zip"
+          setup="StudyApp-Local-Windows-Setup-$tag.exe"
+          directory="$RUNNER_TEMP/public-windows-assets"
+          gh release create "$tag" "$directory/$zip" "$directory/$zip.sha256" "$directory/$setup" "$directory/$setup.sha256" \
+            --repo "$repo" --target "$target" --draft --latest=false --title "StudyApp $tag for Windows" \
+            --notes "Windows installer and portable ZIP. Install the setup to get started (requires Python 3); older installations can migrate manually to the public update feed. SHA-256 files verify the exact downloads."
+          gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | [.id,.tag_name] | @tsv' > "$RUNNER_TEMP/public-release-rows"
+          id="$(awk -F '\t' -v tag="$tag" '$2 == tag { print $1 }' "$RUNNER_TEMP/public-release-rows")"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$repo/releases/$id" > "$RUNNER_TEMP/public-draft.json"
+          python3 scripts/verify-public-release.py public-draft "$RUNNER_TEMP/public-draft.json" "$directory" "$tag" "$target" "$REVIEWED_SOURCE_SHA"
+          test "$target" = "$(gh api "repos/$repo/git/ref/heads/main" --jq '.object.sha')"
+          gh release edit "$tag" --repo "$repo" --draft=false --latest --target "$target"
+          test "$target" = "$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
+          # An unauthenticated GET is the same public feed used by StudyApp.
+          curl --fail --silent --show-error --proto "=https" --max-time 30 \
+            "https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest" > "$RUNNER_TEMP/public-latest.json"
+          python3 scripts/verify-public-release.py public-stable "$RUNNER_TEMP/public-latest.json" "$directory" "$tag" "$target" "$REVIEWED_SOURCE_SHA"

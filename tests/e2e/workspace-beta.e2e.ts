@@ -29,8 +29,8 @@ test("Workspace BETA keeps three functional columns and existing routes", async 
 });
 
 test("Workspace BETA keeps the release download label compact", async ({ page }) => {
-  const downloadUrl = "https://github.com/mmark76/StudyApp/releases/download/v1.5.24/StudyApp-Local-Windows-Stable-v1.5.24.zip";
-  await page.route("https://api.github.com/repos/mmark76/StudyApp/releases/latest", (route) => route.fulfill({ json: {
+  const downloadUrl = "https://github.com/mmark76/StudyApp-Releases/releases/download/v1.5.24/StudyApp-Local-Windows-Stable-v1.5.24.zip";
+  await page.route("https://api.github.com/repos/mmark76/StudyApp-Releases/releases/latest", (route) => route.fulfill({ json: {
     tag_name: "v1.5.24",
     assets: [{ name: "StudyApp-Local-Windows-Stable-v1.5.24.zip", browser_download_url: downloadUrl }],
   } }));

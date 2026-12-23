@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const repositoryUrl = "https://github.com/mmark76/StudyApp";
+const repositoryUrl = "https://github.com/mmark76/StudyApp-Releases";
 
 const languageCopy = {
   "en": {
@@ -16,13 +16,16 @@ const languageCopy = {
     "VERSION_LABEL": "Version",
     "START_HEADING": "First launch",
     "PYTHON_STEP": "Make sure Python 3 is installed.",
-    "EXTRACT_STEP": "Download and extract the whole ZIP to a folder.",
-    "LAUNCH_STEP": "Run <code>Start StudyApp Local.bat</code>. The app opens in your browser.",
+    "EXTRACT_STEP": "Download the Windows installer and run it. Confirm the setup prompt.",
+    "PORTABLE_LABEL": "Portable ZIP (manual installation)",
+    "LAUNCH_STEP": "Launch StudyApp after setup. For the portable ZIP, extract it and run <code>Start StudyApp Local.bat</code>.",
     "GUIDES_HEADING": "Guides",
-    "README_LABEL": "README · Overview and usage",
-    "INSTALL_LABEL": "Installation, startup and troubleshooting",
+    "README_LABEL": "Release repository · README",
+    "INSTALL_LABEL": "Release notes and SHA-256 checksums",
+    "MIGRATION_HEADING": "Already using StudyApp? One-time update required",
+    "MIGRATION_MESSAGE": "If you installed version 1.7.8 or earlier, download and run the Windows installer above once to switch to the new public update service. Save your work and keep your existing data. If Documents/StudyApp/App already exists and setup does not recognize it, use the portable ZIP in a separate folder. Do not overwrite or delete the existing folder. Future updates are available in Settings → Update.",
     "UPDATE_HEADING": "Updating to a newer version",
-    "UPDATE_STEP": "Extract the new ZIP to a separate folder and test that it starts before deleting the old folder. Use Start StudyApp Local.bat from the new folder."
+    "UPDATE_STEP": "From an installation that uses this public release feed, open Settings and select Update. For older installations still pointing to the private repository, manually install the new package once. Keep your existing data and do not overwrite or delete personal files."
   },
   "el": {
     "LANGUAGE": "el",
@@ -35,13 +38,16 @@ const languageCopy = {
     "VERSION_LABEL": "Έκδοση",
     "START_HEADING": "Πρώτη εκκίνηση",
     "PYTHON_STEP": "Βεβαιώσου ότι έχεις εγκατεστημένη την Python 3.",
-    "EXTRACT_STEP": "Κατέβασε και αποσυμπίεσε ολόκληρο το ZIP σε φάκελο.",
-    "LAUNCH_STEP": "Άνοιξε το <code lang=\"en\">Start StudyApp Local.bat</code>. Η εφαρμογή ανοίγει στον browser σου.",
+    "EXTRACT_STEP": "Κατέβασε και εκτέλεσε τον εγκαταστάτη Windows. Επιβεβαίωσε την εγκατάσταση.",
+    "PORTABLE_LABEL": "Portable ZIP (χειροκίνητη εγκατάσταση)",
+    "LAUNCH_STEP": "Άνοιξε το StudyApp μετά την εγκατάσταση. Για το portable ZIP, αποσυμπίεσε και εκτέλεσε το <code lang=\"en\">Start StudyApp Local.bat</code>.",
     "GUIDES_HEADING": "Οδηγοί",
-    "README_LABEL": "README · Επισκόπηση και χρήση",
-    "INSTALL_LABEL": "Εγκατάσταση, εκκίνηση και αντιμετώπιση προβλημάτων",
+    "README_LABEL": "Αποθετήριο εκδόσεων · README",
+    "INSTALL_LABEL": "Σημειώσεις έκδοσης και SHA-256 checksums",
+    "MIGRATION_HEADING": "Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση",
+    "MIGRATION_MESSAGE": "Αν έχεις την έκδοση 1.7.8 ή παλιότερη, κατέβασε και εκτέλεσε τον εγκαταστάτη Windows πιο πάνω μία φορά για μετάβαση στη νέα δημόσια υπηρεσία ενημερώσεων. Αποθήκευσε την εργασία σου και διατήρησε τα δεδομένα σου. Αν υπάρχει ήδη ο φάκελος Documents/StudyApp/App και ο εγκαταστάτης δεν τον αναγνωρίζει, χρησιμοποίησε το portable ZIP σε ξεχωριστό φάκελο. Μην αντικαταστήσεις ή διαγράψεις τον υπάρχοντα φάκελο. Οι επόμενες ενημερώσεις θα γίνονται από τις Ρυθμίσεις → Update.",
     "UPDATE_HEADING": "Αναβάθμιση σε νεότερη έκδοση",
-    "UPDATE_STEP": "Αποσυμπίεσε το νέο ZIP σε ξεχωριστό φάκελο και δοκίμασε την εκκίνηση πριν διαγράψεις τον παλιό φάκελο. Εκτέλεσε το Start StudyApp Local.bat από τον νέο φάκελο."
+    "UPDATE_STEP": "Από εγκατάσταση που χρησιμοποιεί το δημόσιο αποθετήριο εκδόσεων, άνοιξε τις Ρυθμίσεις και επίλεξε Update. Για παλιότερη εγκατάσταση που συνδέεται με το ιδιωτικό αποθετήριο, εγκατέστησε το νέο πακέτο μία φορά χειροκίνητα. Διατήρησε τα δεδομένα σου και μην αντικαταστήσεις ή διαγράψεις προσωπικά αρχεία."
   }
 };
 
@@ -52,17 +58,22 @@ export function renderDownloadPage(template, release, language = "en") {
     throw new Error("Expected a published stable StudyApp release.");
   }
   const asset = `StudyApp-Local-Windows-Stable-${tag}.zip`;
-  const download = `${repositoryUrl}/releases/download/${tag}/${asset}`;
-  if (!Array.isArray(release.assets) || !release.assets.some((item) =>
-    item?.name === asset && item.browser_download_url === download && Number.isSafeInteger(item.size) && item.size > 0
-  )) {
-    throw new Error("The stable Windows ZIP is missing or does not match the reviewed release URL.");
+  const setup = `StudyApp-Local-Windows-Setup-${tag}.exe`;
+  const base = `${repositoryUrl}/releases/download/${tag}`;
+  const download = `${base}/${asset}`;
+  const installer = `${base}/${setup}`;
+  const expected = [asset, `${asset}.sha256`, setup, `${setup}.sha256`];
+  if (!Array.isArray(release.assets) || !expected.every(name => release.assets.some((item) =>
+    item?.name === name && item.browser_download_url === `${base}/${name}` && Number.isSafeInteger(item.size) && item.size > 0
+  ))) {
+    throw new Error("The stable Windows installer, portable ZIP or their checksums are missing or do not match the official release URLs.");
   }
   const values = {
     __STUDYAPP_WINDOWS_ZIP__: download,
+    __STUDYAPP_WINDOWS_SETUP__: installer,
     __STUDYAPP_VERSION__: tag.slice(1),
     __STUDYAPP_README__: `${repositoryUrl}/blob/main/README.md`,
-    __STUDYAPP_INSTALL_GUIDE__: `${repositoryUrl}/blob/${tag}/local-companion/README.md`,
+    __STUDYAPP_INSTALL_GUIDE__: `${repositoryUrl}/releases/tag/${tag}`,
     ...Object.fromEntries(Object.entries(languageCopy[language]).map(([key, value]) => [`__STUDYAPP_${key}__`, value])),
   };
   return Object.entries(values).reduce((page, [key, value]) => {

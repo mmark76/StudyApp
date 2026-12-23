@@ -4,6 +4,15 @@ type UpdateResult = { kind: "current" } | { kind: "available"; tag: string; url:
 
 export function resolveLocalUpdate(release: unknown, installedTag: string): UpdateResult {
   const zip = findStudyAppLocalWindowsZip(release);
+  // The updater installs only a stable Windows ZIP paired with its exact checksum.
+  const metadata = release as { assets?: unknown; draft?: unknown; prerelease?: unknown } | null;
+  const stableName = zip && `StudyApp-Local-Windows-Stable-${zip.tag}.zip`;
+  if (!zip || !stableName || metadata?.draft !== false || metadata?.prerelease !== false || !zip.url.endsWith(`/${stableName}`) || !Array.isArray(metadata?.assets)
+    || !metadata.assets.some((asset: unknown) => {
+      if (!asset || typeof asset !== "object") return false;
+      const fields = asset as Record<string, unknown>;
+      return fields.name === `${stableName}.sha256` && fields.browser_download_url === `${zip.url}.sha256`;
+    })) throw new Error("Official Windows ZIP checksum is unavailable");
   const parse = (tag: string) => {
     if (!/^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(tag)) return null;
     const parts = tag.slice(1).split(".").map(Number);

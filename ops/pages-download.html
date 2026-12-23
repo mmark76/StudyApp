@@ -40,6 +40,8 @@
     a { color: inherit; text-underline-offset: .15em; }
     :is(a, summary):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: .16rem; }
     .download:focus-visible { outline-color: var(--ink); }
+    .migration { border: 1px solid var(--line); border-inline-start: .25rem solid var(--accent); border-radius: .45rem; margin-block: 1rem; padding: 1rem; }
+    .migration p { margin: 0; }
     section { border-block-start: 1px solid var(--line); margin-block-start: 1.75rem; padding-block-start: 1.4rem; }
     ol, ul { padding-inline-start: 1.45rem; margin-block: .4rem .8rem; }
     li { margin-block: .3rem; }
@@ -54,8 +56,14 @@
     <p class="eyebrow">MARKELLOS ECOSYSTEM</p>
     <h1>StudyApp Local</h1>
     <p class="lede">__STUDYAPP_LEDE__</p>
-    <a class="download" href="__STUDYAPP_WINDOWS_ZIP__">__STUDYAPP_DOWNLOAD_LABEL__</a>
-    <p class="secondary">__STUDYAPP_VERSION_LABEL__ __STUDYAPP_VERSION__ · Windows ZIP</p>
+    <a class="download" href="__STUDYAPP_WINDOWS_SETUP__">__STUDYAPP_DOWNLOAD_LABEL__</a>
+    <p class="secondary">__STUDYAPP_VERSION_LABEL__ __STUDYAPP_VERSION__ · Windows Setup</p>
+    <p><a href="__STUDYAPP_WINDOWS_ZIP__">__STUDYAPP_PORTABLE_LABEL__</a></p>
+
+    <aside class="migration" aria-labelledby="migration">
+      <h2 id="migration">__STUDYAPP_MIGRATION_HEADING__</h2>
+      <p>__STUDYAPP_MIGRATION_MESSAGE__</p>
+    </aside>
 
     <section aria-labelledby="start">
       <h2 id="start">__STUDYAPP_START_HEADING__</h2>

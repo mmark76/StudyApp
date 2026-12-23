@@ -9,13 +9,13 @@ describe("Workspace release archive", () => {
       draft: false,
       prerelease: false,
       assets: [{
-        name: "StudyApp-Local-Windows-v1.5.5.zip",
-        browser_download_url: "https://github.com/mmark76/StudyApp/releases/download/v1.5.5/StudyApp-Local-Windows-v1.5.5.zip",
+        name: "StudyApp-Local-Windows-Stable-v1.5.5.zip",
+        browser_download_url: "https://github.com/mmark76/StudyApp-Releases/releases/download/v1.5.5/StudyApp-Local-Windows-Stable-v1.5.5.zip",
       }],
     })).toEqual({
       tag: "v1.5.5",
       commit: "1234567",
-      zipUrl: "https://github.com/mmark76/StudyApp/releases/download/v1.5.5/StudyApp-Local-Windows-v1.5.5.zip",
+      zipUrl: "https://github.com/mmark76/StudyApp-Releases/releases/download/v1.5.5/StudyApp-Local-Windows-Stable-v1.5.5.zip",
     });
   });
 
@@ -24,12 +24,13 @@ describe("Workspace release archive", () => {
       tag_name: "v1.5.5",
       target_commitish: "1234567890abcdef",
       assets: [{
-        name: "StudyApp-Local-Windows-v1.5.5.zip",
-        browser_download_url: "https://example.invalid/StudyApp-Local-Windows-v1.5.5.zip",
+        name: "StudyApp-Local-Windows-Stable-v1.5.5.zip",
+        browser_download_url: "https://example.invalid/StudyApp-Local-Windows-Stable-v1.5.5.zip",
       }],
     };
     expect(getOfficialZipRelease({ ...release, draft: true, prerelease: false })).toBeNull();
     expect(getOfficialZipRelease({ ...release, draft: false, prerelease: true })).toBeNull();
     expect(getOfficialZipRelease({ ...release, draft: false, prerelease: false })).toBeNull();
+    expect(getOfficialZipRelease({ ...release, assets: [{ name: "StudyApp-Local-Windows-Stable-v1.5.5.zip", browser_download_url: "https://github.com/mmark76/StudyApp/releases/download/v1.5.5/StudyApp-Local-Windows-Stable-v1.5.5.zip" }] })).toBeNull();
   });
 });
