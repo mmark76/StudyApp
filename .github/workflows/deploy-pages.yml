@@ -29,19 +29,41 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Confirm exact trusted main has passed CI
+      - name: Confirm actual mirror promotion (if applicable) and exact trusted main CI
+        id: pages_gate
         env:
           GH_TOKEN: ${{ github.token }}
+          TRIGGER_NAME: ${{ github.event.workflow_run.name }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$TRIGGER_NAME" == "Publish public StudyApp downloads" ]]; then
+            [[ "$TRIGGER_RUN" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN" > "$RUNNER_TEMP/public-mirror-run.json"
+            sha="$(jq -er '.head_sha' "$RUNNER_TEMP/public-mirror-run.json")"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN/jobs?per_page=100" > "$RUNNER_TEMP/public-mirror-jobs.json"
+            decision="$(python3 scripts/reviewed-release-gate.py pages "$RUNNER_TEMP/public-mirror-run.json" "$RUNNER_TEMP/public-mirror-jobs.json" "$sha" "$TRIGGER_RUN")"
+            if [[ "$decision" == skip ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "No public release was promoted; skip Pages refresh from this mirror run."
+              exit 0
+            fi
+            test "$decision" = publish
+          else
+            test "$TRIGGER_NAME" = CI
+          fi
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
             -f head_sha="$GITHUB_SHA" -f branch=main -f status=completed -f per_page=100 | \
-            jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .event == "push" and .conclusion == "success")' >/dev/null
+            jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/ci.yml" and .repository.full_name == "mmark76/StudyApp" and .head_repository.full_name == "mmark76/StudyApp")' >/dev/null
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: steps.pages_gate.outputs.eligible == 'true'
         with:
           node-version: 22
       - name: Render and validate only the public static download files
+        if: steps.pages_gate.outputs.eligible == 'true'
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --proto "=https" --max-time 30 \
@@ -49,6 +71,7 @@ jobs:
           node scripts/stage-pages-download.mjs "$RUNNER_TEMP/studyapp-public-release.json" "$RUNNER_TEMP/pages-site"
           node scripts/public-pages-tree.mjs "$RUNNER_TEMP/pages-site" > "$RUNNER_TEMP/public-pages-tree.json"
       - name: Update only the public gh-pages branch
+        if: steps.pages_gate.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN }}
         run: |
