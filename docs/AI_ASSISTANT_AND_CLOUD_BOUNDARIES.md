@@ -345,7 +345,7 @@ In Windows Local, selecting one supported file in the Sources and Tools panel
 exposes **Create flashcards with AI**. With ChatGPT selected, the file selector
 is exclusively for flashcards and is not visible to the text-only Talk Bar. The action follows the AI selected in the Talk Bar; it
 supports local-only Ollama or connected ChatGPT, without fallback. Ollama
-receives only excerpts via its existing local-only endpoint. For ChatGPT,
+processes every readable page or section in source order using up to 64 sequential groups of five 1,000-character excerpts (up to 8 cards per group; up to 512 reviewed cards). Each local request has its own 15-minute inference budget; there is no 15-minute total cutoff. Incomplete extraction or excess input is reported before inference instead of silently sampling. Empty batches and cross-batch duplicate questions are disclosed. Progress and cancellation do not persist partial drafts; only the full reviewed batch is saved. For ChatGPT,
 the user must have approved ChatGPT plan use and confirm
 the transfer for each request. Up to five readable excerpts of the one selected
 file and its title go to the existing ChatGPT plan inference transport through

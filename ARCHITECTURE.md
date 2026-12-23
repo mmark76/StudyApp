@@ -561,6 +561,10 @@ and moves only still-matching files to a uniquely named local backup.
 No arbitrary path, recursive deletion, registry modification, network
 operation, history/data change or rollback-version cleanup is introduced.
 
+### Complete local flashcard drafts
+
+The Windows Local Ollama Flashcards action reuses complete document extraction, validates readable coverage, then sends sequential groups of up to five bounded excerpts through the local-only inference endpoint. The 64-group bound is enforced before inference; there is no silent sampling. Each request uses its own 15-minute budget. Model responses are validated against group-relative source IDs and exact evidence quotes, then remapped to global excerpt references and deduplicated. A paginated preview precedes a single atomic save; failed or interrupted runs persist no cards. Connected ChatGPT retains its existing sampled, explicitly consented request.
+
 ### Ollama web-search key (Windows Local)
 
 The compact Sources panel can save, replace or remove the user's own Ollama

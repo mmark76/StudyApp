@@ -107,6 +107,8 @@ library records, IndexedDB content, AI prompts or generated study material.
 
 ## General boundaries
 
+The Local Ollama flashcard action processes complete readable selected documents in bounded sequential batches, with no web calls, tools, cloud fallback or conversation history. Each response is validated against its own excerpts; no partial or failed result can be saved. ChatGPT's existing bounded consent scope is unchanged.
+
 For the Local full-document Ollama summary, the companion processes every
 readable chunk in bounded sequential batches (up to six 1000-character chunks
 per initial request), then combines compact intermediate summaries locally.
