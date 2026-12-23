@@ -27,6 +27,64 @@ jobs:
       - run: node --test scripts/windows-local-stop-check.cjs
       - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
 
+  checks:
+    name: Typecheck, test, and build
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check release version
+        run: npm run check:version
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Test StudyApp Local companion
+        run: python3 -m unittest discover -s local-companion
+
+      - name: End-to-end test
+        run: npm run test:e2e
+
+      - name: Production build
+        run: npm run build
+
+      - name: Test runtime-only package staging
+        run: node --test scripts/windows-local-package-check.cjs
+      - name: Verify StudyApp Local package
+        run: |
+          set -eu
+          node scripts/prepare-studyapp-local-package.mjs "$RUNNER_TEMP/StudyApp-Local-Windows"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/dist/index.html"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/server.py"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start Ollama for StudyApp.bat"
+          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Enable Launch Button.bat"
+          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Disable Launch Button.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Stop StudyApp Local Server.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/studyapp-local-protocol.ps1"
+          ! grep -q "^protocol_launcher=" "$RUNNER_TEMP/StudyApp-Local-Windows/RELEASE.txt"
+          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/.chatgpt-plan-venv"
+          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/Start-StudyApp-Local.bat"
+          test -z "$(find "$RUNNER_TEMP/StudyApp-Local-Windows" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' \) -print)"
+
   installer-package:
     name: Prepare reviewed runtime for Windows setup
     runs-on: ubuntu-latest
@@ -91,61 +149,3 @@ jobs:
           path: ${{ runner.temp }}/studyapp-installer-ci/
           if-no-files-found: error
           retention-days: 7
-
-  checks:
-    name: Typecheck, test, and build
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check release version
-        run: npm run check:version
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Test
-        run: npm test
-
-      - name: Test StudyApp Local companion
-        run: python3 -m unittest discover -s local-companion
-
-      - name: End-to-end test
-        run: npm run test:e2e
-
-      - name: Production build
-        run: npm run build
-
-      - name: Test runtime-only package staging
-        run: node --test scripts/windows-local-package-check.cjs
-      - name: Verify StudyApp Local package
-        run: |
-          set -eu
-          node scripts/prepare-studyapp-local-package.mjs "$RUNNER_TEMP/StudyApp-Local-Windows"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/dist/index.html"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/server.py"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start Ollama for StudyApp.bat"
-          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Enable Launch Button.bat"
-          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/Disable Launch Button.bat"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Stop StudyApp Local Server.bat"
-          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/studyapp-local-protocol.ps1"
-          ! grep -q "^protocol_launcher=" "$RUNNER_TEMP/StudyApp-Local-Windows/RELEASE.txt"
-          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/.chatgpt-plan-venv"
-          test ! -e "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/Start-StudyApp-Local.bat"
-          test -z "$(find "$RUNNER_TEMP/StudyApp-Local-Windows" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' \) -print)"
