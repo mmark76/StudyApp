@@ -792,20 +792,18 @@ export function WorkspaceBetaPage() {
           <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
-          {localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger workspace-beta-header-ai-options" ref={aiOptionsTriggerRef}
-            type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>}
+          {localEdition && <div className="workspace-beta-header-tool-actions">
+            <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger workspace-beta-header-ai-options" ref={aiOptionsTriggerRef}
+              type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>
+            <button className="workspace-beta-nav-link workspace-beta-header-plugins" type="button"
+              onClick={(event) => selectWorkspaceView("plugins", event.currentTarget)}>{text("Plugins", "Πρόσθετα")}</button>
+          </div>}
           <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel
             onReleaseChecked={localEdition ? setLatestReleaseMetadata : undefined} />
           <WorkspaceHoverMenu className="workspace-beta-info-menu workspace-beta-dashboard-menu">
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
               <nav aria-label={text("StudyApp actions", "Ενέργειες StudyApp")}>
-                {localEdition && <button type="button" onClick={(event) => {
-                  const menu = event.currentTarget.closest("details");
-                  const summary = menu?.querySelector("summary");
-                  if (menu) menu.open = false;
-                  selectWorkspaceView("plugins", summary ?? event.currentTarget);
-                }}><WorkspaceMenuIcon name="archive" />{text("Plugins", "Πρόσθετα")}</button>}
                 <Link className="workspace-beta-installation-guide-link" onClick={(event) => {
                   event.preventDefault();
                   openInfoModal("/local-installation-guide", event.currentTarget);
@@ -928,7 +926,7 @@ export function WorkspaceBetaPage() {
           <span>© Markellos Markides</span>
           <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
         </footer>
-        {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} className="workspace-beta-tool-dialog"
+        {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} className={`workspace-beta-tool-dialog${workspaceView === "plugins" && !aiOptionsVisible ? " workspace-beta-plugins-dialog" : ""}`}
           aria-labelledby="workspace-tool-title" onCancel={(event) => { event.preventDefault(); closeTool(); }}>
           <div className="workspace-beta-tool-body">
             <header className="workspace-beta-tool-heading">

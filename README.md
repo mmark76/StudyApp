@@ -379,7 +379,7 @@ must never contain secrets.
 
 ## Optional plugins in StudyApp Local
 
-Open **⋯ → Plugins** to manage optional features without changing the core StudyApp installation.
+Open **Plugins** in the header next to AI options to manage optional features without changing the core StudyApp installation.
 
 - **Writer & Translator:** Check installer retrieves the public official Writer release metadata and SHA-256 checksum only on request. Install verifies the downloaded EXE, opens its normal unsigned Windows installer after confirmation, and asks you to save its trusted application folder. The folder can also be saved in Settings. Open confirms the folder and requests launch of the separate app; a request does not guarantee installation or startup. Disable hides its shortcut without stopping or deleting the application or its texts. Removal is via the Writer's own uninstaller (if available) or Windows settings, not StudyApp.
 - **Split PDF Tool:** bundled local plugin, enabled by default for existing users. Disable hides its shortcut and prevents opening the tool, without deleting PDFs or saved split files. Enable restores it. No separate installation needed.
