@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+internal static class Setup
+{
+    private const string Package = "StudyApp-Local-Windows";
+    private const string Launcher = "Start StudyApp Local.bat";
+    private const long MaxBytes = 150L * 1024 * 1024;
+    private static readonly Regex Part = new Regex(@"\A[A-Za-z0-9_. @()+-]+\z", RegexOptions.CultureInvariant);
+    private static readonly Regex Reserved = new Regex(@"\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static bool Greek = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "el";
+
+    private static string Text(string en, string el) { return Greek ? el : en; }
+
+    private static FileAttributes? Attributes(string path)
+    {
+        try { return File.GetAttributes(path); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    private static void RequireNormalDirectory(string path)
+    {
+        FileAttributes? attrs = Attributes(path);
+        if (!attrs.HasValue || (attrs.Value & FileAttributes.Directory) == 0
+            || (attrs.Value & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Setup requires a normal directory: " + path);
+    }
+
+    private static Stream Resource(string name)
+    {
+        Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+        if (stream == null) throw new InvalidDataException("Setup payload is incomplete.");
+        return stream;
+    }
+
+    private static void VerifyPayload(Stream stream)
+    {
+        using (Stream checksum = Resource("studyapp.sha256"))
+        using (StreamReader reader = new StreamReader(checksum, Encoding.ASCII))
+        using (SHA256 hasher = SHA256.Create())
+        {
+            string expected = reader.ReadToEnd().Trim();
+            string actual = BitConverter.ToString(hasher.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+            if (!Regex.IsMatch(expected, @"\A[0-9a-f]{64}\z") || actual != expected)
+                throw new InvalidDataException("Setup payload checksum does not match.");
+        }
+        stream.Position = 0;
+    }
+
+    private static string RelativeName(ZipArchiveEntry entry)
+    {
+        string name = entry.FullName;
+        bool directory = name.EndsWith("/", StringComparison.Ordinal);
+        string[] parts = name.TrimEnd('/').Split('/');
+        if (parts.Length == 0 || parts[0] != Package || (parts.Length == 1 && !directory))
+            throw new InvalidDataException("Unexpected package root.");
+        foreach (string part in parts)
+        {
+            if (!Part.IsMatch(part) || part == "." || part == ".." ||
+                part.EndsWith(".") || part.EndsWith(" ") || Reserved.IsMatch(part.Split('.')[0]))
+                throw new InvalidDataException("Unsafe package path.");
+        }
+        // New files are created explicitly, never as links.
+        int mode = (entry.ExternalAttributes >> 16) & 0xF000;
+        if (mode != 0 && mode != 0x8000 && mode != 0x4000)
+            throw new InvalidDataException("Unexpected package entry type.");
+        return String.Join(Path.DirectorySeparatorChar.ToString(), parts, 1, parts.Length - 1);
+    }
+
+    private static void ValidateArchive(ZipArchive archive)
+    {
+        if (archive.Entries.Count > 4000) throw new InvalidDataException("Too many package entries.");
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            string relative = RelativeName(entry);
+            if (!names.Add(relative)) throw new InvalidDataException("Duplicate package path.");
+            if (entry.Length < 0 || entry.Length > MaxBytes - total)
+                throw new InvalidDataException("Package exceeds the extraction limit.");
+            total += entry.Length;
+        }
+    }
+
+    private static void ExtractArchive(ZipArchive archive, string stage)
+    {
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            string relative = RelativeName(entry);
+            if (relative.Length == 0) continue;
+            string target = Path.GetFullPath(Path.Combine(stage, relative));
+            if (!target.StartsWith(stage + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unsafe destination.");
+            if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
+            {
+                Directory.CreateDirectory(target);
+                continue;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            using (Stream input = entry.Open())
+            using (FileStream output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                byte[] buffer = new byte[65536];
+                long remaining = entry.Length;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    if (read > remaining) throw new InvalidDataException("Entry exceeds declared size.");
+                    remaining -= read;
+                    output.Write(buffer, 0, read);
+                }
+                if (remaining != 0) throw new InvalidDataException("Entry is incomplete.");
+            }
+        }
+        foreach (string file in new [] { Launcher, "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
+            if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException("Setup payload is missing " + file);
+        string metadata = File.ReadAllText(Path.Combine(stage, "RELEASE.txt"));
+        if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
+            !Regex.IsMatch(metadata, @"(?m)^version=(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\r?$"))
+            throw new InvalidDataException("Setup version metadata is invalid.");
+    }
+
+    private static string Install(string parent)
+    {
+        if (String.IsNullOrWhiteSpace(parent) || !Regex.IsMatch(parent, @"\A(?:[A-Za-z]:[\\/]|\\\\)"))
+            throw new IOException("Choose an existing absolute parent folder.");
+        parent = Path.GetFullPath(parent);
+        // Windows Documents can be redirected. Trust the chosen existing parent,
+        // but never follow a reparse point in the product or app directory.
+        if (!Directory.Exists(parent)) throw new IOException("Choose an existing parent folder.");
+        string root = Path.Combine(parent, "StudyApp");
+        string target = Path.Combine(root, "App");
+        if (Attributes(root).HasValue) RequireNormalDirectory(root);
+        if (Attributes(target).HasValue)
+            throw new IOException(Text("StudyApp\\App already exists. Setup does not overwrite existing installations. Use the supported update process instead.",
+                "Ο φάκελος StudyApp\\App υπάρχει ήδη. Η εγκατάσταση δεν αντικαθιστά υπάρχοντα αρχεία. Χρησιμοποίησε τη διαδικασία ενημέρωσης."));
+
+        using (Stream stream = Resource("studyapp.payload"))
+        {
+            VerifyPayload(stream);
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                ValidateArchive(archive);
+                Directory.CreateDirectory(root);
+                RequireNormalDirectory(root);
+                string stage = Path.Combine(root, ".studyapp-install-" + Guid.NewGuid().ToString("N"));
+                if (Attributes(stage).HasValue) throw new IOException("Setup staging directory exists.");
+                Directory.CreateDirectory(stage);
+                RequireNormalDirectory(stage);
+                try
+                {
+                    ExtractArchive(archive, stage);
+                    RequireNormalDirectory(root);
+                    RequireNormalDirectory(stage);
+                    Directory.Move(stage, target); // Refuses an existing destination.
+                }
+                finally
+                {
+                    // Only remove our own random staging directory on failure.
+                    if (Attributes(stage).HasValue)
+                    {
+                        RequireNormalDirectory(root);
+                        RequireNormalDirectory(stage);
+                        Directory.Delete(stage, true);
+                    }
+                }
+            }
+        }
+        return target;
+    }
+
+    private static void ShowError(string message)
+    {
+        MessageBox.Show(message, Text("StudyApp Setup", "Εγκατάσταση StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    private static int Interface(bool verify)
+    {
+        using (Form form = new Form())
+        {
+            form.Text = Text("StudyApp Setup", "Εγκατάσταση StudyApp");
+            form.StartPosition = FormStartPosition.CenterScreen;
+            form.FormBorderStyle = FormBorderStyle.FixedDialog;
+            form.MaximizeBox = false;
+            form.MinimizeBox = false;
+            form.ClientSize = new Size(620, 420);
+            form.AutoScaleMode = AutoScaleMode.Font;
+            form.Font = new Font("Segoe UI", 9);
+            Label title = new Label { Text = Text("Install StudyApp for Windows", "Εγκατάσταση StudyApp για Windows"), Font = new Font("Segoe UI", 15, FontStyle.Bold) };
+            title.SetBounds(24, 20, 572, 36);
+            form.Controls.Add(title);
+            Label description = new Label { Text = Text("Choose the parent folder. Setup creates StudyApp\\App and leaves other files and existing installations untouched.",
+                "Επίλεξε τον γονικό φάκελο. Η εγκατάσταση δημιουργεί StudyApp\\App χωρίς να πειράζει άλλα αρχεία ή υπάρχουσες εγκαταστάσεις.") };
+            description.SetBounds(24, 65, 572, 50);
+            form.Controls.Add(description);
+            TextBox path = new TextBox { Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+            path.SetBounds(24, 120, 450, 28);
+            form.Controls.Add(path);
+            Button browse = new Button { Text = Text("Browse", "Αναζήτηση") };
+            browse.SetBounds(482, 119, 114, 28);
+            browse.Click += delegate {
+                using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+                {
+                    dialog.Description = Text("Choose an existing parent folder", "Επίλεξε υπάρχοντα γονικό φάκελο");
+                    if (Directory.Exists(path.Text)) dialog.SelectedPath = path.Text;
+                    if (dialog.ShowDialog(form) == DialogResult.OK) path.Text = dialog.SelectedPath;
+                }
+            };
+            form.Controls.Add(browse);
+            Label destination = new Label();
+            destination.SetBounds(24, 155, 572, 46);
+            Action updatePath = delegate {
+                try { destination.Text = Text("Setup location: ", "Θέση εγκατάστασης: ") + Path.Combine(path.Text.Trim(), "StudyApp", "App"); }
+                catch (ArgumentException) { destination.Text = ""; }
+            };
+            path.TextChanged += delegate { updatePath(); };
+            updatePath();
+            form.Controls.Add(destination);
+            Label prerequisites = new Label { Text = Text("Python 3 for Windows (including the py launcher) is required to start StudyApp. Git and Node.js are not required. Ollama and LM Studio are optional. Setup installs no other software or models.",
+                "Απαιτείται Python 3 για Windows (με τον εκκινητή py) για την εκκίνηση. Δεν απαιτούνται Git ή Node.js. Ollama και LM Studio είναι προαιρετικά. Δεν εγκαθίστανται άλλα προγράμματα ή μοντέλα.") };
+            prerequisites.SetBounds(24, 204, 572, 76);
+            form.Controls.Add(prerequisites);
+            LinkLabel python = new LinkLabel { Text = Text("Official Python download", "Επίσημη λήψη Python") };
+            python.SetBounds(24, 282, 250, 26);
+            python.LinkClicked += delegate { try { Process.Start("https://www.python.org/downloads/windows/"); } catch (Exception ex) { ShowError(ex.Message); } };
+            form.Controls.Add(python);
+            CheckBox launch = new CheckBox { Text = Text("Start StudyApp after installation (requires Python 3)", "Εκκίνηση StudyApp μετά την εγκατάσταση (απαιτείται Python 3)"), Checked = false };
+            launch.SetBounds(24, 312, 572, 30);
+            form.Controls.Add(launch);
+            Button install = new Button { Text = Text("Install", "Εγκατάσταση") };
+            install.SetBounds(346, 365, 118, 34);
+            Button cancel = new Button { Text = Text("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel };
+            cancel.SetBounds(472, 365, 124, 34);
+            install.Click += delegate {
+                install.Enabled = false;
+                string result;
+                try { result = Install(path.Text.Trim()); }
+                catch (Exception ex) { ShowError(ex.Message); install.Enabled = true; return; }
+                MessageBox.Show(form, Text("Installed in:\n", "Εγκαταστάθηκε στον φάκελο:\n") + result + Text("\n\nOpen Start StudyApp Local.bat to start.", "\n\nΆνοιξε το Start StudyApp Local.bat για εκκίνηση."),
+                    Text("Installation complete", "Ολοκλήρωση εγκατάστασης"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (launch.Checked)
+                {
+                    try { Process.Start(new ProcessStartInfo(Path.Combine(result, Launcher)) { WorkingDirectory = result, UseShellExecute = true }); }
+                    catch (Exception ex) { ShowError(Text("Installed, but automatic launch failed. Open the start file manually. ", "Η εγκατάσταση ολοκληρώθηκε, αλλά η εκκίνηση απέτυχε. Άνοιξε χειροκίνητα το αρχείο εκκίνησης. ") + ex.Message); }
+                }
+                form.DialogResult = DialogResult.OK;
+                form.Close();
+            };
+            form.Controls.Add(install);
+            form.Controls.Add(cancel);
+            form.AcceptButton = install;
+            form.CancelButton = cancel;
+            if (verify)
+                return form.Controls.Count == 10 && form.AcceptButton == install && form.CancelButton == cancel && !launch.Checked ? 0 : 1;
+            return form.ShowDialog() == DialogResult.OK ? 0 : 2;
+        }
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        bool verify = args.Length > 0;
+        try
+        {
+            if (args.Length == 2 && args[0] == "--verify-dir")
+            {
+                Install(args[1]); return 0;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length == 1 && args[0] == "--verify-ui")
+            {
+                int code = Interface(true);
+                if (code != 0) return code;
+                Greek = !Greek;
+                return Interface(true); // Both languages; no write, no actual window shown.
+            }
+            if (args.Length != 0) throw new ArgumentException("Unsupported setup option.");
+            return Interface(false);
+        }
+        catch (Exception ex)
+        {
+            if (verify) Console.Error.WriteLine(ex.Message);
+            else ShowError(ex.Message);
+            return 1;
+        }
+    }
+}

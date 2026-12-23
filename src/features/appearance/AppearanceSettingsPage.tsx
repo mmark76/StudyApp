@@ -12,6 +12,7 @@ import {
 } from "./appearanceSettings";
 import { LocalChatHistorySettings } from "./LocalChatHistorySettings";
 import { LocalUpdateSettings } from "./LocalUpdateSettings";
+import { LocalCleanupSettings } from "./LocalCleanupSettings";
 import { useAppearanceSettings } from "./useAppearanceSettings";
 
 const greekOptionCopy: Record<string, { label: string; description: string }> = {
@@ -88,6 +89,7 @@ export function AppearanceSettingsPage({
       </header>
 
       {localEdition ? <LocalUpdateSettings /> : null}
+      {localEdition ? <LocalCleanupSettings /> : null}
       {localEdition ? <LocalChatHistorySettings /> : null}
       {localEdition ? <section className="content-panel appearance-settings-section">
         <h3>{text("Writer & Translator folder", "Φάκελος Writer & Translator")}</h3>

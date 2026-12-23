@@ -3,14 +3,36 @@
 This folder belongs to the optional Windows-only **StudyApp Local** edition. It
 does not alter the browser/PWA edition.
 
-The Windows release contains `Start StudyApp Local.bat` at its top level. After
-extracting the complete ZIP, run that file directly. It serves the bundled `dist/` application only at `http://127.0.0.1:8767`. Python 3
-is the only prerequisite; the launcher creates the local virtual environment
-and opens the Local edition
-in the default browser. The application then offers an explicit connection with
-an eligible ChatGPT account. Connection approval happens in the user's browser;
-the refresh token is encrypted with Windows DPAPI and can be read only by that
-Windows user.
+For a first installation, obtain the version-matched Windows Setup EXE and
+its SHA-256 file from the authorized private GitHub release, if both are
+listed. Verify it by running `Get-FileHash -Algorithm SHA256 <path-to-EXE>`
+and comparing the hash with the checksum file. The EXE is unsigned, and Windows
+may show a SmartScreen warning. Open it yourself and select Install. Setup
+automatically creates the App folder under the actual Windows Documents folder
+(`Documents\StudyApp\App` by default). You can choose a different parent.
+The browser cannot execute the installer automatically. Setup refuses any
+existing App folder, and does not change Windows registry, Chat History/Data
+siblings, existing credentials or browser storage. It includes the same
+runtime-only payload as the portable ZIP, not the development repository.
+No additional app, Python, model, or dependency is downloaded during setup.
+
+To use the portable ZIP instead, extract the complete version-matched ZIP.
+Both editions contain `Start StudyApp Local.bat` at the package root. Run that
+file directly. It serves the bundled `dist/` application only at
+`http://127.0.0.1:8767`. Python 3 for Windows including the py launcher is
+required; the launcher creates the local virtual environment and opens the
+Local edition in the default browser. Neither Git nor Node.js is required.
+Ollama and LM Studio are optional. The application offers an explicit connection
+with an eligible ChatGPT account; the refresh token is encrypted with Windows
+DPAPI and can be read only by that Windows user.
+
+The existing in-app updater is unchanged. If it cannot access the private
+release metadata, use the authorized GitHub release and retain the previous
+installation until the replacement is checked. Setup is first-install only:
+it does not replace an existing App folder. There is no automatic uninstaller;
+after stopping StudyApp, manually retire only the App folder if needed and
+keep the sibling history/data folders and browser storage. Keep backups before
+removing anything.
 
 If starting directly and a previous StudyApp Local window still owns port 8767,
 run the adjacent `Stop StudyApp Local Server.bat` first. It stops only a process whose
@@ -81,8 +103,7 @@ system prompt. Document excerpts, web results and selected filenames are sent as
 data when used.
 
 In the header, select **Local** for server actions or **ChatGPT** for connection
-and **Open Chat**. **Download for Windows** in the header links to the official
-GitHub release. Use the separately supplied ZIP to install this private pilot.
+and **Open Chat**. **Download for Windows** in the header points to GitHub releases; private release access requires an authorized signed-in account. Use the verified setup EXE when listed or the portable ZIP.
 
 ### Ollama setup
 
@@ -135,3 +156,36 @@ GitHub release. Use the separately supplied ZIP to install this private pilot.
 You can ask using PDF sources, web sources or both. Switching modes does not
 send a request. Cancel stops the browser from waiting; the runner may finish an
 already-started inference.
+
+## Optional obsolete file review / backup (Windows Local)
+
+In Settings, **Review obsolete files** checks only the original managed
+installation of known Windows releases v1.7.3 through v1.7.8, after a newer
+managed version is active. This requires the original release metadata,
+exact launcher anchor hashes, the original managed interpreter and the active
+version marker to agree. A standalone or unrecognized installation is not
+eligible. The older v1.7.0–v1.7.2 package manifests were also reviewed, but
+those versions predate this managed updater and are not modified.
+
+Candidate names are exact historical release filenames with SHA-256 values
+computed from committed Git blobs used by the Linux release packaging script:
+the two obsolete Enable/Disable Launch Button batch wrappers (through v1.7.7)
+and unused bundled developer test modules (through v1.7.8). No other file is
+a candidate. The internal guarded protocol handlers remain available; if a
+protocol registration may exist, both old wrappers are kept. Registry checks
+are read-only. No cleanup is applied to active or rollback version folders,
+local configuration, Python environment, credentials, personal material,
+browser data or sibling chat history.
+
+The review is read-only and requires a separate explicit click to move the
+offered matching files into a uniquely named local backup folder in the
+original installation. The confirmation is valid for one review only; files
+are rechecked before moving. Missing, modified, linked, unsafe or unverified
+files remain in place. A backup review manifest records source release,
+filenames and hashes. The result shows moved and retained files. No bytes are
+sent over the network and no files or directories are recursively deleted.
+If restoration is needed, stop the app first and copy the corresponding
+backup file to its original relative path only if that location is free; do
+not overwrite any newer or modified file. This action is independent of the
+online Update mechanism and can run offline in an eligible already-updated
+installation.

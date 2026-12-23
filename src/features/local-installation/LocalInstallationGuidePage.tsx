@@ -29,29 +29,29 @@ export function LocalInstallationGuidePage() {
     {
       title: text("Check the requirements", "Έλεγξε τις προϋποθέσεις"),
       description: text(
-        "Use Windows, Python 3 and a web browser. For local AI, install Ollama or LM Studio and add a model. Internet access is needed to download the ZIP or models and to use online features such as ChatGPT or web search.",
-        "Χρειάζεσαι Windows, Python 3 και πρόγραμμα περιήγησης. Για τοπικό AI, εγκατάστησε Ollama ή LM Studio και πρόσθεσε μοντέλο. Σύνδεση στο διαδίκτυο χρειάζεται για τη λήψη του ZIP ή μοντέλων και για λειτουργίες όπως το ChatGPT και η αναζήτηση στον ιστό.",
+        "Use Windows, Python 3 (with the py launcher) and a web browser. Git and Node.js are not required. Ollama and LM Studio are optional. Internet access is needed for downloads and online features.",
+        "Χρειάζεσαι Windows, Python 3 (με τον εκκινητή py) και πρόγραμμα περιήγησης. Δεν απαιτούνται Git ή Node.js. Ollama και LM Studio είναι προαιρετικά. Σύνδεση στο διαδίκτυο χρειάζεται για λήψεις και διαδικτυακές λειτουργίες.",
       ),
     },
     {
-      title: text("Download the Windows Local ZIP", "Κατέβασε το Windows Local ZIP"),
+      title: text("Download Windows Setup or the portable ZIP", "Λήψη Windows Setup ή φορητού ZIP"),
       description: text(
-        "Use Download for Windows in the header for the official GitHub release. If you received a separate pilot ZIP, use the ZIP provided to you.",
-        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση στο GitHub. Αν σου δόθηκε ξεχωριστό δοκιμαστικό ZIP, χρησιμοποίησε εκείνο.",
+        "Use Download for Windows in the header for the official GitHub release. Sign in with authorized repository access. If the matching Setup EXE and SHA-256 are both listed, download and verify them; otherwise use the complete Windows ZIP.",
+        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση στο GitHub. Συνδέσου με εξουσιοδοτημένη πρόσβαση. Αν διατίθενται το αντίστοιχο Setup EXE και SHA-256, κατέβασέ τα και έλεγξε το checksum· αλλιώς χρησιμοποίησε ολόκληρο το ZIP.",
       ),
     },
     {
-      title: text("Extract the complete ZIP", "Αποσυμπίεσε ολόκληρο το ZIP"),
+      title: text("Run Setup, or extract the portable ZIP", "Εκτέλεσε το Setup ή αποσυμπίεσε το φορητό ZIP"),
       description: text(
-        "Extract every file into a permanent folder. Keep all included files and folders together; do not run the launcher from inside the ZIP.",
-        "Αποσυμπίεσε όλα τα αρχεία σε έναν μόνιμο φάκελο. Διατήρησε μαζί όλα τα αρχεία και τους φακέλους· μην εκτελείς τον launcher μέσα από το ZIP.",
+        "Open the verified Setup EXE yourself and select Install. It is unsigned, defaults to Documents / StudyApp / App, and will not overwrite an existing App folder or touch other data. Setup installs no Python or models. For the portable ZIP, extract every file into a permanent folder; do not run the launcher from inside the ZIP.",
+        "Άνοιξε εσύ το επαληθευμένο Setup EXE και επίλεξε Εγκατάσταση. Είναι ανυπόγραφο, δημιουργεί από προεπιλογή Έγγραφα / StudyApp / App και δεν αντικαθιστά υπάρχοντα φάκελο ή δεδομένα. Δεν εγκαθιστά Python ή μοντέλα. Για φορητό ZIP, αποσυμπίεσε όλα τα αρχεία σε μόνιμο φάκελο· μην εκτελείς τον launcher μέσα από το ZIP.",
       ),
     },
     {
       title: text("Start StudyApp Local", "Άνοιξε το StudyApp Local"),
       description: text(
-        "Run Start StudyApp Local.bat directly from the extracted folder. It opens the Local Workspace in your default browser at http://127.0.0.1:8767.",
-        "Εκτέλεσε απευθείας το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο. Ανοίγει τον Τοπικό Χώρο εργασίας στον προεπιλεγμένο browser στη διεύθυνση http://127.0.0.1:8767.",
+        "Run Start StudyApp Local.bat directly from the installed or extracted folder. It opens the Local Workspace in your default browser at http://127.0.0.1:8767.",
+        "Εκτέλεσε απευθείας το Start StudyApp Local.bat από τον φάκελο εγκατάστασης ή αποσυμπίεσης. Ανοίγει τον Τοπικό Χώρο εργασίας στον προεπιλεγμένο browser στη διεύθυνση http://127.0.0.1:8767.",
       ),
     },
     {
@@ -81,8 +81,8 @@ export function LocalInstallationGuidePage() {
     {
       title: text("Download the latest Windows Local ZIP", "Κατέβασε το πιο πρόσφατο Windows Local ZIP"),
       description: text(
-        "Use Download for Windows in the header for the official release, or use the newer pilot ZIP provided to you.",
-        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση ή το νεότερο δοκιμαστικό ZIP που σου δόθηκε.",
+        "Use Download for Windows in the header for the official release while signed in to GitHub with authorized access, or use the newer pilot ZIP provided to you. In-app Update may be unavailable for private releases.",
+        "Χρησιμοποίησε τη Λήψη για Windows στο header για την επίσημη έκδοση με εξουσιοδοτημένη σύνδεση στο GitHub ή το νεότερο δοκιμαστικό ZIP που σου δόθηκε. Η ενημέρωση εντός εφαρμογής μπορεί να μην είναι διαθέσιμη για ιδιωτικές εκδόσεις.",
       ),
     },
     {

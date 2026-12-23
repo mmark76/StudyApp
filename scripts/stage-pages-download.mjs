@@ -22,6 +22,8 @@ const languageCopy = {
     "GUIDES_HEADING": "Guides",
     "README_LABEL": "Release repository · README",
     "INSTALL_LABEL": "Release notes and SHA-256 checksums",
+    "MIGRATION_HEADING": "Already using StudyApp? One-time update required",
+    "MIGRATION_MESSAGE": "If you installed version 1.7.8 or earlier, download and run the Windows installer above once to switch to the new public update service. Save your work and keep your existing data. If Documents/StudyApp/App already exists and setup does not recognize it, use the portable ZIP in a separate folder. Do not overwrite or delete the existing folder. Future updates are available in Settings → Update.",
     "UPDATE_HEADING": "Updating to a newer version",
     "UPDATE_STEP": "From an installation that uses this public release feed, open Settings and select Update. For older installations still pointing to the private repository, manually install the new package once. Keep your existing data and do not overwrite or delete personal files."
   },
@@ -42,6 +44,8 @@ const languageCopy = {
     "GUIDES_HEADING": "Οδηγοί",
     "README_LABEL": "Αποθετήριο εκδόσεων · README",
     "INSTALL_LABEL": "Σημειώσεις έκδοσης και SHA-256 checksums",
+    "MIGRATION_HEADING": "Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση",
+    "MIGRATION_MESSAGE": "Αν έχεις την έκδοση 1.7.8 ή παλιότερη, κατέβασε και εκτέλεσε τον εγκαταστάτη Windows πιο πάνω μία φορά για μετάβαση στη νέα δημόσια υπηρεσία ενημερώσεων. Αποθήκευσε την εργασία σου και διατήρησε τα δεδομένα σου. Αν υπάρχει ήδη ο φάκελος Documents/StudyApp/App και ο εγκαταστάτης δεν τον αναγνωρίζει, χρησιμοποίησε το portable ZIP σε ξεχωριστό φάκελο. Μην αντικαταστήσεις ή διαγράψεις τον υπάρχοντα φάκελο. Οι επόμενες ενημερώσεις θα γίνονται από τις Ρυθμίσεις → Update.",
     "UPDATE_HEADING": "Αναβάθμιση σε νεότερη έκδοση",
     "UPDATE_STEP": "Από εγκατάσταση που χρησιμοποιεί το δημόσιο αποθετήριο εκδόσεων, άνοιξε τις Ρυθμίσεις και επίλεξε Update. Για παλιότερη εγκατάσταση που συνδέεται με το ιδιωτικό αποθετήριο, εγκατέστησε το νέο πακέτο μία φορά χειροκίνητα. Διατήρησε τα δεδομένα σου και μην αντικαταστήσεις ή διαγράψεις προσωπικά αρχεία."
   }

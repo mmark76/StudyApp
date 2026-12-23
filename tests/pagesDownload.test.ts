@@ -19,10 +19,17 @@ describe("StudyApp download-only site", () => {
     expect(english).toContain('<html lang="en">');
     expect(english).toContain('href="/el/">Ελληνικά</a>');
     expect(english).toContain("Updating to a newer version");
+    expect(english).toContain('aria-labelledby="migration"');
+    expect(english).toContain("Already using StudyApp? One-time update required");
+    expect(english).toContain("1.7.8 or earlier");
+    expect(english).toContain("Do not overwrite or delete the existing folder.");
+    expect(english.indexOf('aria-labelledby="migration"')).toBeLessThan(english.indexOf('aria-labelledby="start"'));
     expect(english).toContain(`href="${setupUrl}"`);
     expect(greek).toContain('<html lang="el">');
     expect(greek).toContain('href="/">English</a>');
     expect(greek).toContain("Αναβάθμιση σε νεότερη έκδοση");
+    expect(greek).toContain("Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση");
+    expect(greek).toContain("Μην αντικαταστήσεις ή διαγράψεις τον υπάρχοντα φάκελο.");
     expect(greek).toContain(`href="${browser_download_url}"`);
     expect(greek).not.toContain("__STUDYAPP_");
     expect(() => renderDownloadPage(template, release, "unknown")).toThrow();

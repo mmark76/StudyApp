@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 if not exist "dist\index.html" (
-  echo StudyApp Local is incomplete. Extract the entire ZIP before starting it.
+  echo StudyApp Local is incomplete. Run verified Setup or extract the entire ZIP before starting it.
   pause
   exit /b 1
 )

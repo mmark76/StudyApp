@@ -34,6 +34,8 @@ test("the download landing replaces the old Workspace link and fits phone and de
       await expect(page.getByRole("heading", { level: 1, name: "StudyApp Local" })).toBeVisible();
       const download = page.getByRole("link", { name: "Download for Windows" });
       await expect(download).toHaveAttribute("href", setupUrl);
+      await expect(page.getByRole("heading", { name: "Already using StudyApp? One-time update required" })).toBeVisible();
+      await expect(page.getByRole("complementary", { name: /Already using/ })).toContainText("Settings → Update");
       await expect(page.getByRole("link", { name: /Portable ZIP/ })).toHaveAttribute("href", url);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: "Ελληνικά" })).toBeFocused();
@@ -48,6 +50,7 @@ test("the download landing replaces the old Workspace link and fits phone and de
     await page.getByRole("link", { name: "Ελληνικά" }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "el");
     await expect(page.getByRole("heading", { name: "Πρώτη εκκίνηση" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Λήψη για Windows" })).toHaveAttribute("href", setupUrl);
     await page.getByRole("link", { name: "English" }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
