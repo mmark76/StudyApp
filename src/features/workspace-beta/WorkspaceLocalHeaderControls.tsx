@@ -101,7 +101,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
               : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
-          <button type="button" disabled={providerStatus.checking || stopState === "off" || stopState === "stopping"}
+          <button type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
           <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>
           {key === "lm-studio" && <p>{text("Disconnect LM Link for fully local processing.", "Αποσύνδεσε το LM Link για πλήρως τοπική επεξεργασία.")}</p>}
