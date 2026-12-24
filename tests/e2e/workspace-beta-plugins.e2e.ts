@@ -27,7 +27,9 @@ test("plugin catalogue preserves bundled PDF and Writer preferences without inst
   await expect(writer.getByText("Not configured", { exact: false })).toBeVisible();
   await expect(catalog.getByRole("article", { name: "Ollama", exact: true })).toContainText("Available");
   await expect(catalog.getByRole("article", { name: "LM Studio", exact: true })).toContainText("Unavailable");
+  await writer.getByRole("button", { name: "Writer & Translator", exact: true }).click();
   await writer.getByRole("button", { name: "Disable", exact: true }).click();
+  await pdf.getByRole("button", { name: "Split PDF Tool", exact: true }).click();
   await pdf.getByRole("button", { name: "Disable", exact: true }).click();
   await expect(writer).toContainText("Disabled");
   await expect(pdf).toContainText("Disabled");
@@ -37,7 +39,9 @@ test("plugin catalogue preserves bundled PDF and Writer preferences without inst
   await page.reload();
   await expect(tools.getByRole("button", { name: "Writer & Translator", exact: true })).toHaveCount(0);
   await openPlugins(page);
+  await pdf.getByRole("button", { name: "Split PDF Tool", exact: true }).click();
   await pdf.getByRole("button", { name: "Enable", exact: true }).click();
+  await writer.getByRole("button", { name: "Writer & Translator", exact: true }).click();
   await writer.getByRole("button", { name: "Enable", exact: true }).click();
   await catalog.getByRole("button", { name: "Close tool" }).click();
   await expect(tools.getByRole("button", { name: "Split PDF Tool", exact: true })).toBeVisible();
@@ -61,6 +65,7 @@ test("Writer installer only opens after an explicit checked release and confirma
   const catalog = await openPlugins(page);
   expect(calls).toEqual([]);
   await expect(catalog.getByRole("button", { name: /^Install v/ })).toHaveCount(0);
+  await catalog.getByRole("button", { name: "Writer & Translator", exact: true }).click();
   await catalog.getByRole("button", { name: "Check installer" }).click();
   const install = catalog.getByRole("button", { name: "Install v0.1.0-alpha.8" });
   await expect(install).toBeVisible();
@@ -80,6 +85,7 @@ test("Greek catalogue can be opened on a narrow screen without horizontal overfl
   await page.goto("/#/workspace-beta");
   await page.locator(".workspace-beta-header").getByRole("button", { name: "Πρόσθετα", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Πρόσθετα", exact: true });
+  await dialog.getByRole("button", { name: "Εργαλείο χωρισμού PDF", exact: true }).click();
   await expect(dialog.getByText("Ενσωματωμένο πρόσθετο", { exact: false })).toBeVisible();
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.keyboard.press("Escape");
@@ -99,6 +105,7 @@ test("the disabled bundled PDF route stays unavailable, and enabling restores it
   await page.goto("/#/workspace-beta");
   const catalog = await openPlugins(page);
   const pdf = catalog.getByRole("article", { name: "Split PDF Tool" });
+  await pdf.getByRole("button", { name: "Split PDF Tool", exact: true }).click();
   await pdf.getByRole("button", { name: "Enable", exact: true }).click();
   await pdf.getByRole("button", { name: "Open Split PDF" }).click();
   await expect(page.frameLocator('iframe[name="studyapp-workspace-info-modal"]').getByRole("heading", { name: "Split PDF Tool", exact: true })).toBeVisible();
@@ -114,6 +121,7 @@ test("configured Writer is checked without launch; no verified release means no 
   await page.goto("/#/workspace-beta");
   const catalog = await openPlugins(page);
   await expect(catalog.getByText("Folder verified", { exact: false })).toBeVisible();
+  await catalog.getByRole("button", { name: "Writer & Translator", exact: true }).click();
   await catalog.getByRole("button", { name: "Check installer" }).click();
   await expect(catalog.getByText("No verified Windows installer is available.")).toBeVisible();
   await expect(catalog.getByRole("button", { name: /^Install v/ })).toHaveCount(0);
@@ -147,16 +155,33 @@ for (const theme of ["light", "dark"] as const) {
       await trigger.press("Enter");
       const dialog = page.getByRole("dialog", { name: "Plugins", exact: true });
       await expect(dialog).toBeVisible();
+      const summaries = dialog.locator(".workspace-plugin-summary");
+      await expect(summaries).toHaveCount(4);
+      await expect(dialog.locator(".workspace-plugin-summary[aria-expanded=true]")).toHaveCount(0);
+      await expect(dialog.getByLabel("Trusted Writer folder")).toBeHidden();
+      await expect(dialog.getByRole("button", { name: "Check installer" })).toHaveCount(0);
+      expect((await dialog.boundingBox())!.height).toBeLessThan(height * .65);
+      const positions = await summaries.evaluateAll(nodes => nodes.map(node => {
+        const { left, top, width } = node.getBoundingClientRect(); return { left, top, width };
+      }));
+      for (let i = 1; i < positions.length; i++) {
+        expect(Math.abs(positions[i].left - positions[0].left)).toBeLessThan(1);
+        expect(Math.abs(positions[i].width - positions[0].width)).toBeLessThan(1);
+        expect(positions[i].top).toBeGreaterThan(positions[i-1].top);
+      }
       if (process.env.STUDYAPP_PLUGIN_SCREENSHOTS === "1" && theme === "dark") {
         await page.screenshot({ path: test.info().outputPath(`plugins-${width}-dark.png`) });
       }
+      await summaries.nth(0).press("Enter");
+      await expect(summaries.nth(0)).toHaveAttribute("aria-expanded", "true");
+      await expect(dialog.getByLabel("Trusted Writer folder")).toBeVisible();
       const metrics = await dialog.evaluate(el => {
         const card = el.querySelector(".workspace-plugin-card")!;
         const text = card.querySelector("p")!;
         const title = el.querySelector("h3")!;
         const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
         const box = el.getBoundingClientRect();
-        const actions = Array.from(el.querySelectorAll(".workspace-plugin-actions button"));
+        const actions = Array.from(el.querySelectorAll(".workspace-plugin-actions button")).filter(a => a.getClientRects().length > 0);
         function luminance(color: string) {
           const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(v => Number(v) / 255)
             .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
@@ -181,12 +206,14 @@ for (const theme of ["light", "dark"] as const) {
       expect(metrics.top).toBeGreaterThanOrEqual(0);
       expect(metrics.bottom).toBeLessThanOrEqual(height);
       if (width === 1917) expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
-      else {
-        expect(metrics.buttonMin).toBeGreaterThanOrEqual(44);
-        await dialog.getByRole("article", { name: "LM Studio", exact: true }).scrollIntoViewIfNeeded();
-        await expect(dialog.getByRole("article", { name: "LM Studio", exact: true })).toBeInViewport();
-        await expect(dialog.getByRole("button", { name: "Close tool" })).toBeInViewport();
-      }
+      else expect(metrics.buttonMin).toBeGreaterThanOrEqual(44);
+      await summaries.nth(1).click();
+      await expect(summaries.nth(0)).toHaveAttribute("aria-expanded", "false");
+      await expect(summaries.nth(1)).toHaveAttribute("aria-expanded", "true");
+      await expect(dialog.getByLabel("Trusted Writer folder")).toBeHidden();
+      await summaries.nth(3).scrollIntoViewIfNeeded();
+      await expect(summaries.nth(3)).toBeInViewport();
+      await expect(dialog.getByRole("button", { name: "Close tool" })).toBeInViewport();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();

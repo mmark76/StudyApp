@@ -55,6 +55,13 @@ export function LocalInstallationGuidePage() {
       ),
     },
     {
+      title: text("Set up the Start button and shortcuts (optional)", "Ρύθμισε το Start και τις συντομεύσεις (προαιρετικά)"),
+      description: text(
+        "Run Configure StudyApp Start.bat in your installed package, or choose Connections → Local Server → Configure Start launcher while Local is running. Confirm the Windows window to enable the Start button and Desktop / Start Menu shortcuts. Each browser Start requires native confirmation. Use the same configuration to remove both; Start and Stop BAT files remain. If the browser tab is no longer available, use the Windows shortcut or the BAT directly.",
+        "Εκτέλεσε Configure StudyApp Start.bat στο εγκατεστημένο πακέτο ή επίλεξε Συνδέσεις → Τοπικός Server → Ρύθμιση εκκίνησης Start όταν λειτουργεί. Επιβεβαίωσε στα Windows την ενεργοποίηση του Start και των συντομεύσεων στην επιφάνεια εργασίας και το μενού Έναρξη. Κάθε εκκίνηση από τον browser απαιτεί επιβεβαίωση. Η ίδια ρύθμιση αφαιρεί και τα δύο· τα BAT Start και Stop παραμένουν. Αν η καρτέλα δεν είναι διαθέσιμη, χρησιμοποίησε τη συντόμευση ή το BAT.",
+      ),
+    },
+    {
       title: text("Connect ChatGPT (optional)", "Σύνδεσε το ChatGPT (προαιρετικά)"),
       description: text(
         "Open ChatGPT in the header, prepare the connection and authorize it in the browser. Once connected, choose ChatGPT in the Talk Bar or select Open Chat.",

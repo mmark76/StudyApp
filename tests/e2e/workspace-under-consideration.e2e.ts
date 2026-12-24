@@ -7,9 +7,11 @@ const labels = {
 
 for (const [language, viewport] of [
   ["en", { width: 1917, height: 1077 }],
+  ["en", { width: 390, height: 844 }],
+  ["el", { width: 1917, height: 1077 }],
   ["el", { width: 390, height: 844 }],
 ] as const) {
-  test(`Under consideration titles are inert in the actual right Tools panel (${language}, ${viewport.width}px)`, async ({ page }) => {
+  test(`Under consideration is a compact read-only dialog in the actual Tools panel (${language}, ${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(lang => localStorage.setItem("studyapp.language.v1", lang), language);
     const unexpected: string[] = [];
@@ -27,42 +29,67 @@ for (const [language, viewport] of [
     await page.goto("/#/workspace-beta");
     const tools = page.locator(".studyapp-right-tools");
     const title = language === "en" ? "Under consideration" : "Υπό εξέταση";
-    const candidates = tools.locator("details.studyapp-under-consideration");
-    const disclosure = candidates.locator("summary");
-    await expect(disclosure).toHaveText(title);
-    await expect(disclosure).toBeVisible();
-    await expect(candidates.locator("ul")).toBeHidden();
-    await expect(candidates).not.toHaveAttribute("open", "");
-    await disclosure.focus();
-    await disclosure.press("Enter");
-    await expect(candidates.locator("ul")).toBeVisible();
-    await expect(candidates.getByRole("listitem")).toHaveText(labels[language]);
-    await expect(candidates.locator("a, button, input, select, textarea, [tabindex], [role=button], [role=link], [contenteditable]")).toHaveCount(0);
+    const opener = tools.getByRole("button", { name: title, exact: true });
+    const candidateDialog = tools.locator("dialog.studyapp-under-consideration-dialog");
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    const close = dialog.getByRole("button", { name: language === "en" ? "Close" : "Κλείσιμο", exact: true });
+    await expect(opener).toBeVisible();
+    await expect(opener).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(candidateDialog).toBeHidden();
+    await expect(tools.locator(".studyapp-under-consideration > ul")).toHaveCount(0);
+    const permanentHeight = await tools.locator(".studyapp-under-consideration").evaluate(el => el.getBoundingClientRect().height);
+    await opener.focus();
+    await opener.press("Enter");
+    await expect(dialog).toBeVisible();
+    expect(await tools.locator(".studyapp-under-consideration").evaluate(el => el.getBoundingClientRect().height)).toBe(permanentHeight);
+    await expect(close).toBeFocused();
+    await expect(dialog.getByRole("listitem")).toHaveText(labels[language]);
+    await expect(dialog.getByRole("button")).toHaveCount(1);
+    await expect(dialog.getByRole("list").locator("a, button, input, select, textarea, [tabindex], [role=button], [role=link], [contenteditable]")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
+    const popup = await dialog.boundingBox();
+    expect(popup).not.toBeNull();
+    expect(popup!.width).toBeLessThanOrEqual(Math.min(432, viewport.width - 8) + 1);
+    expect(popup!.height).toBeLessThanOrEqual(viewport.height * .82 + 1);
     const url = page.url();
-    // Clicking text labels never opens a tool or changes route.
+    // Clicking text labels never opens another tool or changes route.
     for (const label of labels[language]) {
-      await candidates.getByText(label, { exact: true }).click();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await dialog.getByText(label, { exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(1);
       expect(page.url()).toBe(url);
     }
+    await page.keyboard.press("Escape");
+    await expect(candidateDialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    await opener.press("Space");
+    await expect(dialog).toBeVisible();
+    await close.click();
+    await expect(candidateDialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    await opener.click();
+    await expect(dialog).toBeVisible();
+    // Click outside the modal (but inside the viewport).
+    await page.mouse.click(2, 2);
+    await expect(candidateDialog).toBeHidden();
+    await expect(opener).toBeFocused();
     expect(unexpected).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width + 1);
     expect(await tools.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     // Existing learning tools continue to operate through their normal chooser.
     const active = tools.getByRole("button", { name: language === "en" ? "Learning Goals" : "Στόχοι μάθησης", exact: true });
     await active.click();
-    const dialog = page.getByRole("dialog", { name: language === "en" ? "Learning Goals" : "Στόχοι μάθησης", exact: true });
-    await dialog.getByRole("button", { name: language === "en" ? "Manual" : "Χειροκίνητα", exact: true }).click();
-    await expect(dialog.locator("iframe")).toHaveAttribute("src", "/#/core-knowledge?view=goals");
-    await dialog.getByRole("button", { name: language === "en" ? "Close tool" : "Κλείσιμο εργαλείου" }).click();
-    await expect(candidates.getByRole("listitem")).toHaveText(labels[language]);
-    await disclosure.click();
-    await expect(candidates.locator("ul")).toBeHidden();
-    await disclosure.click();
-    await expect(candidates.locator("ul")).toBeVisible();
-    await disclosure.focus();
-    await disclosure.press("Space");
-    await expect(candidates.locator("ul")).toBeHidden();
+    const activeDialog = page.getByRole("dialog", { name: language === "en" ? "Learning Goals" : "Στόχοι μάθησης", exact: true });
+    await activeDialog.getByRole("button", { name: language === "en" ? "Manual" : "Χειροκίνητα", exact: true }).click();
+    await expect(activeDialog.locator("iframe")).toHaveAttribute("src", "/#/core-knowledge?view=goals");
+    await activeDialog.getByRole("button", { name: language === "en" ? "Close tool" : "Κλείσιμο εργαλείου" }).click();
+    await expect(candidateDialog).toBeHidden();
+    await opener.click();
+    await expect(dialog.getByRole("listitem")).toHaveText(labels[language]);
+    await close.click();
+    await expect(candidateDialog).toBeHidden();
     await expect(active).toBeVisible();
   });
 }

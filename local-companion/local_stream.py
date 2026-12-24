@@ -35,6 +35,7 @@ class Run:
         self.sock = None
         self.last_activity = None
         self.started = None
+        self.stage = "validation"
 
     def check(self):
         if self.cancelled.is_set():
@@ -151,7 +152,9 @@ class VisibleText:
 def stream_reply(run, runner, port, path, payload):
     """Read strict bounded NDJSON or SSE. EOF alone is never success."""
     run.check()
+    run.stage = "inference"
     run.started = run.last_activity = monotonic()
+    provider = "Ollama" if runner == "ollama" else "LM Studio"
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=IDLE_SECONDS)
     response = None
     content = ""
@@ -168,7 +171,7 @@ def stream_reply(run, runner, port, path, payload):
         response = connection.getresponse()
         run.check()
         if response.status != 200:
-            raise StreamFailure("The local model rejected the streaming request.")
+            raise StreamFailure(f"{provider} rejected the streaming request (HTTP {response.status}). Check the selected model and try again.")
         while True:
             run.check()
             raw = response.readline(MAX_LINE + 1)
@@ -241,8 +244,10 @@ def stream_reply(run, runner, port, path, payload):
         return {"content": content}
     except TimeoutError:
         raise StreamFailure("The local model stopped responding. Try a faster model or a shorter question.") from None
-    except (OSError, UnicodeError, ValueError, http.client.HTTPException, RecursionError):
-        raise StreamFailure("The local streaming response could not be completed.") from None
+    except (OSError, http.client.HTTPException):
+        raise StreamFailure(f"{provider} connection was interrupted. Check that the local server is running and try again.") from None
+    except (UnicodeError, ValueError, RecursionError):
+        raise StreamFailure(f"{provider} returned invalid streaming data. Try another local model or restart the local server.") from None
     finally:
         if response is not None:
             response.close()
@@ -259,15 +264,18 @@ def prepare(run, runner, body):
     if history and (selected or web_query is not None or filenames is not None):
         raise LocalModelError("Conversation context is only available for ordinary chat.")
     model = body.get("model")
+    run.stage = "model"
     if runner == "ollama":
         port = ollama.local_port()
         ollama.check_model(port, model, "completion")
     elif not isinstance(model, str) or model not in loaded_lm_studio_models():
         raise LocalModelError("Select a loaded conversation model in LM Studio.")
     run.check()
+    run.stage = "web" if web_query is not None else "sources"
     messages, sources = ollama.study_messages(question, selected, web_query, filenames, body.get("webProvider", "ollama"))
     run.check()
     messages = [*history, *messages]
+    run.stage = "model"
     if runner == "ollama":
         if not ollama.local_only(port):
             raise LocalModelError("Ollama is no longer running in local-only mode.")
@@ -277,6 +285,7 @@ def prepare(run, runner, body):
         direct = not selected and web_query is None and filenames is None
         payload = {"model": model, "messages": messages, "stream": True, "max_tokens": 512 if direct else 768}
         answer = stream_reply(run, runner, 1234, "/v1/chat/completions", payload)
+    run.stage = "finalize"
     return ollama.study_reply(answer, sources, "Ollama" if runner == "ollama" else "LM Studio")
 
 
@@ -293,8 +302,19 @@ def work(run_id, run, runner, body):
         except StreamCancelled:
             pass
     except Exception:
+        # Distinguish the failed stage without exposing exception contents,
+        # prompts, local paths, API keys, or upstream response bodies.
+        provider = "Ollama" if runner == "ollama" else "LM Studio"
+        messages = {
+            "validation": "Could not prepare the question. Retry with a short question.",
+            "model": f"Could not prepare {provider}. Refresh models and select an available local model.",
+            "web": "Could not prepare the web search results. Check Web search in Connections and try again.",
+            "sources": "Could not prepare the study sources. Reselect the material and try again.",
+            "inference": f"Could not complete the {provider} response. Check the local server or try a smaller model.",
+            "finalize": "Could not finish the local answer. Try the question again.",
+        }
         try:
-            run.emit({"type": "error", "message": "The local streaming response could not be completed."})
+            run.emit({"type": "error", "message": messages.get(run.stage, "Could not complete the local request. Try again.")})
         except StreamCancelled:
             pass
     finally:

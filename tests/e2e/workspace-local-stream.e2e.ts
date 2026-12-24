@@ -23,7 +23,7 @@ for (const provider of ["ollama", "lm-studio"] as const) {
       const stub = { state, emit: (line: string) => {
         const bytes = new TextEncoder().encode(line + "\n");
         for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
-      }, close: () => controller.close() };
+      }, close: () => controller.close(), fail: () => controller.error(new TypeError("private raw transport details")) };
       Object.assign(window, { localStreamStub: stub });
       window.fetch = async (input, init) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -74,6 +74,22 @@ for (const provider of ["ollama", "lm-studio"] as const) {
     await expect(page.getByRole("article", { name: "Provisional answer" })).toBeVisible();
     await page.evaluate(() => (window as unknown as {localStreamStub: {close: () => void}}).localStreamStub.close());
     await expect(page.getByText("The local model disconnected before completing its answer.")).toBeVisible();
+    await expect(page.getByRole("article", { name: "Provisional answer" })).toHaveCount(0);
+    expect(appended).toHaveLength(1);
+
+    await box.fill("Invalid stream");
+    await box.press("Enter");
+    await expect(page.getByRole("article", { name: "Provisional answer" })).toBeVisible();
+    await page.evaluate(() => (window as unknown as {localStreamStub: {emit: (line: string) => void}}).localStreamStub.emit("malformed-private-json"));
+    await expect(page.getByRole("alert")).toContainText("The local server sent invalid streaming data.");
+    await expect(page.getByText("malformed-private-json", { exact: false })).toHaveCount(0);
+    expect(appended).toHaveLength(1);
+
+    await box.fill("Transport failure");
+    await box.press("Enter");
+    await expect(page.getByRole("article", { name: "Provisional answer" })).toBeVisible();
+    await page.evaluate(() => (window as unknown as {localStreamStub: {fail: () => void}}).localStreamStub.fail());
+    await expect(page.getByRole("alert")).toContainText("Connection to StudyApp Local was interrupted.");
     await expect(page.getByRole("article", { name: "Provisional answer" })).toHaveCount(0);
     expect(appended).toHaveLength(1);
   });

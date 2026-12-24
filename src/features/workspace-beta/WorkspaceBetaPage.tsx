@@ -914,7 +914,7 @@ export function WorkspaceBetaPage() {
           <span>© Markellos Markides</span>
           <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
         </footer>
-        {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} className={`workspace-beta-tool-dialog${workspaceView === "plugins" && !aiOptionsVisible ? " workspace-beta-plugins-dialog" : ""}`}
+        {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} data-workspace-view={workspaceView} className={`workspace-beta-tool-dialog${workspaceView === "plugins" && !aiOptionsVisible ? " workspace-beta-plugins-dialog" : ""}`}
           aria-labelledby="workspace-tool-title" onCancel={(event) => { event.preventDefault(); closeTool(); }}>
           <div className="workspace-beta-tool-body">
             <header className="workspace-beta-tool-heading">

@@ -43,6 +43,26 @@ starting StudyApp Local. The StudyApp stop file does not stop unrelated apps.
 Keep that terminal open while using the app; it closes
 shortly after the server stops.
 
+## Optional Start-only Windows launcher and shortcuts
+
+Use Connections → Local Server → Configure Start launcher while Local is running,
+or run `Configure StudyApp Start.bat` from the installed or updated Windows
+package. The native Windows dialog lets you enable or remove both the browser
+Start-only registration and Desktop / Start Menu shortcuts for the current
+Windows account. No registration or shortcuts are installed automatically.
+No elevation or old Web launcher is required.
+
+The new `studyapp-start://start` URI accepts only that exact Start activation.
+It never accepts commands, paths, stop operations or parameters, and cannot
+trust which website invokes it: every activation requires native confirmation.
+If port 8767 is already in use or cannot be verified it does not start, open
+or stop another process. The fixed original `Start StudyApp Local.bat` selects
+the active managed package. If the browser tab is no longer available, use the
+shortcut or direct BAT instead. Existing Start and Stop BAT files remain.
+
+Running the same configuration again can remove matching shortcuts and the
+owned registration without removing the app, credentials or user files.
+
 ## Legacy browser launcher
 
 The website is download-only. New Windows packages no longer include the

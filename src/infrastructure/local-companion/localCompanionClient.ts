@@ -212,6 +212,11 @@ export function generateChatGptPlanGoals(
   });
 }
 
+export async function configureStudyAppStart() {
+  const result = await localPost("/api/local-start/configure", { confirmed: true }, AbortSignal.timeout(5000));
+  if (result.requested !== true) throw new LocalCompanionError("Could not open Start configuration. Run Configure StudyApp Start.bat.");
+}
+
 export async function stopStudyAppLocal() {
   const result = await localPost("/api/local-session", { state: "stop-server" }, AbortSignal.timeout(5000));
   if (result.ok !== true) throw new LocalCompanionError("The stop could not be confirmed.");
@@ -616,6 +621,7 @@ export async function streamLocalTalk(
   };
   combined.addEventListener("abort", cancel, { once: true });
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let streamStarted = false;
   let completed: { answer: string; sources: LocalStudySource[] } | undefined;
   try {
     combined.throwIfAborted();
@@ -635,15 +641,18 @@ export async function streamLocalTalk(
       if (chunk.done) throw new LocalCompanionError("The local model disconnected before completing its answer.");
       total += chunk.value.byteLength;
       if (total > 2_000_000) throw new LocalCompanionError("The local streaming response was too large.");
-      buffer += decoder.decode(chunk.value, { stream: true });
+      try { buffer += decoder.decode(chunk.value, { stream: true }); }
+      catch { throw new LocalCompanionError("The local server sent invalid text. Restart StudyApp Local and try again."); }
       let newline: number;
       while ((newline = buffer.indexOf("\n")) >= 0) {
         const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
         if (!line || line.length > 128_000 || completed) throw new LocalCompanionError("Invalid local streaming event.");
-        const event: unknown = JSON.parse(line);
+        let event: unknown;
+        try { event = JSON.parse(line); }
+        catch { throw new LocalCompanionError("The local server sent invalid streaming data. Restart StudyApp Local and try again."); }
         if (!event || typeof event !== "object" || !("type" in event)) throw new LocalCompanionError("Invalid local streaming event.");
-        if (event.type === "start" && !started) started = true;
+        if (event.type === "start" && !started) { started = true; streamStarted = true; }
         else if (!started) throw new LocalCompanionError("The local stream was not started.");
         else if (event.type === "heartbeat") continue;
         else if (event.type === "text" && "text" in event && typeof event.text === "string" && event.text) {
@@ -667,7 +676,9 @@ export async function streamLocalTalk(
       throw new LocalCompanionError("The local model did not respond within the allotted 15 minutes. Try a faster model or a shorter question.");
     }
     if (failure instanceof LocalCompanionError || signal.aborted) throw failure;
-    throw new LocalCompanionError("The local streaming response could not be completed.");
+    throw new LocalCompanionError(streamStarted
+      ? "Connection to StudyApp Local was interrupted. Check Local Server in Connections and retry."
+      : "Could not connect to StudyApp Local. Check Local Server in Connections and retry.");
   } finally {
     combined.removeEventListener("abort", cancel);
     if (!completed) cancel();
