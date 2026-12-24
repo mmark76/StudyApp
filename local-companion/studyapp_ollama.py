@@ -141,48 +141,64 @@ def models() -> dict:
     return {"models": names, "webReady": web_ready()}
 
 
-def _environment_key() -> str:
+WEB_PROVIDER_LABELS = {"ollama": "Ollama", "tavily": "Tavily", "exa": "Exa", "brave": "Brave"}
+WEB_PROVIDER_ENV = {"ollama": "OLLAMA_API_KEY", "tavily": "TAVILY_API_KEY", "exa": "EXA_API_KEY", "brave": "BRAVE_SEARCH_API_KEY"}
+
+
+def validate_web_provider(value: object) -> str:
+    if not isinstance(value, str) or value not in WEB_PROVIDER_LABELS:
+        raise LocalModelError("Choose a supported web-search provider.")
+    return value
+
+
+def _provider_vault(provider: str):
+    return WEB_KEY_VAULT if provider == "ollama" else OllamaWebKeyVault(validate_web_provider(provider))
+
+
+def _environment_key(provider: str = "ollama") -> str:
     try:
-        return normalize_web_key(os.environ.get("OLLAMA_API_KEY", ""))
+        return normalize_web_key(os.environ.get(WEB_PROVIDER_ENV[validate_web_provider(provider)], ""))
     except CredentialVaultError:
         return ""
 
 
-def _web_key() -> str:
-    # A saved local key is preferred. A damaged/unreadable saved record blocks
-    # fallback until the user explicitly replaces or removes it.
+def _web_key(provider: str = "ollama") -> str:
+    # Each provider has an independent current-user DPAPI record. A damaged
+    # record blocks only that provider's fallback until replaced or removed.
     with WEB_KEY_LOCK:
+        vault = _provider_vault(provider)
         try:
-            if WEB_KEY_VAULT.exists():
-                return WEB_KEY_VAULT.load()
+            if vault.exists():
+                return vault.load()
         except (OSError, CredentialVaultError):
             return ""
-        return _environment_key()
+        return _environment_key(provider)
 
 
-def web_key_status() -> dict:
+def web_key_status(provider: str = "ollama") -> dict:
     with WEB_KEY_LOCK:
         try:
-            stored = WEB_KEY_VAULT.exists()
+            stored = _provider_vault(provider).exists()
         except (OSError, CredentialVaultError):
-            stored = True  # Fail closed on an unverifiable saved record.
-        return {"configured": bool(_web_key()), "stored": stored,
-                "environment": bool(_environment_key()), "canStore": os.name == "nt"}
+            stored = True
+        return {"configured": bool(_web_key(provider)), "stored": stored,
+                "environment": bool(_environment_key(provider)), "canStore": os.name == "nt"}
 
 
-def save_web_key(value: object) -> dict:
+def save_web_key(value: object, provider: str = "ollama") -> dict:
     with WEB_KEY_LOCK:
-        WEB_KEY_VAULT.store(normalize_web_key(value))
-        return web_key_status()
+        _provider_vault(provider).store(normalize_web_key(value))
+        return web_key_status(provider)
 
 
-def remove_web_key() -> dict:
+def remove_web_key(provider: str = "ollama") -> dict:
     with WEB_KEY_LOCK:
-        WEB_KEY_VAULT.remove()
-        return web_key_status()
+        _provider_vault(provider).remove()
+        return web_key_status(provider)
 
 
 def web_ready() -> bool:
+    # Legacy model-list readiness refers only to the default Ollama key.
     return bool(_web_key())
 
 
@@ -232,61 +248,93 @@ def embed(body: dict) -> dict:
     return {"model": model, "vectors": vectors}
 
 
-def search_web(query: str) -> list[dict]:
-    key = _web_key()
+def search_web(query: str, provider: str = "ollama") -> list[dict]:
+    provider = validate_web_provider(provider)
+    label = WEB_PROVIDER_LABELS[provider]
+    key = _web_key() if provider == "ollama" else _web_key(provider)
     if not key:
-        raise LocalModelError("Set your Ollama web-search API key in StudyApp Local.")
-    connection = http.client.HTTPSConnection("ollama.com", timeout=12)
+        raise LocalModelError(f"Set your {label} web-search API key in StudyApp Local.")
+    headers = {"Content-Type": "application/json"}
+    if provider == "ollama":
+        host, path = "ollama.com", "/api/web_search"
+        headers["Authorization"] = f"Bearer {key}"
+        payload = {"query": query, "max_results": 3}
+    elif provider == "tavily":
+        host, path = "api.tavily.com", "/search"
+        headers["Authorization"] = f"Bearer {key}"
+        payload = {"query": query, "search_depth": "basic", "max_results": 3, "include_answer": False,
+                   "include_raw_content": False, "auto_parameters": False, "include_images": False}
+    elif provider == "exa":
+        host, path = "api.exa.ai", "/search"
+        headers["x-api-key"] = key
+        payload = {"query": query, "type": "lite", "numResults": 3,
+                   "contents": {"highlights": {"maxCharacters": 1200}}}
+    else:
+        if len(query.split()) > 75:
+            raise LocalModelError("Brave web search accepts up to 75 words. Shorten your query.")
+        host, path = "api.search.brave.com", "/res/v1/llm/context"
+        headers["X-Subscription-Token"] = key
+        payload = {"q": query, "count": 3, "maximum_number_of_urls": 3, "maximum_number_of_tokens": 1024,
+                   "maximum_number_of_tokens_per_url": 512, "enable_local": False, "country": "ALL", "spellcheck": False}
+    # Fixed destination, no redirects and never send local passages, filenames,
+    # history, model instructions or another provider's credentials.
+    connection = http.client.HTTPSConnection(host, timeout=12)
     try:
-        connection.request("POST", "/api/web_search", json.dumps({"query": query, "max_results": 3}),
-                           {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+        connection.request("POST", path, json.dumps(payload), headers)
         response = connection.getresponse()
         status = response.status
         if status != 200:
-            # Error bodies can contain upstream metadata or echoed credentials.
-            # Do not read, forward, or log them; use the status alone.
             if status in (401, 403):
-                message = "Ollama web search denied access. Check that the saved Ollama API key is active and authorized for web search."
+                message = f"{label} web search denied access. Check that the saved {label} API key is active and authorized for web search."
             elif status == 402:
-                message = "Ollama web search requires account access or payment. Check your Ollama account."
+                message = f"{label} web search requires account access or payment. Check your {label} account."
             elif status == 429:
-                message = "Ollama web search reached an account or request limit. Wait and try again, or check your Ollama account limits."
+                message = f"{label} web search reached an account or request limit. Wait and try again, or check your {label} account limits."
             elif status in (408, 504):
-                message = "Ollama web search timed out. Try again."
+                message = f"{label} web search timed out. Try again."
             elif 500 <= status < 600:
-                message = "The Ollama web search service is temporarily unavailable. Try again later."
+                message = f"The {label} web search service is temporarily unavailable. Try again later."
             else:
-                message = "Ollama web search rejected the request."
+                message = f"{label} web search rejected the request."
             raise LocalModelError(f"{message} (HTTP {status})")
         data = response.read(MAX_WEB_RESPONSE + 1)
         if len(data) > MAX_WEB_RESPONSE:
-            raise LocalModelError("Ollama web search returned an oversized response.")
+            raise LocalModelError(f"{label} web search returned an oversized response.")
         try:
             result = json.loads(data)
         except (ValueError, RecursionError):
-            raise LocalModelError("Ollama web search returned an invalid response.") from None
+            raise LocalModelError(f"{label} web search returned an invalid response.") from None
     except TimeoutError:
-        raise LocalModelError("Ollama web search timed out. Try again.") from None
+        raise LocalModelError(f"{label} web search timed out. Try again.") from None
     except (OSError, http.client.HTTPException):
-        raise LocalModelError("Could not connect to Ollama web search. Check your internet connection and try again.") from None
+        raise LocalModelError(f"Could not connect to {label} web search. Check your internet connection and try again.") from None
     finally:
         connection.close()
-    if not isinstance(result, dict) or "results" not in result:
-        raise LocalModelError("Ollama web search returned invalid results.")
-    rows = result["results"]
-    if rows is None:
-        return []
-    if not isinstance(rows, list):
-        raise LocalModelError("Ollama web search returned invalid results.")
+    if provider == "brave":
+        grounding = result.get("grounding") if isinstance(result, dict) else None
+        rows = grounding.get("generic") if isinstance(grounding, dict) else None
+        if not isinstance(rows, list):
+            raise LocalModelError(f"{label} web search returned invalid results.")
+    else:
+        if not isinstance(result, dict) or "results" not in result:
+            raise LocalModelError(f"{label} web search returned invalid results.")
+        rows = result["results"]
+        if rows is None and provider == "ollama":
+            return []
+        if not isinstance(rows, list):
+            raise LocalModelError(f"{label} web search returned invalid results.")
     sources = []
     for row in rows[:3]:
         if not isinstance(row, dict):
             continue
-        title, url, content = (row.get(key) for key in ("title", "url", "content"))
+        title, url = row.get("title"), row.get("url")
+        if provider in ("exa", "brave"):
+            snippets = row.get("highlights" if provider == "exa" else "snippets")
+            content = " ".join(snippets) if isinstance(snippets, list) and all(isinstance(item, str) for item in snippets) else None
+        else:
+            content = row.get("content")
         if not all(isinstance(value, str) and value.strip() for value in (title, url, content)) or len(url) > 2000:
             continue
-        # Never pass an echoed bearer credential from a malformed upstream
-        # response into a model or the browser as a source.
         if any(key in value for value in (title, url, content)):
             continue
         try:
@@ -463,6 +511,10 @@ def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[s
     if web_query is not None and (not isinstance(web_query, str) or not web_query.strip()
                                  or len(web_query) > 300 or body.get("confirmWeb") is not True):
         raise LocalModelError("Confirm the specific web query before searching.")
+    if "webProvider" in body:
+        validate_web_provider(body["webProvider"])
+        if web_query is None:
+            raise LocalModelError("Confirm the specific web query before searching.")
     filenames = body.get("selectedPdfs")
     if filenames is not None and (not isinstance(filenames, list) or len(filenames) > 8
                                   or any(not isinstance(name, str) or not 0 < len(name) <= 255 for name in filenames)):
@@ -471,8 +523,8 @@ def study_request(body: dict) -> tuple[str, bool, list[dict], str | None, list[s
 
 
 def study_messages(question: str, selected: list[dict], web_query: str | None,
-                   filenames: list[str] | None = None) -> tuple[list[dict], list[dict]]:
-    web = search_web(web_query.strip()) if web_query is not None else []
+                   filenames: list[str] | None = None, web_provider: str = "ollama") -> tuple[list[dict], list[dict]]:
+    web = (search_web(web_query.strip()) if web_provider == "ollama" else search_web(web_query.strip(), web_provider)) if web_query is not None else []
     if web_query is not None and not web:
         raise LocalModelError("No usable web sources were found. Try a more specific search query.")
     sources = selected + web
@@ -513,7 +565,7 @@ def ask(body: dict) -> dict:
     info = check_model(port, model, "completion")
     if agent and "tools" not in info["capabilities"]:
         raise LocalModelError("Choose an Ollama model with tool support, or turn off Study agent.")
-    messages, sources = study_messages(question, selected, web_query, filenames)
+    messages, sources = study_messages(question, selected, web_query, filenames, body.get("webProvider", "ollama"))
     messages = [*history, *messages]
     if task == "sampled-summary":
         answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"],

@@ -169,7 +169,9 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 export type LocalRunner = "ollama" | "lm-studio";
 export function generateChatGptPlanKeyPoints(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-key-points", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-key-points", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -189,6 +191,7 @@ export interface LocalStudyQuestion {
   pdfOverview?: "complete" | "sampled";
   selectedPdfs?: string[];
   webQuery?: string;
+  webProvider?: WebSearchProvider;
   confirmWeb?: true;
   conversationHistory?: TalkContextTurn[];
 }
@@ -200,7 +203,9 @@ function localPost(path: string, body: object, signal?: AbortSignal) {
 
 export function generateChatGptPlanGoals(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-learning-goals", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-learning-goals", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -223,6 +228,10 @@ export function requestChatGptPlanStudySuggestions(
   });
 }
 
+export type WebSearchProvider = "ollama" | "tavily" | "exa" | "brave";
+export const webSearchProviders: readonly WebSearchProvider[] = ["ollama", "tavily", "exa", "brave"];
+export const webSearchProviderNames: Record<WebSearchProvider, string> = { ollama: "Ollama", tavily: "Tavily", exa: "Exa", brave: "Brave" };
+
 export interface OllamaWebKeyStatus {
   configured: boolean;
   stored: boolean;
@@ -233,14 +242,15 @@ export interface OllamaWebKeyStatus {
 export const MAX_OLLAMA_WEB_KEY_LENGTH = 4096;
 
 async function webKeyRequest(
+  provider: WebSearchProvider,
   action: "status" | "save" | "remove",
   body: object,
   signal?: AbortSignal,
 ): Promise<OllamaWebKeyStatus> {
-  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local.");
+  if (!isStudyAppLocalEdition() || !webSearchProviders.includes(provider)) throw new LocalCompanionError("Open StudyApp Local and choose a web-search provider.");
   // A credential-bearing request must never follow a redirect, and no
   // response-provided text is surfaced by this dedicated local endpoint.
-  const response = await fetch("/api/local-model/ollama/web-key/" + action, {
+  const response = await fetch("/api/local-model/" + provider + "/web-key/" + action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -262,17 +272,22 @@ async function webKeyRequest(
   return { configured, stored, environment, canStore };
 }
 
-export function getOllamaWebKeyStatus(signal?: AbortSignal) {
-  return webKeyRequest("status", {}, signal);
+export function getWebKeyStatus(provider: WebSearchProvider, signal?: AbortSignal) {
+  return webKeyRequest(provider, "status", {}, signal);
 }
 
-export function saveOllamaWebKey(key: string) {
-  return webKeyRequest("save", { key });
+export function saveWebKey(provider: WebSearchProvider, key: string) {
+  return webKeyRequest(provider, "save", { key });
 }
 
-export function removeOllamaWebKey() {
-  return webKeyRequest("remove", {});
+export function removeWebKey(provider: WebSearchProvider) {
+  return webKeyRequest(provider, "remove", {});
 }
+
+// Keep the original API for any existing caller.
+export const getOllamaWebKeyStatus = (signal?: AbortSignal) => getWebKeyStatus("ollama", signal);
+export const saveOllamaWebKey = (key: string) => saveWebKey("ollama", key);
+export const removeOllamaWebKey = () => removeWebKey("ollama");
 
 export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) {
   const result = await localPost(`/api/local-model/${runner}/models`, {}, signal);
@@ -284,7 +299,9 @@ export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) 
 
 export function generateChatGptPlanRoadmap(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-study-roadmap", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-study-roadmap", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -376,7 +393,9 @@ export async function askOllamaSampledSummary(
 
 export function generateChatGptPlanFlashcards(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-flashcards", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-flashcards", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, ...(model ? { model } : {}) }),
@@ -414,7 +433,9 @@ export function summarizeCompleteDocumentParts(
   parts: readonly CompleteSummaryPart[],
   model: string,
   signal?: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("summarize-parts", { confirmExternalRequest: true, phase, parts, model }, signal);
   return request("/api/chatgpt-plan/summarize-parts", {
     method: "POST",
     signal,
@@ -424,7 +445,9 @@ export function summarizeCompleteDocumentParts(
 
 export function generateChatGptPlanQuiz(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-quiz", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-quiz", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -433,7 +456,9 @@ export function generateChatGptPlanQuiz(
 
 export function generateChatGptPlanImportantTerms(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-important-terms", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-important-terms", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -550,4 +575,87 @@ export async function managedOllamaAction(action: "status" | "start" | "stop", r
     return { state, runId: id };
   }
   throw new LocalCompanionError("Invalid StudyApp Ollama state.");
+}
+
+
+// This route is specific to local Talk Bar turns. Dedicated study tools and
+// ChatGPT continue using their existing complete-response routes.
+export async function streamLocalTalk(
+  runner: LocalRunner, body: LocalStudyQuestion, onText: (delta: string) => void, signal: AbortSignal,
+): Promise<{ answer: string; sources: LocalStudySource[] }> {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local to use a local model.");
+  const runId = crypto.randomUUID().replace(/-/g, "");
+  const deadline = AbortSignal.timeout(920_000);
+  const combined = AbortSignal.any([signal, deadline]);
+  const cancel = () => {
+    void localPost("/api/local-model/stream/cancel", { runId }, AbortSignal.timeout(5000)).catch(() => {});
+  };
+  combined.addEventListener("abort", cancel, { once: true });
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let completed: { answer: string; sources: LocalStudySource[] } | undefined;
+  try {
+    combined.throwIfAborted();
+    const response = await fetch(`/api/local-model/${runner}/stream`, {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, runId }), signal: combined,
+    });
+    if (!response.ok || !response.body || !response.headers.get("Content-Type")?.includes("application/x-ndjson")) {
+      throw new LocalCompanionError("The local streaming request could not be started.");
+    }
+    reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let buffer = "", partial = "", started = false, total = 0;
+    while (!completed) {
+      const chunk = await reader.read();
+      combined.throwIfAborted();
+      if (chunk.done) throw new LocalCompanionError("The local model disconnected before completing its answer.");
+      total += chunk.value.byteLength;
+      if (total > 2_000_000) throw new LocalCompanionError("The local streaming response was too large.");
+      buffer += decoder.decode(chunk.value, { stream: true });
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        if (!line || line.length > 128_000 || completed) throw new LocalCompanionError("Invalid local streaming event.");
+        const event: unknown = JSON.parse(line);
+        if (!event || typeof event !== "object" || !("type" in event)) throw new LocalCompanionError("Invalid local streaming event.");
+        if (event.type === "start" && !started) started = true;
+        else if (!started) throw new LocalCompanionError("The local stream was not started.");
+        else if (event.type === "heartbeat") continue;
+        else if (event.type === "text" && "text" in event && typeof event.text === "string" && event.text) {
+          partial += event.text;
+          if (partial.length > 12_000) throw new LocalCompanionError("The local answer exceeded its size limit.");
+          onText(event.text);
+        } else if (event.type === "complete" && "answer" in event && typeof event.answer === "string"
+          && event.answer.trim() && event.answer === partial.trim() && "sources" in event
+          && Array.isArray(event.sources) && event.sources.every(isStudySource)) {
+          completed = { answer: event.answer, sources: event.sources };
+        } else if (event.type === "error" && "message" in event && typeof event.message === "string" && event.message.length <= 512) {
+          throw new LocalCompanionError(event.message);
+        } else throw new LocalCompanionError("Invalid local streaming event.");
+      }
+      if (buffer.length > 128_000 || (completed && buffer)) throw new LocalCompanionError("Invalid local streaming response.");
+    }
+    combined.throwIfAborted();
+    return completed;
+  } catch (failure) {
+    if (deadline.aborted && !signal.aborted) {
+      throw new LocalCompanionError("The local model did not respond within the allotted 15 minutes. Try a faster model or a shorter question.");
+    }
+    if (failure instanceof LocalCompanionError || signal.aborted) throw failure;
+    throw new LocalCompanionError("The local streaming response could not be completed.");
+  } finally {
+    combined.removeEventListener("abort", cancel);
+    if (!completed) cancel();
+    void reader?.cancel().catch(() => {});
+  }
+}
+
+export function openAiApiRequest<T>(action: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("OpenAI API is available only in StudyApp Local.");
+  return request<T>("/api/openai-api/" + action, { method: "POST", body: JSON.stringify(body), signal });
+}
+
+export function askOpenAiApi(question: string, model: string, signal: AbortSignal) {
+  return openAiApiRequest<ChatGptPlanAnswer>("ask", { question, model, confirmExternalRequest: true }, signal);
 }

@@ -24,7 +24,7 @@ class MirrorTests(unittest.TestCase):
             for name in mirror.TOP - {"RELEASE.txt"}:
                 archive.writestr(f"{root}/{name}", "runtime")
             archive.writestr(f"{root}/RELEASE.txt", f"product=StudyApp Local Windows\nversion={TAG[1:]}\nsource_sha={PRIVATE}\n")
-            for name in mirror.COMPANION | {"chat_history.py", "legacy_cleanup.py", "managed_ollama.py"}:
+            for name in mirror.COMPANION | {"chat_history.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "openai_direct.py"}:
                 archive.writestr(f"{root}/local-companion/{name}", "runtime")
             archive.writestr(f"{root}/dist/index.html", "runtime")
             if bad_entry:
@@ -64,6 +64,8 @@ class MirrorTests(unittest.TestCase):
     def test_private_artifacts_never_leak_development_or_data(self):
         for entry in ("StudyApp-Local-Windows/local-companion/test_server.py",
                       "StudyApp-Local-Windows/local-companion/test_managed_ollama.py",
+                      "StudyApp-Local-Windows/local-companion/test_local_stream.py",
+                      "StudyApp-Local-Windows/local-companion/test_openai_direct.py",
                       "StudyApp-Local-Windows/local-companion/unreviewed_runtime.py",
                       "StudyApp-Local-Windows/local-companion/token.json",
                       "StudyApp-Local-Windows/dist/app.js.map",

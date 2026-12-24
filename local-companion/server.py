@@ -23,8 +23,10 @@ import chat_history
 import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
+import local_stream
 import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
+from openai_direct import OpenAiDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -42,6 +44,7 @@ CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
+OPENAI_API = OpenAiDirect()
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
@@ -208,6 +211,39 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path in {"/api/local-model/ollama/stream", "/api/local-model/lm-studio/stream", "/api/local-model/stream/cancel"}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json(120_000)
+                run_id = body.pop("runId", None)
+                if not isinstance(run_id, str) or not local_stream.RUN_ID.fullmatch(run_id):
+                    raise LocalModelError("Invalid local Talk Bar run.")
+                if path.endswith("/cancel"):
+                    if body:
+                        raise LocalModelError("Invalid local Talk Bar cancellation.")
+                    local_stream.cancel(run_id)
+                    self._json({"ok": True})
+                else:
+                    local_stream.serve(self, run_id, path.split("/")[3], body)
+                return
+            if path.startswith("/api/openai-api/"):
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                action = path.removeprefix("/api/openai-api/")
+                if action in {"save", "remove"} and os.name != "nt":
+                    self._json({"error": "OpenAI API key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
+                    return
+                try:
+                    self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                except CredentialVaultError:
+                    self._json({"error": "The OpenAI API key is missing, invalid, or unavailable on this Windows account."},
+                               HTTPStatus.BAD_REQUEST)
+                return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):
@@ -226,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self._json(result)
                 return
-            if path in {"/api/local-model/ollama/web-key/status", "/api/local-model/ollama/web-key/save", "/api/local-model/ollama/web-key/remove"}:
+            if path in {f"/api/local-model/{provider}/web-key/{action}" for provider in studyapp_ollama.WEB_PROVIDER_LABELS for action in ("status", "save", "remove")}:
                 self._ollama_web_key(path)
                 return
             body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
@@ -454,27 +490,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ollama_web_key(self, path: str) -> None:
         # Fixed, same-origin local operations only. No raw key in any response.
-        if (
+        provider = path.split("/")[3]
+        if (provider not in studyapp_ollama.WEB_PROVIDER_LABELS
+            or
             not self._host_valid()
             or self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("Sec-Fetch-Site") != "same-origin"
             or self.headers.get_content_type() != "application/json"
             or (not path.endswith("/status") and os.name != "nt")
         ):
-            self._json({"error": "Ollama web-search key setup is unavailable."}, HTTPStatus.FORBIDDEN)
+            self._json({"error": "Web-search key setup is unavailable."}, HTTPStatus.FORBIDDEN)
             return
         try:
             body = self._read_json(8192)
             if path.endswith("/save") and set(body) == {"key"}:
-                result = studyapp_ollama.save_web_key(body["key"])
+                result = studyapp_ollama.save_web_key(body["key"]) if provider == "ollama" else studyapp_ollama.save_web_key(body["key"], provider)
             elif path.endswith("/remove") and not body:
-                result = studyapp_ollama.remove_web_key()
+                result = studyapp_ollama.remove_web_key() if provider == "ollama" else studyapp_ollama.remove_web_key(provider)
             elif path.endswith("/status") and not body:
-                result = studyapp_ollama.web_key_status()
+                result = studyapp_ollama.web_key_status() if provider == "ollama" else studyapp_ollama.web_key_status(provider)
             else:
                 raise CredentialVaultError("Invalid key operation.")
         except (CredentialVaultError, ChatGptConnectionError, OSError, UnicodeError):
-            self._json({"error": "Could not complete local Ollama web-search key setup."}, HTTPStatus.BAD_REQUEST)
+            self._json({"error": "Could not complete local web-search key setup."}, HTTPStatus.BAD_REQUEST)
             return
         self._json({name: result.get(name) is True for name in ("configured", "stored", "environment", "canStore")})
 

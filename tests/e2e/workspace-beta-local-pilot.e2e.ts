@@ -1,3 +1,4 @@
+import { streamFixture, localTalkPayload } from "./localTalkStreamFixture";
 import { expect, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { openConnections } from "./workspace-dashboard";
@@ -17,7 +18,8 @@ test.beforeEach(async ({ page }) => {
 test("the Local Talk Bar opens with Ollama and model controls centered below it", async ({ page }) => {
   const provider = page.getByLabel("AI provider");
   await expect(provider).toHaveValue("ollama");
-  await expect(provider.locator("option")).toHaveCount(3);
+  await expect(provider.locator("option")).toHaveCount(4);
+  await expect(provider.locator('option[value="openai-api"]')).toBeDisabled();
   const input = page.getByRole("textbox", { name: "Talk Bar" });
   const model = page.getByLabel("Model", { exact: true });
   await model.selectOption("test-ollama");
@@ -29,9 +31,9 @@ test("the Local Talk Bar opens with Ollama and model controls centered below it"
   expect(Math.abs(controls!.x + controls!.width / 2 - (bar!.x + bar!.width / 2))).toBeLessThan(3);
   expect((await model.boundingBox())!.height).toBeCloseTo((await page.getByRole("button", { name: "Refresh models" }).boundingBox())!.height, 0);
 
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ model: "test-ollama", message: "hi", passages: [], agent: false });
-    await route.fulfill({ json: { answer: "Hello from Ollama", sources: [] } });
+  await page.route("**/api/local-model/ollama/stream", async (route) => {
+    expect(localTalkPayload(route.request().postDataJSON())).toEqual({ model: "test-ollama", message: "hi", passages: [], agent: false });
+    await route.fulfill(streamFixture("Hello from Ollama"));
   });
   await input.fill("hi");
   await page.getByRole("button", { name: "Send to Ollama" }).click();
@@ -101,7 +103,7 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
   const tools = page.locator(".studyapp-left-tools");
   await expect(tools.getByRole("button", { name: "Choose files" })).toBeVisible();
   await tools.locator('input[type="file"]').setInputFiles(files);
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
+  await page.route("**/api/local-model/ollama/stream", async (route) => {
     const body = route.request().postDataJSON();
     expect(body.pdfOverview).toBe("complete");
     expect(body.passages).toEqual([
@@ -111,9 +113,9 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
       { title: "source.txt", page: 1, text: "Plain text source", format: "txt" },
       { title: "source.md", page: 1, text: "# Markdown source", format: "markdown" },
     ]);
-    await route.fulfill({ json: { answer: "Mixed source summary", sources: body.passages.map((passage: { title: string; page: number; text: string; format?: string }) => passage.format
+    await route.fulfill(streamFixture("Mixed source summary", body.passages.map((passage: { title: string; page: number; text: string; format?: string }) => passage.format
       ? { title: passage.title, text: passage.text, type: "document", part: passage.page, format: passage.format }
-      : { ...passage, type: "pdf" }) } });
+      : { ...passage, type: "pdf" })));
   });
   await page.getByRole("textbox", { name: "Talk Bar" }).fill("Summarize");
   await page.getByRole("button", { name: "Send to Ollama" }).click();
@@ -141,11 +143,11 @@ test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({
     inputs.push(input);
     await route.fulfill({ json: { model: "test-embedding", vectors: input.map(() => [1, 0]) } });
   });
-  await page.route("**/api/local-model/ollama/ask", async (route) => {
+  await page.route("**/api/local-model/ollama/stream", async (route) => {
     expect(route.request().postDataJSON().passages).toEqual([
       { title: "notes.txt", page: 1, text: "The synthetic concept is retrieval.", format: "txt" },
     ]);
-    await route.fulfill({ json: { answer: "Retrieved concept", sources: [] } });
+    await route.fulfill(streamFixture("Retrieved concept"));
   });
   await page.getByRole("textbox", { name: "Talk Bar" }).fill("What is the concept?");
   await page.getByRole("button", { name: "Send to Ollama" }).click();

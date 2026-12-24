@@ -17,7 +17,7 @@ for (const width of [1440, 390]) {
     await page.route("**/api/**", async route => {
       // Local status/model discovery uses POST too; only allow these known read-only checks.
       const path = new URL(route.request().url()).pathname;
-      const statusPaths = ["/api/local-model/ollama/web-key/status", "/api/chat-history/status", "/api/local-model/ollama/models"];
+      const statusPaths = ["/api/openai-api/status", "/api/local-model/ollama/web-key/status", "/api/chat-history/status", "/api/local-model/ollama/models"];
       if (route.request().method() === "POST" && !statusPaths.includes(path)) providerRequests.push(path);
       await route.fulfill({ json: {} });
     });

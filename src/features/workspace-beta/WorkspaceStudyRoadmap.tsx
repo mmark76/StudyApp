@@ -48,6 +48,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
+  const directApi = provider === "openai-api";
   const [mode, setMode] = useState<"choose" | "manual" | "ai" | "saved">("choose");
   const [manual, setManual] = useState<ManualSections | null>(null);
   const [manualTitle, setManualTitle] = useState("");
@@ -73,7 +74,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   useEffect(() => { setDraft(null); }, [file, provider, connectionId, connected, model, aiAvailable]);
 
   const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
-  const ready = Boolean(aiAvailable && supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
+  const ready = Boolean(aiAvailable && supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !ready || !visible || active.current || saveActive.current || manual) return;
@@ -92,7 +93,10 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       }));
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable excerpts.");
-      if (provider === "chatgpt" && !window.confirm(text(
+      if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
+        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+      ) : text(
         `Send ${passages.length} readable ${passages.length === 1 ? "excerpt" : "excerpts"} from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a roadmap? A short file may fit entirely in these excerpts. The original file and images are not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT; Σε μικρό αρχείο μπορεί να χωρά όλο το κείμενο. Το πρωτότυπο αρχείο και οι εικόνες δεν αποστέλλονται.`,
       ))) {
@@ -100,8 +104,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         return;
       }
       controller.signal.throwIfAborted();
-      const result = provider === "chatgpt"
-        ? await generateChatGptPlanRoadmap(passages, language, model, controller.signal)
+      const result = provider === "chatgpt" || directApi
+        ? await generateChatGptPlanRoadmap(passages, language, model, controller.signal, directApi)
         : await askLocalModel("ollama", { model, message: roadmapPrompt(language), agent: false, passages }, controller.signal);
       const sections = parseRoadmapResponse(result.answer, passages);
       if (active.current === controller) setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections });

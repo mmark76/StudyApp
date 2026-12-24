@@ -29,6 +29,7 @@ import { WorkspaceStudyRoadmap } from "./WorkspaceStudyRoadmap";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
+import { OpenAiApiSettings } from "./OpenAiApiSettings";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
 import "./workspaceLocalStudy.css";
 import { WorkspaceAiKeyPoints } from "./WorkspaceAiKeyPoints";
@@ -683,7 +684,7 @@ export function WorkspaceBetaPage() {
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
     const aiProps = { file: toolSource, provider: talk.provider, model: talk.model,
-      connected: Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
+      connected: talk.provider === "openai-api" ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
     const usesStudySource = selectedTool && ["learning-goals", "summary", "key-points", "important-terms", "quiz", "flashcards"].includes(selectedTool.id);
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -776,7 +777,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls apiSettings={<OpenAiApiSettings configured={talk.apiConfigured} onStatus={talk.setApiConfigured} onModels={talk.setApiModels} />} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -978,7 +979,7 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
                         provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)}
+                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "openai-api" ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
                         openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}

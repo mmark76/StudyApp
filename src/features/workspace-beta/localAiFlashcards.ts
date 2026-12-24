@@ -3,7 +3,10 @@ import type { LocalPdfExcerpt } from "../../infrastructure/local-companion/local
 export type AiFlashcardDraft = { question: string; answer: string; source: number; quote: string };
 
 export const FLASHCARD_EXCERPT_LIMIT = 5;
-const MAX_CARDS = 8;
+export const MAX_FLASHCARDS_PER_REQUEST = 8;
+export const MAX_LOCAL_FLASHCARD_BATCHES = 64;
+export const MAX_LOCAL_FLASHCARD_CHUNKS = FLASHCARD_EXCERPT_LIMIT * MAX_LOCAL_FLASHCARD_BATCHES;
+export const MAX_LOCAL_FLASHCARD_DRAFT = MAX_FLASHCARDS_PER_REQUEST * MAX_LOCAL_FLASHCARD_BATCHES;
 const normalize = (text: string) => text.replace(/\s+/gu, " ").trim();
 
 export function pickFlashcardExcerpts<T>(chunks: readonly T[]): T[] {
@@ -23,12 +26,12 @@ export function flashcardPrompt(language: "el" | "en"): string {
   ].join(" ");
 }
 
-export function readAiFlashcardDrafts(raw: string, passages: readonly LocalPdfExcerpt[]): AiFlashcardDraft[] {
+export function readAiFlashcardDrafts(raw: string, passages: readonly LocalPdfExcerpt[], allowEmpty = false): AiFlashcardDraft[] {
   const invalid = () => new Error("Invalid flashcard draft");
   if (raw.length > 12_000) throw invalid();
   const body = raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, "$1");
   const parsed: unknown = JSON.parse(body);
-  if (!Array.isArray(parsed) || !parsed.length || parsed.length > MAX_CARDS) throw invalid();
+  if (!Array.isArray(parsed) || (!allowEmpty && !parsed.length) || parsed.length > MAX_FLASHCARDS_PER_REQUEST) throw invalid();
   const seen = new Set<string>();
   return parsed.map((item: unknown) => {
     if (!item || typeof item !== "object" || Object.keys(item).length !== 4) throw invalid();

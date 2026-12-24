@@ -73,7 +73,7 @@ def ask(body: dict) -> dict:
     model = body.get("model")
     if not isinstance(model, str) or model not in loaded_lm_studio_models():
         raise LocalModelError("Select a loaded conversation model in LM Studio.")
-    messages, sources = study_messages(question, selected, web_query, filenames)
+    messages, sources = study_messages(question, selected, web_query, filenames, body.get("webProvider", "ollama"))
     deadline = talk_deadline()
     answer = complete(model, messages, agent=agent, deadline=deadline)
     calls = answer.get("tool_calls")
