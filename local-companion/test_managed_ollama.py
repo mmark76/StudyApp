@@ -1,4 +1,7 @@
 import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
+from time import monotonic, sleep
 import subprocess
 import sys
 import unittest
@@ -100,7 +103,7 @@ class ModelPullTest(unittest.TestCase):
             self.assertNotIn("untrusted", str(pull.snapshot()))
             self.assertEqual(connection.request.call_args.args[:2], ("POST", "/api/pull"))
             self.assertEqual(module.json.loads(connection.request.call_args.args[2]),
-                             {"model": "qwen3:8b", "stream": True})
+                             {"model": "qwen3:8b", "stream": True, "insecure": False})
             connection.close.assert_called_once()
 
     def test_cancel_shuts_down_only_pull_socket(self):
@@ -111,3 +114,51 @@ class ModelPullTest(unittest.TestCase):
         pull.run()
         self.assertEqual(pull.snapshot()["state"], "cancelled")
         connection.request.assert_not_called()
+
+
+    def test_loopback_fixture_can_cancel_a_blocked_download_stream(self):
+        received = []
+        sent = Event()
+        release = Event()
+
+        class TestServer(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append((self.path, module.json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                self.wfile.write(b'{"status":"pulling layer","completed":25,"total":100}\n')
+                self.wfile.flush()
+                sent.set()
+                release.wait(timeout=10)
+
+            def log_message(self, *_):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), TestServer) as server:
+            server.daemon_threads = True
+            serving = Thread(target=server.serve_forever, daemon=True)
+            serving.start()
+            connection = module.http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            connection.connect()
+            pull = module.ModelPull("qwen3:8b", connection)
+            worker = Thread(target=pull.run, daemon=True)
+            worker.start()
+            try:
+                self.assertTrue(sent.wait(timeout=4))
+                deadline = monotonic() + 4
+                while pull.snapshot()["completed"] != 25 and monotonic() < deadline:
+                    sleep(.02)
+                self.assertEqual(pull.snapshot()["completed"], 25)
+                self.assertEqual(pull.snapshot()["total"], 100)
+                pull.cancel()
+                worker.join(timeout=3)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(pull.snapshot()["state"], "cancelled")
+                self.assertEqual(received, [("/api/pull", {"model": "qwen3:8b", "stream": True, "insecure": False})])
+            finally:
+                release.set()
+                pull.cancel()
+                worker.join(timeout=5)
+                server.shutdown()
+                serving.join(timeout=5)

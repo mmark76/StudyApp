@@ -143,7 +143,7 @@ class ModelPull:
                 return
             # This socket was connected to the StudyApp-owned listener under
             # the runner lock. No redirects, retries, shell or registry input.
-            self.connection.request("POST", "/api/pull", json.dumps({"model": self.model, "stream": True}),
+            self.connection.request("POST", "/api/pull", json.dumps({"model": self.model, "stream": True, "insecure": False}),
                                     {"Content-Type": "application/json"})
             response = self.connection.getresponse()
             if response.status != 200:
