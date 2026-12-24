@@ -81,6 +81,12 @@ test("Local Review does not send declined card text or change rating state; a sa
   page.once("dialog", (dialog) => dialog.accept());
   await create.click();
   await expect(review.getByText(explanation)).toBeVisible();
+  const explanationSize = await review.getByText(explanation).evaluate(node => {
+    const css = getComputedStyle(node);
+    const root = getComputedStyle(document.documentElement);
+    return { actual: parseFloat(css.fontSize), expected: parseFloat(root.fontSize) * parseFloat(css.getPropertyValue("--workspace-type-body")) };
+  });
+  expect(explanationSize.actual).toBeCloseTo(explanationSize.expected, 1);
   expect(calls).toEqual([{ confirmExternalRequest: true, language: "en", model: "model-a",
     card: { question: card.question, answer: card.answer } }]);
   expect(await persistedReview(page)).toEqual(initial);
@@ -115,6 +121,12 @@ test("Ollama Review stays local with tools disabled", async ({ page }) => {
   await review.getByLabel("AI provider for this review").selectOption("ollama");
   await review.getByRole("button", { name: "Explain this card with AI" }).click();
   await expect(review.getByText(explanation)).toBeVisible();
+  const explanationSize = await review.getByText(explanation).evaluate(node => {
+    const css = getComputedStyle(node);
+    const root = getComputedStyle(document.documentElement);
+    return { actual: parseFloat(css.fontSize), expected: parseFloat(root.fontSize) * parseFloat(css.getPropertyValue("--workspace-type-body")) };
+  });
+  expect(explanationSize.actual).toBeCloseTo(explanationSize.expected, 1);
   expect(local).toBe(1);
   expect(remote).toBe(0);
 });
