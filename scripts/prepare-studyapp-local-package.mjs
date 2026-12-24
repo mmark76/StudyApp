@@ -5,6 +5,7 @@ const requiredCompanionFiles = [
   "README.md",
   "browser_session.py",
   "chat_history.py",
+  "study_outputs.py",
   "credential_vault.py",
   "openai_connection.py",
   "openai_direct.py",

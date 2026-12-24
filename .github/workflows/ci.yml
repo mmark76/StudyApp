@@ -29,6 +29,7 @@ jobs:
       - run: py -3 -m unittest discover -s local-companion -p "test_legacy_cleanup*.py"
       - run: py -3 -m unittest discover -s local-companion -p test_ollama_web_key.py
       - run: py -3 -m unittest discover -s local-companion -p test_managed_ollama.py
+      - run: py -3 -m unittest discover -s local-companion -p test_study_outputs.py
       - run: py -3 -m unittest discover -s local-companion -p "test_start_launcher*.py"
 
   checks:
@@ -80,6 +81,7 @@ jobs:
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/openai_direct.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/chat_history.py"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/study_outputs.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/legacy_cleanup.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Configure StudyApp Start.bat"

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { openTools } from "./workspace-dashboard";
 
 test.use({ serviceWorkers: "block" });
@@ -37,3 +38,6 @@ for (const [code, message] of failures) {
     expect(calls).toBe(1);
   });
 }
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));
