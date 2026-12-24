@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import local_update
 import legacy_cleanup
 import chat_history
+import study_outputs
 import writer_plugin
 import studyapp_lm_study
 import studyapp_ollama
@@ -46,6 +47,7 @@ DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 OPENAI_API = OpenAiDirect()
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
+STUDY_OUTPUTS = study_outputs.StudyOutputs()
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
 
@@ -211,6 +213,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path in {"/api/study-output/prepare", "/api/study-output/write"}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                try:
+                    body = self._read_json(256 if path.endswith("/prepare") else 4 * 1024 * 1024)
+                    self._json(STUDY_OUTPUTS.prepare(body) if path.endswith("/prepare") else STUDY_OUTPUTS.write(body))
+                except (study_outputs.OutputError, chat_history.HistoryError, OSError, RuntimeError, ValueError):
+                    self._json({"error": "Study output folder or file could not be saved."}, HTTPStatus.BAD_REQUEST)
+                return
             if path in {"/api/local-model/ollama/stream", "/api/local-model/lm-studio/stream", "/api/local-model/stream/cancel"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):

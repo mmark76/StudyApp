@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { PDFDocument } from "pdf-lib";
 
 type Passage = { title: string; page: number; text: string };
@@ -37,6 +38,18 @@ function readCards(page: Page) {
 
 test("Ollama full-document Flashcards cancel stops further batches and retry covers every page before explicit atomic save", async ({ page }) => {
   let cloud = 0, web = 0, calls: number[][] = [], hold = true;
+  const prepared: unknown[] = [], written: Record<string, unknown>[] = [];
+  await page.route("**/api/study-output/*", route => {
+    const body = route.request().postDataJSON();
+    if (route.request().url().endsWith("/prepare")) {
+      prepared.push(body);
+      return route.fulfill({ json: { prepared: true } });
+    }
+    written.push(body);
+    // Simulate a disk error after the original browser database succeeds.
+    return written.length === 1 ? route.fulfill({ status: 400, json: { error: "Disk unavailable" } })
+      : route.fulfill({ json: { saved: true } });
+  });
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("https://ollama.com/**", route => { web++; return route.abort(); });
@@ -54,6 +67,8 @@ test("Ollama full-document Flashcards cancel stops further batches and retry cov
     await route.fulfill({ json: { answer: JSON.stringify(cards), sources: [] } }).catch(() => undefined);
   });
   const dialog = await openFlashcards(page);
+  expect(prepared).toEqual([]);
+  expect(written).toEqual([]);
   await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
   try {
     await expect(dialog.getByRole("status")).toContainText("1/3 completed (2 remaining)");
@@ -63,6 +78,8 @@ test("Ollama full-document Flashcards cancel stops further batches and retry cov
     await expect(dialog.getByRole("status")).toContainText("No further local batches will run");
   } finally { hold = false; release(); }
   expect(await readCards(page)).toEqual([]);
+  expect(prepared).toEqual([{ tool: "flashcards" }]);
+  expect(written).toEqual([]);
   expect(calls).toEqual([[1,2,3,4,5], [6,7,8,9,10]]);
 
   await dialog.getByRole("button", { name: "Retry flashcards" }).click();
@@ -73,8 +90,18 @@ test("Ollama full-document Flashcards cancel stops further batches and retry cov
   await expect(dialog.getByText("Excerpt 11 · Page 11: " + quote(11), { exact: true })).toBeVisible();
   await expect(dialog.getByText("Question for page 1", { exact: true })).toHaveCount(1);
   expect(await readCards(page)).toEqual([]);
+  expect(prepared).toEqual([{ tool: "flashcards" }, { tool: "flashcards" }]);
+  expect(written).toEqual([]);
   await dialog.getByRole("button", { name: "Save cards" }).click();
   await expect(dialog.getByText("Cards saved in a new practice chapter.")).toBeVisible();
+  expect(await readCards(page)).toHaveLength(11);
+  expect(written).toHaveLength(1);
+  expect(written[0]).toMatchObject({ tool: "flashcards", title: "multi-page.pdf", content: { cards: Array.from({ length: 11 }, (_, i) => ({ question: `Question for page ${i+1}`, answer: `Answer for page ${i+1}`, tags: [] })) } });
+  expect(written[0].id).toMatch(/^[0-9]{8}T[0-9]{9}Z-[a-f0-9]{32}$/);
+  expect(JSON.stringify(written[0])).not.toContain("Synthetic source page");
+  await dialog.getByRole("button", { name: "Retry file copy" }).click();
+  await expect(dialog.getByRole("button", { name: "Retry file copy" })).toHaveCount(0);
+  expect(written).toEqual([written[0], written[0]]);
   expect(await readCards(page)).toHaveLength(11);
   expect(cloud).toBe(0);
   expect(web).toBe(0);
@@ -147,3 +174,6 @@ test("persistent local timeout identifies exact failed batch and does not retry 
   expect(calls).toBe(2);
   expect(await readCards(page)).toEqual([]);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

@@ -180,3 +180,9 @@ backup file to its original relative path only if that location is free; do
 not overwrite any newer or modified file. This action is independent of the
 online Update mechanism and can run offline in an eligible already-updated
 installation.
+
+## Portable study-tool output copies
+
+StudyApp Local creates the relevant folder only when a study output is explicitly generated or saved. The folders are siblings of App and Chat History under the actual Windows Documents → StudyApp folder: Learning Goals, Key Points, Important Terms, Summaries, Flashcards, Quizzes, Study Roadmaps, Review, and Progress. Changing only the Chat History location does not relocate these other folders. A redirected Documents folder (for example via OneDrive) may be synced by Windows; StudyApp itself does not upload those copies.
+
+Reviewed drafts are copied only after the existing Save action succeeds in the StudyApp browser database. Files are UTF-8 JSON or TXT with a timestamp and unique ID. If the file copy fails, the in-app save remains and the tool provides a retry for the same file. Empty folder creation does not save a draft; cancelling/discarding or a failed model response never writes a partial output. These files are readable copies, not a replacement for the existing database/backups. Deleting a record inside StudyApp does not delete its portable copy; remove those files yourself if desired. PDF search, practice-session history, Split PDF and the external Writer are unchanged.
