@@ -1,3 +1,4 @@
+import { isDirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
@@ -19,11 +20,11 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
   }
   return <section className="studyapp-left-tools" aria-label={text("Source files", "Αρχεία πηγής")}>
     <input ref={fileInput} hidden aria-label={text("Select source file", "Επιλογή αρχείου πηγής")}
-      type="file" multiple={talk.provider !== "chatgpt" && talk.provider !== "openai-api"} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
+      type="file" multiple={talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
         if (!files.length) return;
-        if (talk.provider !== "chatgpt" && talk.provider !== "openai-api") talk.chooseFiles(files);
+        if (talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)) talk.chooseFiles(files);
         chooseToolSource(files);
       }} />
     <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
@@ -32,9 +33,9 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
         {source?.name ?? talk.files.map((file) => file.name).join(", ")}
       </span>}
-      {talk.provider !== "chatgpt" && talk.provider !== "openai-api" && talk.fileError && <span role="alert">{talk.fileError}</span>}
+      {talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider) && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
-    {sourceError && (talk.provider === "chatgpt" || talk.provider === "openai-api" || !talk.fileError) && <p role="alert">{sourceError}</p>}
+    {sourceError && (talk.provider === "chatgpt" || isDirectApiProvider(talk.provider) || !talk.fileError) && <p role="alert">{sourceError}</p>}
     {status && <p role="status">{status}</p>}
   </section>;
 }

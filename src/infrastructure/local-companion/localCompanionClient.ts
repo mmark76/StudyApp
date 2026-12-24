@@ -169,9 +169,9 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 export type LocalRunner = "ollama" | "lm-studio";
 export function generateChatGptPlanKeyPoints(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-key-points", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-key-points", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-key-points", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -203,9 +203,9 @@ function localPost(path: string, body: object, signal?: AbortSignal) {
 
 export function generateChatGptPlanGoals(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-learning-goals", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-learning-goals", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-learning-goals", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -328,9 +328,9 @@ export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) 
 
 export function generateChatGptPlanRoadmap(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-study-roadmap", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-study-roadmap", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-study-roadmap", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -422,9 +422,9 @@ export async function askOllamaSampledSummary(
 
 export function generateChatGptPlanFlashcards(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-flashcards", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-flashcards", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-flashcards", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, ...(model ? { model } : {}) }),
@@ -462,9 +462,9 @@ export function summarizeCompleteDocumentParts(
   parts: readonly CompleteSummaryPart[],
   model: string,
   signal?: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("summarize-parts", { confirmExternalRequest: true, phase, parts, model }, signal);
+  if (directApi) return directApiRequest(directApi, "summarize-parts", { confirmExternalRequest: true, phase, parts, model }, signal);
   return request("/api/chatgpt-plan/summarize-parts", {
     method: "POST",
     signal,
@@ -474,9 +474,9 @@ export function summarizeCompleteDocumentParts(
 
 export function generateChatGptPlanQuiz(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-quiz", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-quiz", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-quiz", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -485,9 +485,9 @@ export function generateChatGptPlanQuiz(
 
 export function generateChatGptPlanImportantTerms(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
-  directApi = false,
+  directApi: DirectApiProvider | false = false,
 ): Promise<ChatGptPlanAnswer> {
-  if (directApi) return openAiApiRequest("create-important-terms", { confirmExternalRequest: true, passages, language, model }, signal);
+  if (directApi) return directApiRequest(directApi, "create-important-terms", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-important-terms", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -684,6 +684,47 @@ export async function streamLocalTalk(
     if (!completed) cancel();
     void reader?.cancel().catch(() => {});
   }
+}
+
+// Fixed provider IDs and official setup links. No caller-supplied cloud endpoint.
+export const directApiProviders = ["openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api", "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api"] as const;
+export type DirectApiProvider = typeof directApiProviders[number];
+type ProviderMetadata = {
+  label: string;
+  company: string;
+  keys: string;
+  pricing: string;
+  discovery: "account" | "catalog";
+};
+export const directApiProviderMetadata: Readonly<Record<DirectApiProvider, ProviderMetadata>> = {
+  "openai-api": { label: "OpenAI API", company: "OpenAI", keys: "https://platform.openai.com/api-keys", pricing: "https://openai.com/api/pricing/", discovery: "account" },
+  "claude-api": { label: "Claude API", company: "Anthropic", keys: "https://platform.claude.com/settings/keys", pricing: "https://platform.claude.com/docs/en/about-claude/pricing", discovery: "account" },
+  "gemini-api": { label: "Gemini API", company: "Google", keys: "https://aistudio.google.com/apikey", pricing: "https://ai.google.dev/gemini-api/docs/pricing", discovery: "account" },
+  "grok-api": { label: "Grok API", company: "xAI", keys: "https://docs.grok.com/developers/quickstart", pricing: "https://docs.grok.com/developers/models", discovery: "account" },
+  "deepseek-api": { label: "DeepSeek API", company: "DeepSeek", keys: "https://platform.deepseek.com/api_keys", pricing: "https://api-docs.deepseek.com/quick_start/pricing/", discovery: "account" },
+  "qwen-api": { label: "Qwen API", company: "Alibaba Cloud", keys: "https://www.alibabacloud.com/help/en/model-studio/get-api-key", pricing: "https://www.alibabacloud.com/help/en/model-studio/model-pricing", discovery: "catalog" },
+  "kimi-api": { label: "Kimi API", company: "Moonshot AI", keys: "https://platform.kimi.ai/docs/get-your-api-key", pricing: "https://platform.kimi.ai/docs/pricing/chat", discovery: "catalog" },
+  "mistral-api": { label: "Mistral API", company: "Mistral AI", keys: "https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key", pricing: "https://docs.mistral.ai/inference/pricing", discovery: "account" },
+  "minimax-api": { label: "MiniMax API", company: "MiniMax", keys: "https://platform.minimax.io/docs/api-reference/text-openai-api", pricing: "https://platform.minimax.io/docs/api-reference/api-overview", discovery: "catalog" },
+  "glm-api": { label: "GLM API", company: "Z.ai", keys: "https://docs.z.ai/guides/overview/quick-start", pricing: "https://docs.z.ai/guides/llm/glm-5.4", discovery: "catalog" },
+};
+export function directApiRecord<T>(factory: (provider: DirectApiProvider) => T): Record<DirectApiProvider, T> {
+  return Object.fromEntries(directApiProviders.map(provider => [provider, factory(provider)])) as Record<DirectApiProvider, T>;
+}
+export const directApiProviderNames = directApiRecord(provider => directApiProviderMetadata[provider].label);
+export function isDirectApiProvider(value: unknown): value is DirectApiProvider {
+  return typeof value === "string" && directApiProviders.includes(value as DirectApiProvider);
+}
+export function directApiRequest<T>(provider: DirectApiProvider, action: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  if (!isStudyAppLocalEdition() || !isDirectApiProvider(provider)) throw new LocalCompanionError("Direct API access is available only in StudyApp Local.");
+  return request<T>("/api/" + provider + "/" + action, { method: "POST", body: JSON.stringify(body), signal });
+}
+export function directApiModelPreference(provider: DirectApiProvider) { return "studyapp." + provider + ".model"; }
+export function directApiDisplayName(provider: unknown): string {
+  return isDirectApiProvider(provider) ? directApiProviderNames[provider] : "";
+}
+export function askDirectApi(provider: DirectApiProvider, question: string, model: string, signal: AbortSignal) {
+  return directApiRequest<ChatGptPlanAnswer>(provider, "ask", { question, model, confirmExternalRequest: true }, signal);
 }
 
 export function openAiApiRequest<T>(action: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {

@@ -1,3 +1,4 @@
+import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
@@ -12,7 +13,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   connectionId?: string | null; openQuiz: () => void;
 }) {
   const { text, language } = useLanguage();
-  const directApi = provider === "openai-api";
+  const directApi = isDirectApiProvider(provider) ? provider : false;
+  const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<GeneratedQuiz | null>(null);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,8 +51,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable excerpts");
       if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
-        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
-        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to ${apiName}? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
       ) : text(
         `Send ${passages.length} readable excerpts from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a quiz? These excerpts can contain all the text of a short file. The original file is not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT για δημιουργία κουίζ; Σε μικρό αρχείο μπορεί να περιλαμβάνουν όλο το κείμενο. Το πρωτότυπο αρχείο δεν αποστέλλεται.`))) {

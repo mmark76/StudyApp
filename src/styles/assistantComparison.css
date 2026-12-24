@@ -34,7 +34,7 @@
 
 .assistant-comparison-table {
   border-collapse: collapse;
-  min-width: 1080px;
+  min-width: 980px;
   table-layout: fixed;
   font-size: 0.72rem;
   width: 100%;
@@ -127,3 +127,23 @@
   outline: 2px solid var(--blue-600);
   outline-offset: -2px;
 }
+
+/* Direct APIs share common capabilities and differ by account, catalog and cost. */
+.assistant-comparison-provider-list {
+  border: 1px solid var(--slate-300);
+  border-radius: var(--radius-lg);
+  padding: var(--panel-padding);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assistant-comparison-provider-list h3 { margin-top: 0; }
+.assistant-comparison-provider-list ol {
+  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: 1.5rem;
+  padding-inline-start: 1.4rem;
+}
+.assistant-comparison-provider-list li { padding: .5rem 0; }
+.assistant-comparison-provider-list li p { margin: .25rem 0; }
+.assistant-comparison-provider-list li span { font-weight: normal; }

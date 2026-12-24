@@ -1,3 +1,4 @@
+import { isDirectApiProvider, directApiDisplayName, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
@@ -9,9 +10,10 @@ import { generateLocalCompleteFlashcards, LocalFlashcardBatchError, LocalFlashca
 
 const CARDS_PER_PAGE = 25;
 
-export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | "openai-api"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | DirectApiProvider; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
-  const directApi = provider === "openai-api";
+  const directApi = isDirectApiProvider(provider) ? provider : false;
+  const apiName = directApiDisplayName(provider);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<{ cards: AiFlashcardDraft[]; passages: LocalPdfExcerpt[]; coverage?: FlashcardCoverage } | null>(null);
@@ -45,8 +47,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
   async function generate() {
     if (!ready || provider === "lm-studio" || (provider === "ollama" && !model) || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
     if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
-        `Send up to five readable excerpts, the title and excerpt locations from “${file.name}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
-        `Να σταλούν αναγνώσιμα αποσπάσματα (έως πέντε), ο τίτλος και οι θέσεις τους από «${file.name}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+        `Send up to five readable excerpts, the title and excerpt locations from “${file.name}” to ${apiName}? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (έως πέντε), ο τίτλος και οι θέσεις τους από «${file.name}» στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
       ) : text(
       `Send up to five readable excerpts and the file title of “${file.name}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
       `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.name}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
@@ -135,7 +137,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
       : provider === "ollama" ? text(`Ollama reads the complete file locally in up to ${MAX_LOCAL_FLASHCARD_BATCHES} batches, with up to 15 minutes per request and one corrective retry for invalid output. Large files can take a long time. Nothing is saved until review.`,
         `Το Ollama διαβάζει ολόκληρο το αρχείο τοπικά σε έως ${MAX_LOCAL_FLASHCARD_BATCHES} ομάδες, με έως 15 λεπτά ανά αίτημα και μία διορθωτική προσπάθεια για μη έγκυρη απάντηση. Τα μεγάλα αρχεία μπορεί να χρειαστούν πολύ χρόνο. Τίποτα δεν αποθηκεύεται πριν τον έλεγχο.`)
-      : directApi ? text("OpenAI API receives up to five readable excerpts and the file title only after confirmation. API charges may apply.", "Το OpenAI API λαμβάνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο μόνο μετά από επιβεβαίωση. Ενδέχεται να υπάρξει χρέωση.")
+      : directApi ? text(`${apiName} receives up to five readable excerpts and the file title only after confirmation. API charges may apply.`, `Το ${apiName} λαμβάνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο μόνο μετά από επιβεβαίωση. Ενδέχεται να υπάρξει χρέωση.`)
       : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <>
       <p role="status">{provider === "ollama" && progress?.phase === "extract" ? text("Reading the selected file locally…", "Ανάγνωση του αρχείου τοπικά…")
