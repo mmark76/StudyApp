@@ -1,0 +1,49 @@
+name: Verify Linux desktop package
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build and verify Linux portable runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:version
+      - run: npm run build
+      - name: Stage runtime and compute digest
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          node scripts/prepare-studyapp-linux-package.mjs "$RUNNER_TEMP/StudyApp-Local-Linux"
+          printf '%s\n' "source_sha=$GITHUB_SHA" >> "$RUNNER_TEMP/StudyApp-Local-Linux/RELEASE.txt"
+          mkdir verified-linux-package
+          name="StudyApp-Local-Linux-v$version.tar.gz"
+          tar -czf "verified-linux-package/$name" -C "$RUNNER_TEMP" StudyApp-Local-Linux
+          (cd verified-linux-package && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+          mkdir "$RUNNER_TEMP/linux-test"
+          tar -xzf "verified-linux-package/$name" -C "$RUNNER_TEMP/linux-test"
+          test -z "$(find "$RUNNER_TEMP/linux-test" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' -o -name '*.ps1' -o -name '*.bat' \) -print)"
+          test -x "$RUNNER_TEMP/linux-test/StudyApp-Local-Linux/Start StudyApp Local.sh"
+          python3 scripts/verify-linux-package.py "$RUNNER_TEMP/linux-test/StudyApp-Local-Linux"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-studyapp-linux
+          path: verified-linux-package/
+          if-no-files-found: error
+          retention-days: 7

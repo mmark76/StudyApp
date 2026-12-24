@@ -268,7 +268,7 @@ class ApiTests(unittest.TestCase):
         self.handler.headers.replace_header("Origin", "https://example.com")
         self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
         self.handler.headers.replace_header("Origin", "http://127.0.0.1:8767")
-        with patch.object(server, "os", SimpleNamespace(name="posix")):
+        with patch.object(server, "os", SimpleNamespace(name="posix")), patch.object(ollama, "web_key_can_store", return_value=False):
             self.assertEqual(self.call("save", {"key":KEY}).args[1], HTTPStatus.FORBIDDEN)
         ollama.save_web_key.assert_not_called()
 
@@ -351,6 +351,9 @@ class MultipleWebProviderTests(unittest.TestCase):
                         patch.object(credential_vault, "WindowsDpapi", return_value=FakeDpapi())):
             patcher.start()
             self.addCleanup(patcher.stop)
+        factory = patch.object(ollama, "create_web_key_vault", side_effect=OllamaWebKeyVault)
+        factory.start()
+        self.addCleanup(factory.stop)
         vault = patch.object(ollama, "WEB_KEY_VAULT", OllamaWebKeyVault())
         vault.start()
         self.addCleanup(vault.stop)

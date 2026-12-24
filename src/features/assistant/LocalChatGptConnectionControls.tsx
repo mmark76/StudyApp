@@ -23,6 +23,8 @@ export function LocalChatGptConnectionControls({ connection, buttonClassName, on
     );
     action = "refresh";
     actionLabel = text("Check again", "Έλεγχος ξανά");
+  } else if (status.chatGptSupported === false) {
+    label = text("ChatGPT sign-in is currently available only on Windows. Local AI still works.", "Η σύνδεση ChatGPT είναι προς το παρόν διαθέσιμη μόνο στα Windows. Η τοπική AI λειτουργεί.");
   } else if (status.connected || status.connectionState === "unreadable") {
     action = "disconnect";
     if (status.connectionState === "unreadable") {

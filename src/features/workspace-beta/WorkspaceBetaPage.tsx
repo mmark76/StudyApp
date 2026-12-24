@@ -220,6 +220,7 @@ export function WorkspaceBetaPage() {
   const mainRef = useRef<HTMLElement>(null);
   const aiOptionsTriggerRef = useRef<HTMLButtonElement>(null);
 
+  const windowsFeatures = chatGptPlanConnection?.desktopPlatform === undefined || chatGptPlanConnection.desktopPlatform === "windows";
   const localChatReady = localEdition
     && chatGptPlanConnection?.connected
     && chatGptPlanConnection.planUsageAuthorized;
@@ -720,7 +721,7 @@ export function WorkspaceBetaPage() {
             selectWorkspaceView("roadmap", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
-          {(!localEdition || writerEnabled) && <button type="button" onClick={(event) => {
+          {(!localEdition || (writerEnabled && windowsFeatures)) && <button type="button" onClick={(event) => {
             selectWorkspaceView("writer", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>}
@@ -776,8 +777,8 @@ export function WorkspaceBetaPage() {
             </svg>
             StudyApp
           </strong>
-          {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls apiConfigured={talk.apiConfigured} apiSettings={(onVerified) => <OpenAiApiSettings configured={talk.apiConfigured} onStatus={talk.setApiConfigured} onModels={talk.setApiModels} onVerified={onVerified} />} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          {localEdition && windowsFeatures && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
+          <WorkspaceLocalHeaderControls apiConfigured={talk.apiConfigured} apiSettings={windowsFeatures ? (onVerified) => <OpenAiApiSettings configured={talk.apiConfigured} onStatus={talk.setApiConfigured} onModels={talk.setApiModels} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -786,8 +787,8 @@ export function WorkspaceBetaPage() {
             <button className="workspace-beta-nav-link workspace-beta-header-plugins" type="button"
               onClick={(event) => selectWorkspaceView("plugins", event.currentTarget)}>{text("Plugins", "Πρόσθετα")}</button>
           </div>}
-          <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel
-            onReleaseChecked={localEdition ? setLatestReleaseMetadata : undefined} />
+          {windowsFeatures && <StudyAppLocalWindowsZipLink className="workspace-beta-local-download workspace-beta-windows-download" windowsLabel
+            onReleaseChecked={localEdition ? setLatestReleaseMetadata : undefined} />}
           <WorkspaceHoverMenu className="workspace-beta-info-menu workspace-beta-dashboard-menu">
             <summary aria-label={text("StudyApp menu", "Μενού StudyApp")}>⋯</summary>
             <div className="workspace-beta-info-popover">
@@ -931,7 +932,7 @@ export function WorkspaceBetaPage() {
             </header>
             {aiOptionsVisible ? <div id="workspace-beta-ai-options" className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
               <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό στο ChatGPT. Το StudyApp δεν στέλνει το υλικό σου.")}</p></a>
-              <button className="workspace-beta-ai-option" type="button" onClick={() => selectWorkspaceView("local")}><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{localEdition ? text("Connect to use the Talk Bar.", "Συνδέσου για να χρησιμοποιήσεις την Talk Bar.") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
+              <button className="workspace-beta-ai-option" type="button" onClick={() => selectWorkspaceView("local")}><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{localEdition && windowsFeatures ? text("Connect to use the Talk Bar.", "Συνδέσου για να χρησιμοποιήσεις την Talk Bar.") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
               <button className="workspace-beta-ai-option" disabled type="button"><strong>OpenAI API</strong><p>{text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
               <button className="workspace-beta-nav-link" type="button" onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)}>{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
             </div> : workspaceView === "local" ? (localEdition
@@ -941,13 +942,13 @@ export function WorkspaceBetaPage() {
                 <button className="workspace-beta-nav-link" onClick={(event) => openInfoModal("/local-installation-guide", event.currentTarget)} type="button">{text("Installation & Update Guide", "Οδηγός εγκατάστασης και ενημέρωσης")}</button>
               </div>)
             : workspaceView === "plugins" && localEdition ? <WorkspacePlugins
-                writerEnabled={writerEnabled} pdfEnabled={pdfEnabled} onToggle={togglePlugin}
+                writerEnabled={writerEnabled} pdfEnabled={pdfEnabled} onToggle={togglePlugin} windowsFeatures={windowsFeatures}
                 serverConfirmed={serverConfirmed} providers={providerStatus}
                 onOpenWriter={() => selectWorkspaceView("writer")}
                 onOpenPdf={() => openInfoModal("/tools")} />
             : workspaceView === "writer" ? <div className="workspace-beta-study-material">
               <p>{text("Writer & Translator is a separate Windows application. No study material is transferred.", "Ο Writer & Translator είναι ξεχωριστή εφαρμογή Windows. Δεν μεταφέρεται υλικό μελέτης.")}</p>
-              {localEdition ? <WorkspaceWriterLauncher enabled={writerEnabled} />
+              {localEdition && windowsFeatures ? <WorkspaceWriterLauncher enabled={writerEnabled} />
                 : <p>{text("Available in StudyApp Local for Windows.", "Διαθέσιμο στο StudyApp Local για Windows.")}</p>}
             </div>
             : workspaceView === "pdf-search" ? (localEdition ? <WorkspacePdfSearch />

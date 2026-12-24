@@ -9,6 +9,7 @@ import type { OptionalPlugin } from "./pluginPreferences";
 
 interface Props {
   writerEnabled: boolean;
+  windowsFeatures?: boolean;
   pdfEnabled: boolean;
   onToggle: (id: OptionalPlugin, enabled: boolean) => boolean;
   onOpenWriter: () => void;
@@ -20,7 +21,7 @@ function readFolder() {
   try { return localStorage.getItem(WRITER_FOLDER_KEY) ?? ""; } catch { return ""; }
 }
 
-export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWriter, onOpenPdf, serverConfirmed, providers }: Props) {
+export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWriter, onOpenPdf, serverConfirmed, providers, windowsFeatures = true }: Props) {
   const { text } = useLanguage();
   const [folder, setFolder] = useState(readFolder);
   const [savedFolder, setSavedFolder] = useState(readFolder);
@@ -32,14 +33,14 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
 
   useEffect(() => {
     setFolderState("unconfirmed");
-    if (!writerEnabled || !savedFolder || !serverConfirmed) return;
+    if (!windowsFeatures || !writerEnabled || !savedFolder || !serverConfirmed) return;
     const controller = new AbortController();
     setFolderState("checking");
     void checkWriterFolder(savedFolder, AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
       .then((result) => { if (!controller.signal.aborted) setFolderState(result.valid === true ? "valid" : "unconfirmed"); })
       .catch(() => { if (!controller.signal.aborted) setFolderState("unconfirmed"); });
     return () => controller.abort();
-  }, [savedFolder, serverConfirmed, writerEnabled]);
+  }, [savedFolder, serverConfirmed, writerEnabled, windowsFeatures]);
 
   function toggle(id: OptionalPlugin, enabled: boolean) {
     setPreferenceMessage(onToggle(id, enabled) ? "" : text("Could not save your preference.", "Δεν αποθηκεύτηκε η επιλογή σου."));
@@ -101,6 +102,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     <p role="status">{preferenceMessage}</p>
     <article className="workspace-plugin-card workspace-plugin-writer" aria-label="Writer & Translator">
       <strong>Writer &amp; Translator</strong>
+      {!windowsFeatures ? <p>{text("Writer is currently available only on Windows.", "Ο Writer είναι προς το παρόν διαθέσιμος μόνο στα Windows.")}</p> : <>
       <span>{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")} · {
         !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
         : folderState === "valid" ? text("Folder verified", "Επαληθευμένος φάκελος")
@@ -123,6 +125,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         <button className="button secondary" type="button" onClick={saveFolder}>{text("Save folder", "Αποθήκευση φακέλου")}</button>
       </div>}
       <p>{text("Remove via Writer’s uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Αφαίρεση μέσω απεγκατάστασης Writer (αν υπάρχει) ή ρυθμίσεων Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
+      </>}
     </article>
     <article className="workspace-plugin-card" aria-label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}>
       <strong>{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}</strong>
@@ -133,8 +136,8 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         {pdfEnabled && <button className="button secondary" type="button" onClick={onOpenPdf}>{text("Open Split PDF", "Άνοιγμα εργαλείου PDF")}</button>}
       </div>
     </article>
-    {provider("ollama", "Ollama", "https://ollama.com/download/windows")}
+    {provider("ollama", "Ollama", windowsFeatures ? "https://ollama.com/download/windows" : "https://ollama.com/download")}
     {provider("lm-studio", "LM Studio", "https://lmstudio.ai/download")}
-    <p>{text("Ollama and LM Studio: unavailable does not mean uninstalled. Manage installation and removal in the external app or Windows.", "Οllama και LM Studio: μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στα Windows.")}</p>
+    <p>{text("Ollama and LM Studio: unavailable does not mean uninstalled. Manage installation and removal in the external app or your operating system.", "Οllama και LM Studio: μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στο λειτουργικό σύστημα.")}</p>
   </section>;
 }

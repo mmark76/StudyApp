@@ -21,7 +21,7 @@ import {
 } from "../../shared/components/StorageNotice";
 import type { StudyBackup } from "../../shared/types/models";
 import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
-import { ProgressAiSuggestions } from "./ProgressAiSuggestions";
+import { ProgressAiSuggestions } from "./ProgressAiSuggestionsPanel";
 import "./ProgressPage.css";
 
 interface PendingRestore {
