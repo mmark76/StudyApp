@@ -94,6 +94,7 @@ jobs:
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/legacy_cleanup.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Easy Start StudyApp.bat"
+          cmp "$RUNNER_TEMP/StudyApp-Local-Windows/StudyApp Start.bat" "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/easy_start.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Configure StudyApp Start.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/start_launcher.py"

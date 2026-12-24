@@ -23,7 +23,7 @@ COMPANION = {
 }
 OPTIONAL_COMPANION = {"openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py", "chat_history.py", "study_outputs.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py", "desktop_platform.py", "easy_start.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
-OPTIONAL_TOP = {"Configure StudyApp Start.bat", "Easy Start StudyApp.bat"}
+OPTIONAL_TOP = {"Configure StudyApp Start.bat", "Easy Start StudyApp.bat", "StudyApp Start.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
              ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
 FORBIDDEN = {"node_modules", "src", "test", "tests", "__pycache__", "credentials", "secrets"}
@@ -74,7 +74,12 @@ def verify_windows_zip(path, tag, reviewed_sha):
         required.add(f"{ROOT}/dist/index.html")
         require(required <= files, "Incomplete runtime package")
         require((f"{ROOT}/Configure StudyApp Start.bat" in files) == (f"{ROOT}/local-companion/start_launcher.py" in files), "Incomplete optional Start launcher")
-        require((f"{ROOT}/Easy Start StudyApp.bat" in files) == (f"{ROOT}/local-companion/easy_start.py" in files), "Incomplete optional Easy Start launcher")
+        easy = {f"{ROOT}/Easy Start StudyApp.bat", f"{ROOT}/StudyApp Start.bat", f"{ROOT}/local-companion/easy_start.py"}
+        require(not (easy & files) or easy <= files, "Incomplete optional Easy Start launcher")
+        if easy <= files:
+            require(all(archive.getinfo(f"{ROOT}/{name}").file_size <= 32768 for name in ("StudyApp Start.bat", "Start StudyApp Local.bat")), "Oversized Easy Start launcher")
+            require(archive.read(f"{ROOT}/StudyApp Start.bat") == archive.read(f"{ROOT}/Start StudyApp Local.bat"),
+                    "Easy Start stable launcher differs from the reviewed launcher")
         with archive.open(f"{ROOT}/RELEASE.txt") as stream:
             fields = dict(line.split("=", 1) for line in stream.read(1024).decode("utf-8").splitlines() if "=" in line)
         require(fields.get("product") == "StudyApp Local Windows" and

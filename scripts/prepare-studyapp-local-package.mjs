@@ -100,6 +100,8 @@ for (const file of requiredCompanionFiles) {
   await cp(join(root, "local-companion", file), join(output, "local-companion", file));
 }
 await cp(join(root, "Start StudyApp Local.bat"), join(output, "Start StudyApp Local.bat"));
+// Exact duplicate under a distinct stable name for explicit repair of older roots.
+await cp(join(root, "Start StudyApp Local.bat"), join(output, "StudyApp Start.bat"));
 await cp(join(root, "Easy Start StudyApp.bat"), join(output, "Easy Start StudyApp.bat"));
 await cp(join(root, "Start Ollama for StudyApp.bat"), join(output, "Start Ollama for StudyApp.bat"));
 await cp(join(root, "Stop StudyApp Local Server.bat"), join(output, "Stop StudyApp Local Server.bat"));

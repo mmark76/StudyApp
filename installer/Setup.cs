@@ -16,6 +16,7 @@ internal static class Setup
 {
     private const string Package = "StudyApp-Local-Windows";
     private const string Launcher = "Start StudyApp Local.bat";
+    private const string StableLauncher = "StudyApp Start.bat";
     private const long MaxBytes = 150L * 1024 * 1024;
     private static readonly Regex Part = new Regex(@"\A[A-Za-z0-9_. @()+-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex Reserved = new Regex(@"\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -124,7 +125,7 @@ internal static class Setup
                 if (remaining != 0) throw new InvalidDataException("Entry is incomplete.");
             }
         }
-        foreach (string file in new [] { Launcher, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
+        foreach (string file in new [] { Launcher, StableLauncher, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
             if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException("Setup payload is missing " + file);
         string metadata = File.ReadAllText(Path.Combine(stage, "RELEASE.txt"));
         if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
@@ -227,12 +228,12 @@ internal static class Setup
     // Existing managed updates deliberately retain the original desktop/BAT
     // entry point. Never replace a BAT while CMD may still be executing it.
     // The separately invoked, version-matched Setup can instead redirect the
-    // standard desktop shortcut to the exact reviewed active launcher.
-    private static string ReviewedActiveApp(string root)
+    // standard desktop shortcut to a verified stable launcher at the original App root.
+    private static string PrepareReviewedLauncher(string root)
     {
         string versions = Path.Combine(root, ".studyapp-versions");
         string marker = Path.Combine(versions, "active");
-        if (!Attributes(marker).HasValue) return root; // First-install/recovery.
+        if (!Attributes(marker).HasValue) return Launcher; // First-install/recovery.
         RequireNormalDirectory(versions);
         RequireNormalFile(marker);
         if (new FileInfo(marker).Length > 64) throw new IOException("Invalid managed version marker.");
@@ -248,7 +249,7 @@ internal static class Setup
             VerifyPayload(stream);
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
-                foreach (string file in new [] { Launcher, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
+                foreach (string file in new [] { Launcher, StableLauncher, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
                     if (!ReviewedFile(archive, active, file))
                         throw new IOException(Text("Use the verified Setup EXE matching the installed active StudyApp version. Nothing was changed.",
                             "Χρησιμοποίησε το επαληθευμένο Setup της ενεργής έκδοσης StudyApp. Δεν άλλαξε τίποτα."));
@@ -262,9 +263,40 @@ internal static class Setup
                     !ReviewedFile(archive, root, Launcher))
                     throw new IOException(Text("The original launcher differs from reviewed release files. Its shortcut was not changed.",
                         "Ο αρχικός εκκινητής διαφέρει από τα επαληθευμένα αρχεία. Η συντόμευση δεν άλλαξε."));
+                // New stable root aliases are copied from the exact reviewed
+                // payload only if absent. Never overwrite an existing file,
+                // even if its name looks like one of ours.
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                {
+                    string destination = Path.Combine(root, file);
+                    if (Attributes(destination).HasValue && !ReviewedFile(archive, root, file))
+                        throw new IOException(Text("An existing Easy Start file differs from the verified package. It was not changed.",
+                            "Υπάρχει διαφορετικό αρχείο Easy Start. Δεν τροποποιήθηκε."));
+                }
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                {
+                    string destination = Path.Combine(root, file);
+                    if (Attributes(destination).HasValue) continue;
+                    ZipArchiveEntry entry = archive.GetEntry(Package + "/" + file);
+                    if (entry == null || entry.Length > 32768) throw new IOException("Invalid Easy Start launcher payload.");
+                    string stage = Path.Combine(root, ".studyapp-easy-start-" + Guid.NewGuid().ToString("N"));
+                    if (Attributes(stage).HasValue) throw new IOException("Easy Start staging file exists.");
+                    try
+                    {
+                        using (Stream expected = entry.Open())
+                        using (FileStream output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            expected.CopyTo(output);
+                        File.Move(stage, destination); // Refuses any competing file.
+                    }
+                    finally
+                    {
+                        if (File.Exists(stage)) File.Delete(stage);
+                    }
+                }
+
             }
         }
-        return active;
+        return StableLauncher;
     }
 
     // Use the built-in Windows Shell shortcut mechanism, not a copied launcher
@@ -293,11 +325,11 @@ internal static class Setup
         finally { ReleaseCom(shortcut); }
     }
 
-    private static void CreateDesktopShortcut(string target, string desktop, string priorTarget = null)
+    private static void CreateDesktopShortcut(string target, string desktop, string priorTarget = null, string launcherName = Launcher)
     {
         if (String.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
             throw new IOException(Text("The Windows desktop folder is unavailable.", "Ο φάκελος επιφάνειας εργασίας δεν είναι διαθέσιμος."));
-        string launcher = Path.Combine(target, Launcher);
+        string launcher = Path.Combine(target, launcherName);
         RequireNormalFile(launcher);
         string destination = Path.Combine(desktop, "StudyApp.lnk");
         string stage = Path.Combine(desktop, ".studyapp-shortcut-" + Guid.NewGuid().ToString("N"));
@@ -444,8 +476,8 @@ internal static class Setup
                 try
                 {
                     string original = ExistingApp(path.Text.Trim());
-                    string active = ReviewedActiveApp(original);
-                    CreateDesktopShortcut(active, DesktopFolder(), active == original ? null : original);
+                    string launcherName = PrepareReviewedLauncher(original);
+                    CreateDesktopShortcut(original, DesktopFolder(), launcherName == Launcher ? null : original, launcherName);
                     MessageBox.Show(form, Text("StudyApp shortcut is ready on your desktop.", "Η συντόμευση StudyApp είναι έτοιμη στην επιφάνεια εργασίας."),
                         Text("StudyApp", "StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -504,8 +536,8 @@ internal static class Setup
             if (args.Length == 3 && args[0] == "--verify-repair-shortcut")
             {
                 string original = ExistingApp(args[1]);
-                string active = ReviewedActiveApp(original);
-                CreateDesktopShortcut(active, args[2], active == original ? null : original);
+                string launcherName = PrepareReviewedLauncher(original);
+                CreateDesktopShortcut(original, args[2], launcherName == Launcher ? null : original, launcherName);
                 return 0;
             }
             if (args.Length == 3 && args[0] == "--verify-shortcut")

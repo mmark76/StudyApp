@@ -117,14 +117,15 @@ try {
         (Get-Content -LiteralPath $smokeMarker -Raw).Trim() -cne 'launched') { throw 'Opening the shortcut did not execute the fixture launcher in the installed folder.' }
     Assert-Siblings $parent
 
-    # A version-matched explicit repair redirects only the recognized old
-    # shortcut to the verified active launcher, without replacing either BAT.
+    # A version-matched explicit repair adds only absent verified root aliases
+    # and redirects the recognized shortcut without replacing the original BAT.
     $repairParent = New-Parent 'repair existing managed app'
     $repairDesktop = Join-Path $testRoot 'repair desktop'
     New-Item -ItemType Directory -Path $repairDesktop | Out-Null
     if ((Invoke-Setup $exe ('--verify-install-shortcut "{0}" "{1}"' -f $repairParent,$repairDesktop)) -ne 0) { throw 'Repair fixture install failed.' }
     $repairRoot = Join-Path $repairParent 'StudyApp/App'
     $repairLink = Join-Path $repairDesktop 'StudyApp.lnk'
+    Remove-Item -LiteralPath (Join-Path $repairRoot 'StudyApp Start.bat'),(Join-Path $repairRoot 'Easy Start StudyApp.bat')
     $versions = Join-Path $repairRoot '.studyapp-versions'
     New-Item -ItemType Directory -Path $versions | Out-Null
     $activeRoot = Join-Path $versions "v$version"
@@ -143,14 +144,21 @@ try {
     if ((Invoke-Setup $exe $repairArgs) -eq 0 -or (Get-FileHash -LiteralPath $repairLink -Algorithm SHA256).Hash -cne $before -or
         (Get-Content -LiteralPath $originalLauncher -Raw) -cne 'user modified launcher') { throw 'Repair changed a custom launcher or its shortcut.' }
     [IO.File]::WriteAllBytes($originalLauncher, $originalBytes)
-    if ((Invoke-Setup $exe $repairArgs) -ne 0) { throw 'Verified active launcher shortcut repair failed.' }
+    $stable = Join-Path $repairRoot 'StudyApp Start.bat'
+    [IO.File]::WriteAllText($stable, 'keep custom stable alias')
+    if ((Invoke-Setup $exe $repairArgs) -eq 0 -or (Get-Content -LiteralPath $stable -Raw) -cne 'keep custom stable alias' -or
+        (Get-FileHash -LiteralPath $repairLink -Algorithm SHA256).Hash -cne $before) { throw 'Repair overwrote a custom stable alias.' }
+    Remove-Item -LiteralPath $stable
+    if ((Invoke-Setup $exe $repairArgs) -ne 0) { throw 'Verified stable launcher shortcut repair failed.' }
+    Assert-EqualFile (Join-Path $archiveTarget 'StudyApp Start.bat') $stable
+    Assert-EqualFile (Join-Path $archiveTarget 'Easy Start StudyApp.bat') (Join-Path $repairRoot 'Easy Start StudyApp.bat')
     Assert-EqualFile (Join-Path $archiveTarget 'Start StudyApp Local.bat') $originalLauncher
     Assert-EqualFile (Join-Path $archiveTarget 'Start StudyApp Local.bat') (Join-Path $activeRoot 'Start StudyApp Local.bat')
     $shell = New-Object -ComObject WScript.Shell
     try {
         $shortcut = $shell.CreateShortcut($repairLink)
-        if ($shortcut.TargetPath -ine (Join-Path $activeRoot 'Start StudyApp Local.bat') -or
-            $shortcut.WorkingDirectory -ine $activeRoot -or $shortcut.Arguments) { throw 'Repaired shortcut did not point to the verified active launcher.' }
+        if ($shortcut.TargetPath -ine $stable -or
+            $shortcut.WorkingDirectory -ine $repairRoot -or $shortcut.Arguments) { throw 'Repaired shortcut did not point to the verified stable root launcher.' }
     } finally {
         if ($shortcut) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)

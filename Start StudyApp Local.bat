@@ -63,12 +63,14 @@ if "%~1"=="--easy-start" goto easy_start
 if exist "%VENV_DIR%\.studyapp-first-run-v1" goto launch_app
 
 :easy_start
-if not exist "local-companion\easy_start.py" (
-  echo StudyApp setup is incomplete. Use the complete verified package.
-  pause
-  exit /b 1
+rem A repaired stable launcher may live in the initial App folder while
+rem the verified Easy Start helper is in the current managed version. Reuse
+rem the original managed package selector and validate its marker as usual.
+if exist "%STUDYAPP_HOME%.studyapp-versions\active" (
+  "%VENV_PYTHON%" -I -c "import sys, subprocess; from pathlib import Path; home=Path(sys.argv[1]); sys.path.insert(0,str(home/'local-companion')); from launch_managed import package_for, read_marker; helper=package_for(read_marker('active'))/'local-companion'/'easy_start.py'; sys.exit(subprocess.call([sys.executable,str(helper)]) if helper.is_file() else 1)" "%STUDYAPP_HOME%."
+) else (
+  "%VENV_PYTHON%" "%~dp0local-companion\easy_start.py"
 )
-"%VENV_PYTHON%" "%~dp0local-companion\easy_start.py"
 if errorlevel 1 (
   echo Optional local AI setup did not complete. StudyApp can still start without it.
 ) else (

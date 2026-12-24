@@ -19,7 +19,7 @@ test("actual Windows launcher performs one-time optional check, reuses local ven
   // Real launcher and real installed Python/venv, only optional downloads and
   // network application startup replaced with inert fixture scripts.
   fs.writeFileSync(path.join(companion, "easy_start.py"), "from pathlib import Path\nwith Path('optional.log').open('a') as f: f.write('optional\\n')\n");
-  fs.writeFileSync(path.join(companion, "launch_managed.py"), "from pathlib import Path\nwith Path('launch.log').open('a') as f: f.write('launch\\n')\n");
+  fs.writeFileSync(path.join(companion, "launch_managed.py"), "from pathlib import Path\nHOME=Path(__file__).parent.parent\ndef read_marker(name): return (HOME/'.studyapp-versions'/name).read_text().strip()\ndef package_for(tag): return HOME/'.studyapp-versions'/tag\nif __name__ == '__main__':\n    with Path('launch.log').open('a') as f: f.write('launch\\n')\n");
   const marker = path.join(companion, ".chatgpt-plan-venv", ".studyapp-first-run-v1");
   const run = (name, cwd=root) => {
     const result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/c", "call", name], {
@@ -48,4 +48,21 @@ test("actual Windows launcher performs one-time optional check, reuses local ven
   fs.writeFileSync(path.join(root, "RELEASE.txt"), "fixture");
   run("Easy Start StudyApp.bat", updated);
   assert.ok(!fs.existsSync(path.join(updated,"local-companion/.chatgpt-plan-venv")));
+  // Repaired icon uses a stable App root relay even when the helper lives
+  // only in the retained active version. A subsequent active marker change
+  // selects a different helper without replacing the relay.
+  fs.copyFileSync(path.resolve("Start StudyApp Local.bat"), path.join(root, "StudyApp Start.bat"));
+  fs.unlinkSync(path.join(companion, "easy_start.py"));
+  fs.writeFileSync(path.join(root, ".studyapp-versions", "active"), "v9.9.9");
+  run("Easy Start StudyApp.bat");
+  assert.equal(fs.readFileSync(path.join(root, "optional.log"), "utf8").trim().split(/\r?\n/).length, 3);
+  const next = path.join(root, ".studyapp-versions", "v9.9.10", "local-companion");
+  fs.mkdirSync(next,{recursive:true});
+  fs.writeFileSync(path.join(next,"easy_start.py"), "from pathlib import Path\nPath('new-helper.txt').write_text('new')\n");
+  fs.writeFileSync(path.join(root, ".studyapp-versions", "active"), "v9.9.10");
+  run("Easy Start StudyApp.bat");
+  assert.equal(fs.readFileSync(path.join(root,"new-helper.txt"),"utf8"),"new");
+  fs.writeFileSync(path.join(root, ".studyapp-versions", "active"), "v9.9.8");
+  // A rollback without Easy Start still launches the core app.
+  run("Easy Start StudyApp.bat");
 });

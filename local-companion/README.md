@@ -31,8 +31,11 @@ DPAPI and can be read only by that Windows user.
 The existing in-app updater is unchanged. For an existing managed installation,
 use the verified Setup matching the active release and its **Create / repair
 shortcut for existing StudyApp** action to redirect the recognized desktop
-shortcut to the reviewed new launcher without reinstalling. The old App-root
-BAT remains intact; the Easy Start BAT is in App/.studyapp-versions/<active tag>/.
+shortcut to the reviewed stable App-root StudyApp Start.bat without reinstalling.
+It adds that launcher and Easy Start StudyApp.bat only if absent, never overwriting
+different existing files. The original Start StudyApp Local.bat remains intact.
+The repaired launcher chooses the active version's helper and managed server;
+a rollback without Easy Start still launches the core app.
 The installer refuses modified or unrecognized launchers and unrelated links. If it cannot access the private
 release metadata, use the authorized GitHub release and retain the previous
 installation until the replacement is checked. Setup is first-install only:

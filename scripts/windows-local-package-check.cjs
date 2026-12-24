@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { execFileSync, spawnSync } = require("node:child_process");
-const { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync, symlinkSync } = require("node:fs");
+const { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, rmSync, symlinkSync } = require("node:fs");
 const { join, resolve, dirname } = require("node:path");
 const { tmpdir } = require("node:os");
 const pack = resolve(__dirname, "prepare-studyapp-local-package.mjs");
@@ -13,7 +13,7 @@ const companionFiles = [
   "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
   "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 ];
-const launchers = ["Start StudyApp Local.bat", "Easy Start StudyApp.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat", "Configure StudyApp Start.bat"];
+const launchers = ["Start StudyApp Local.bat", "Easy Start StudyApp.bat", "StudyApp Start.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat", "Configure StudyApp Start.bat"];
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "studyapp-package-check-"));
@@ -41,6 +41,7 @@ test("Windows package stages only runtime allowlist, not source, tests or local 
   assert.deepEqual(readdirSync(output).sort(), ["RELEASE.txt", "dist", "local-companion", ...launchers].sort());
   assert.deepEqual(readdirSync(join(output, "local-companion")).sort(), [...companionFiles].sort());
   assert.ok(existsSync(join(output, "dist/assets/app.js")));
+  assert.deepEqual(readFileSync(join(output, "StudyApp Start.bat")), readFileSync(join(output, "Start StudyApp Local.bat")));
   assert.ok(existsSync(join(output, "dist/templates/flashcards-template.json")));
 });
 

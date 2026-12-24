@@ -62,6 +62,7 @@ class MirrorTests(unittest.TestCase):
         self.assertIn("start_launcher.py", staged_names)
         self.assertIn("easy_start.py", staged_names)
         self.assertIn("Easy Start StudyApp.bat", mirror.OPTIONAL_TOP)
+        self.assertIn("StudyApp Start.bat", mirror.OPTIONAL_TOP)
         self.assertIn("Configure StudyApp Start.bat", mirror.OPTIONAL_TOP)
 
     def test_windows_start_launcher_requires_the_complete_optional_pair(self):
@@ -79,13 +80,13 @@ class MirrorTests(unittest.TestCase):
                     mirror.verify_windows_zip(self.directory / self.names[0], TAG, PRIVATE)
 
     def test_windows_easy_start_requires_the_complete_optional_pair(self):
-        for entries, succeeds in ((("Easy Start StudyApp.bat", "local-companion/easy_start.py"), True),
-                                   (("Easy Start StudyApp.bat",), False),
-                                   (("local-companion/easy_start.py",), False)):
+        for entries, succeeds in ((("Easy Start StudyApp.bat", "StudyApp Start.bat", "local-companion/easy_start.py"), True),
+                                   (("Easy Start StudyApp.bat", "local-companion/easy_start.py"), False),
+                                   (("StudyApp Start.bat",), False)):
             self.fixture()
             with ZipFile(self.directory / self.names[0], "a") as archive:
                 for entry in entries:
-                    archive.writestr(f"{mirror.ROOT}/{entry}", "reviewed fixture")
+                    archive.writestr(f"{mirror.ROOT}/{entry}", "runtime" if entry == "StudyApp Start.bat" else "reviewed fixture")
             if succeeds:
                 mirror.verify_windows_zip(self.directory / self.names[0], TAG, PRIVATE)
             else:

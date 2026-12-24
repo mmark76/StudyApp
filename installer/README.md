@@ -38,9 +38,13 @@ is a distribution boundary, not a way to make running code secret.
   existing managed update, obtain the verified Setup EXE matching the **active
   version** and select that button. It verifies the active Easy Start files
   against its embedded reviewed payload and recognizes exact standard legacy
-  launcher bytes before redirecting the existing standard desktop shortcut.
-  The original root BAT remains untouched (it may still be executing).
-  The updated BATs can also be found in App/.studyapp-versions/<active tag>/.
+  launcher bytes before adding the verified **StudyApp Start.bat** and
+  **Easy Start StudyApp.bat** to the original App folder, only if missing.
+  The recognized desktop shortcut points to the stable App-root launcher,
+  which chooses the active version's Easy Start helper and managed server.
+  Existing files with different bytes are refused, never overwritten.
+  The original Start StudyApp Local.bat remains untouched (it may be executing).
+  A later rollback without the Easy Start helper still permits core startup.
   Unrecognized or customized launchers and unrelated shortcuts are not changed.
   Ordinary Update does not silently alter desktop shortcuts or replace the
   original running BAT. Keep the guarded stop file.
