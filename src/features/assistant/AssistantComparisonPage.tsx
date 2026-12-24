@@ -171,7 +171,7 @@ export function AssistantComparisonPage() {
             const meta = directApiProviderMetadata[provider];
             return <li key={provider}>
               <strong>{meta.label} <FeatureBetaBadge /> <ConnectionCostBadge cost={directApiCosts[provider]} /> <span>· {meta.company}</span></strong>
-              <ConnectionCostDetail cost={directApiCosts[provider]} />
+              <ConnectionCostDetail cost={directApiCosts[provider]} provider={provider} />
               <p>{provider === "openai-api" ? text("Separate OpenAI API billing, not ChatGPT Plus.", "Ξεχωριστή χρέωση OpenAI API, όχι ChatGPT Plus.")
                 : provider === "runpod-api" ? text("Your own existing Serverless vLLM endpoint ID and restricted key; billed worker usage. StudyApp never creates or stops Pods or endpoints.", "ID δικού σου υφιστάμενου Serverless vLLM endpoint και περιορισμένο κλειδί· χρέωση χρήσης workers. Το StudyApp δεν δημιουργεί ούτε σταματά Pods ή endpoints.")
                 : provider === "qwen-api" ? text("Standard Singapore-region API key. Provider charges and supported models vary.", "Κανονικό κλειδί API περιοχής Σιγκαπούρης. Χρεώσεις και μοντέλα ανά πάροχο.")

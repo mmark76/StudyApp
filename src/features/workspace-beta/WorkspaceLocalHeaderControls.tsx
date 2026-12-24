@@ -116,7 +116,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
         <span className="studyapp-header-dot" data-tone={active ? "on" : "neutral"} aria-hidden="true" />
         <strong>{label}{beta && <FeatureBetaBadge />}{cost && <ConnectionCostBadge cost={cost} />}</strong><span className="studyapp-header-state">{state}</span><span className="studyapp-header-chevron" aria-hidden="true">⌄</span>
       </button>
-      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{cost && <ConnectionCostDetail cost={cost} />}{content}</section>
+      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{cost && <ConnectionCostDetail cost={cost} provider={key === "web-search" ? webProvider : key} />}{content}</section>
     </div>;
   }
 
