@@ -87,6 +87,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
       : provider === "ollama" ? text("Ollama on this computer uses up to five readable excerpts from this file.", "Το Ollama σε αυτόν τον υπολογιστή χρησιμοποιεί έως πέντε αναγνώσιμα αποσπάσματα του αρχείου.")
+      : directApi ? text("OpenAI API receives up to five readable excerpts and the file title only after confirmation. API charges may apply.", "Το OpenAI API λαμβάνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο μόνο μετά από επιβεβαίωση. Ενδέχεται να υπάρξει χρέωση.")
       : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <p role="status">{text("Creating draft cards…", "Δημιουργία πρόχειρων καρτών…")}</p>}
     {error && <p role="alert">{error}</p>}
