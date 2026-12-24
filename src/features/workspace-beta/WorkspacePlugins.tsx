@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import {
   checkWriterFolder, checkWriterRelease, installWriterRelease, WRITER_FOLDER_KEY,
@@ -20,8 +20,29 @@ function readFolder() {
   try { return localStorage.getItem(WRITER_FOLDER_KEY) ?? ""; } catch { return ""; }
 }
 
+type PluginKey = OptionalPlugin | LocalRunner;
+
+function PluginDisclosure({ id, label, status, active, open, onToggle, children }: {
+  id: PluginKey; label: string; status: string; active: boolean; open: boolean;
+  onToggle: () => void; children: ReactNode;
+}) {
+  const panelId = `workspace-plugin-${id}-details`;
+  const statusId = `workspace-plugin-${id}-status`;
+  return <article className="workspace-plugin-card" aria-label={label}>
+    <button className="workspace-plugin-summary" type="button" aria-label={label}
+      aria-expanded={open} aria-controls={panelId} aria-describedby={statusId} onClick={onToggle}>
+      <strong>{label}</strong>
+      <span className="workspace-plugin-state" id={statusId}><i aria-hidden="true" data-active={active} />{status}</span>
+      <span className="workspace-plugin-chevron" aria-hidden="true" />
+    </button>
+    <div className="workspace-plugin-details" id={panelId} hidden={!open}>{children}</div>
+  </article>;
+}
+
 export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWriter, onOpenPdf, serverConfirmed, providers }: Props) {
   const { text } = useLanguage();
+  const [open, setOpen] = useState<PluginKey | null>(null);
+  const disclosure = (id: PluginKey) => ({ id, open: open === id, onToggle: () => setOpen(current => current === id ? null : id) });
   const [folder, setFolder] = useState(readFolder);
   const [savedFolder, setSavedFolder] = useState(readFolder);
   const [folderState, setFolderState] = useState<"checking" | "valid" | "unconfirmed">("checking");
@@ -84,29 +105,31 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
       : status.state === "available" ? text("Available", "Διαθέσιμο")
       : status.state === "empty" ? text("No models", "Χωρίς μοντέλα")
       : text("Unavailable", "Μη διαθέσιμο");
-    return <article className="workspace-plugin-card" aria-label={label}>
-      <strong>{label}</strong>
-      <span>{text("External application", "Εξωτερική εφαρμογή")} · {state}</span>
+    return <PluginDisclosure {...disclosure(id)} label={label} status={state} active={serverConfirmed && status.state === "available"}>
+      <span className="workspace-plugin-kind">{text("External application", "Εξωτερική εφαρμογή")}</span>
       <p>{id === "ollama" ? text("Start Ollama locally with cloud inference off; install a chat model.", "Εκκίνησε το Ollama τοπικά χωρίς cloud και εγκατάστησε μοντέλο συνομιλίας.")
         : text("Start the local server and load a chat model. Disconnect LM Link for fully local processing.", "Εκκίνησε τον τοπικό server και φόρτωσε μοντέλο συνομιλίας. Αποσύνδεσε το LM Link για τοπική επεξεργασία.")}</p>
       <div className="workspace-plugin-actions">
         <a href={homepage} target="_blank" rel="noopener noreferrer">{text("Official download", "Επίσημη λήψη")}</a>
         {serverConfirmed && <button className="button secondary" type="button" disabled={providers.checking} onClick={providers.refresh}>{text("Check connection", "Έλεγχος σύνδεσης")}</button>}
       </div>
-    </article>;
+      <p>{text("Unavailable does not mean uninstalled. Manage installation and removal in the external app or Windows.", "Μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στα Windows.")}</p>
+    </PluginDisclosure>;
   }
+
+  const writerStatus = !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
+    : busy === "checking" ? text("Checking installer…", "Έλεγχος εγκαταστάτη…")
+    : busy === "installing" ? text("Verifying installer…", "Επαλήθευση εγκαταστάτη…")
+    : folderState === "valid" ? text("Folder verified", "Επαληθευμένος φάκελος")
+    : !savedFolder ? text("Not configured", "Χωρίς ρύθμιση")
+    : folderState === "checking" ? text("Checking folder…", "Έλεγχος φακέλου…")
+    : text("Folder unconfirmed", "Ανεπιβεβαίωτος φάκελος");
 
   return <section className="workspace-plugins" aria-label={text("Optional plugins", "Προαιρετικά πρόσθετα")}>
     <p>{text("Choose only what you need. Nothing is installed automatically.", "Επίλεξε μόνο ό,τι χρειάζεσαι. Τίποτα δεν εγκαθίσταται αυτόματα.")}</p>
     <p role="status">{preferenceMessage}</p>
-    <article className="workspace-plugin-card workspace-plugin-writer" aria-label="Writer & Translator">
-      <strong>Writer &amp; Translator</strong>
-      <span>{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")} · {
-        !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
-        : folderState === "valid" ? text("Folder verified", "Επαληθευμένος φάκελος")
-        : !savedFolder ? text("Not configured", "Χωρίς ρύθμιση")
-        : folderState === "checking" ? text("Checking folder…", "Έλεγχος φακέλου…")
-        : text("Folder unconfirmed", "Ανεπιβεβαίωτος φάκελος")}</span>
+    <PluginDisclosure {...disclosure("writer")} label="Writer & Translator" status={writerStatus} active={writerEnabled && folderState === "valid" && !busy}>
+      <span className="workspace-plugin-kind">{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")}</span>
       <p>{text("Write and translate locally. Disable hides the shortcut and keeps your installation and files.", "Σύνταξη και μετάφραση τοπικά. Η απενεργοποίηση κρύβει τη συντόμευση και διατηρεί την εγκατάσταση και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
         <button className="button secondary" type="button" disabled={busy !== null} onClick={() => toggle("writer", !writerEnabled)}>{writerEnabled ? text("Disable", "Απενεργοποίηση") : text("Enable", "Ενεργοποίηση")}</button>
@@ -123,18 +146,17 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         <button className="button secondary" type="button" onClick={saveFolder}>{text("Save folder", "Αποθήκευση φακέλου")}</button>
       </div>}
       <p>{text("Remove via Writer’s uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Αφαίρεση μέσω απεγκατάστασης Writer (αν υπάρχει) ή ρυθμίσεων Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
-    </article>
-    <article className="workspace-plugin-card" aria-label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}>
-      <strong>{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}</strong>
-      <span>{text("Bundled plugin", "Ενσωματωμένο πρόσθετο")} · {pdfEnabled ? text("Enabled", "Ενεργοποιημένο") : text("Disabled", "Απενεργοποιημένο")}</span>
+    </PluginDisclosure>
+    <PluginDisclosure {...disclosure("pdf-split")} label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")} status={pdfEnabled ? text("Enabled", "Ενεργοποιημένο") : text("Disabled", "Απενεργοποιημένο")} active={pdfEnabled}>
+      <span className="workspace-plugin-kind">{text("Bundled plugin", "Ενσωματωμένο πρόσθετο")}</span>
       <p>{text("Split PDFs locally, without installation. Disable keeps existing PDFs and split files.", "Χωρισμός PDF τοπικά, χωρίς εγκατάσταση. Η απενεργοποίηση διατηρεί τα PDF και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
         <button className="button secondary" type="button" onClick={() => toggle("pdf-split", !pdfEnabled)}>{pdfEnabled ? text("Disable", "Απενεργοποίηση") : text("Enable", "Ενεργοποίηση")}</button>
         {pdfEnabled && <button className="button secondary" type="button" onClick={onOpenPdf}>{text("Open Split PDF", "Άνοιγμα εργαλείου PDF")}</button>}
       </div>
-    </article>
+    </PluginDisclosure>
     {provider("ollama", "Ollama", "https://ollama.com/download/windows")}
     {provider("lm-studio", "LM Studio", "https://lmstudio.ai/download")}
-    <p>{text("Ollama and LM Studio: unavailable does not mean uninstalled. Manage installation and removal in the external app or Windows.", "Οllama και LM Studio: μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στα Windows.")}</p>
+
   </section>;
 }
