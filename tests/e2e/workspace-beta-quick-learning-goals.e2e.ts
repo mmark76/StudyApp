@@ -1,5 +1,6 @@
 import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 test.use({
   channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined,
@@ -118,3 +119,6 @@ test("quick Ollama Learning Goals uses only the selected local endpoint", async 
   await expect(quiz.getByText(objectives[0])).toBeVisible();
   expect(externalCalls).toBe(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

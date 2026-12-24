@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { openConnections } from "./workspace-dashboard";
 
 for (const [provider, label, modelId, catalogOnly] of [
@@ -156,3 +157,6 @@ for (const desktopPlatform of ["linux", "macos"] as const) {
     expect(directCalls).toEqual([]);
   });
 }
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

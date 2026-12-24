@@ -39,6 +39,29 @@ try {
   await tool.frameLocator("iframe").getByRole("heading", { name: "Learning Goals", exact: true }).waitFor();
   await tool.getByRole("button", { name: "Close tool" }).click();
 
+  // Manual roadmaps still save to the app database on macOS, but the
+  // companion capability check prevents Windows Documents operations.
+  const outputActions = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/study-output/")) outputActions.push(path.split("/").at(-1));
+  });
+  await page.getByRole("button", { name: "Study Roadmaps", exact: true }).click();
+  const roadmapDialog = page.getByRole("dialog", { name: "Study Roadmaps", exact: true });
+  const roadmap = roadmapDialog.getByRole("region", { name: "Study Roadmaps", exact: true });
+  assert.deepEqual(outputActions, []);
+  const capability = page.waitForResponse(response => response.url().endsWith("/api/study-output/capability"));
+  await roadmap.getByRole("button", { name: "Create manually" }).click();
+  assert.deepEqual(await (await capability).json(), { supported: false });
+  await roadmap.getByLabel("Roadmap title").fill("Synthetic macOS roadmap");
+  await roadmap.getByLabel("Contents", { exact: true }).fill("Review the synthetic notes.");
+  await roadmap.getByRole("button", { name: "Save roadmap", exact: true }).click();
+  await roadmap.getByText("Roadmap saved.", { exact: true }).waitFor();
+  await roadmap.getByText("Saved in StudyApp. File copies to Documents are available on Windows only for now.", { exact: true }).waitFor();
+  await roadmap.getByText("Synthetic macOS roadmap", { exact: true }).waitFor();
+  assert.deepEqual(outputActions, ["capability"]);
+  await roadmapDialog.getByRole("button", { name: "Close tool" }).click();
+
   // Exercise the same Stop server action that the user sees, not an OS-wide
   // kill command. The Python parent then verifies termination of its listener.
   await page.getByRole("button", { name: /^Connections/u }).click();

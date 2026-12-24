@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { PDFDocument } from "pdf-lib";
 
 test.use({ serviceWorkers: "block" });
@@ -310,3 +311,6 @@ test("Tool typography follows a non-default font and text size", async ({ page }
   await expectBody(source);
   expect((await dimensions(source)).family).toContain("Georgia");
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

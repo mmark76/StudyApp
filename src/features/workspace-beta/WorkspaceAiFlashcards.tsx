@@ -1,5 +1,6 @@
 import { isDirectApiProvider, directApiDisplayName, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
@@ -12,6 +13,7 @@ const CARDS_PER_PAGE = 25;
 
 export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | DirectApiProvider; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
+  const output = useStudyOutput("flashcards");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
   const [pending, setPending] = useState(false);
@@ -63,6 +65,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       if (provider === "ollama") {
         const result = await generateLocalCompleteFlashcards(file, async (passages, retry) => {
           const { answer } = await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language, retry),
@@ -118,6 +122,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     setError("");
     try {
       await savePracticeFlashcardBatch(draft.passages[0].title, draft.cards);
+      await output.copy(draft.passages[0].title, { cards: draft.cards.map(({ question, answer }) => ({ question, answer, tags: [] })) });
       setDraft(null);
       setMessage(text("Cards saved in a new practice chapter.", "Οι κάρτες αποθηκεύτηκαν σε νέο κεφάλαιο εξάσκησης."));
     } catch {
@@ -155,6 +160,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       </>}
     </>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {message && <p role="status">{message}{" "}
       {!cancelled && <button className="button secondary" type="button" onClick={openFlashcards}>{text("Open Flashcards", "Άνοιγμα καρτών")}</button>}</p>}
     {draft && <>

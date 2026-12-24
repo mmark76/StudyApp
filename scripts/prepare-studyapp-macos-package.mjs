@@ -4,7 +4,7 @@ import { extname, join, relative, resolve } from "node:path";
 // Deliberate runtime-only list. Windows scripts, tests, dev dependencies,
 // .env, source maps, credentials and user data never enter the Mac bundle.
 const companionFiles = [
-  "browser_session.py", "chat_history.py", "credential_vault.py",
+  "browser_session.py", "chat_history.py", "study_outputs.py", "credential_vault.py",
   "desktop_platform.py", "linux_secret_service.py", "mac_keychain.py",
   "openai_connection.py", "server.py", "writer_plugin.py", "local_update.py",
   "legacy_cleanup.py", "local_model.py", "studyapp_ollama.py", "studyapp_lm_study.py",

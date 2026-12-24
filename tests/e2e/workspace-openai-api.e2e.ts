@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { openConnections } from "./workspace-dashboard";
 
 test("Windows Local OpenAI API explicitly loads models and sends only the approved question", async ({ page }) => {
@@ -139,3 +140,6 @@ for (const width of [320, 390, 1440]) {
     expect(unexpected).toEqual([]);
   });
 }
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

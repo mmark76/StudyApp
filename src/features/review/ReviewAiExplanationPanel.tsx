@@ -1,5 +1,6 @@
 import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import {
   askLocalModel, directApiRequest, isDirectApiProvider, directApiDisplayName, directApiModelPreference, directApiProviders, directApiProviderNames, type DirectApiProvider, type ChatGptPlanAnswer, explainChatGptPlanReviewCard, getChatGptPlanConnection, getChatGptPlanModels,
@@ -12,6 +13,7 @@ type Provider = "" | "ollama" | "chatgpt" | DirectApiProvider;
 
 export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("review");
   const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<Provider>("");
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
@@ -101,6 +103,8 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
         setNotice(text("Cancelled. No card text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο της κάρτας."));
         return;
       }
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const result = isDirectApiProvider(provider)
         ? await directApiRequest<ChatGptPlanAnswer>(provider, "explain-review-card", { card: selected, language, model, confirmExternalRequest: true }, controller.signal)
         : provider === "chatgpt"
@@ -125,6 +129,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     setSaving(true);
     try {
       const created = await saveReviewExplanation(card.id, revision, draft);
+      if (created) await output.copy(text("Review explanation", "Εξήγηση επανάληψης") + ": " + card.question.slice(0, 200), draft);
       setSaved(created ? draft : (await getReviewExplanation(card.id, revision)) ?? "");
       setDraft("");
     } catch {
@@ -158,6 +163,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     {pending && <p role="status">{text("Creating explanation…", "Δημιουργία εξήγησης…")}</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {draft && <>
       <h3>{text("Draft explanation", "Πρόχειρη εξήγηση")}</h3>
       <p>{draft}</p>

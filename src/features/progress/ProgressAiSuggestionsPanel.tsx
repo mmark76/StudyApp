@@ -2,6 +2,7 @@ import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getStudyModeLabel } from "../../i18n/domainLabels";
+import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, directApiRequest, isDirectApiProvider, directApiDisplayName, directApiModelPreference, directApiProviders, directApiProviderNames, type DirectApiProvider, type ChatGptPlanAnswer, getLocalModels, requestChatGptPlanStudySuggestions } from "../../infrastructure/local-companion/localCompanionClient";
@@ -13,6 +14,7 @@ import {
 
 export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySession[] }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("progress");
   const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<"" | "ollama" | "chatgpt" | DirectApiProvider>("");
   const apiName = directApiDisplayName(provider);
@@ -66,6 +68,8 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
     setDraft("");
     setPending(true);
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       let result;
       if (provider === "chatgpt") {
         result = await requestChatGptPlanStudySuggestions(snapshot, language, controller.signal);
@@ -99,6 +103,7 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
     setError("");
     try {
       const created = await saveStudySuggestions(draft);
+      if (created) await output.copy(text("Study suggestions", "Προτάσεις μελέτης"), draft);
       setNotice(created ? text("Suggestions saved.", "Οι προτάσεις αποθηκεύτηκαν.")
         : text("These suggestions are already saved.", "Αυτές οι προτάσεις έχουν ήδη αποθηκευτεί."));
       setDraft("");
@@ -151,6 +156,7 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
     {pending && <p role="status">{text("Creating suggestions…", "Δημιουργία προτάσεων…")}</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {localeNotes?.valid === false && <p role="alert">{text("Saved suggestions could not be read.", "Δεν ήταν δυνατή η ανάγνωση των αποθηκευμένων προτάσεων.")}</p>}
     {draft && <>
       <h4>{text("Review draft suggestions", "Έλεγχος πρόχειρων προτάσεων")}</h4>
