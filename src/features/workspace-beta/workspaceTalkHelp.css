@@ -1,0 +1,49 @@
+/* Short persistent label; full explanation opens only on request above the
+   composer, without taking space from the workspace. */
+.studyapp-talk-web-information { flex: 0 0 auto; max-inline-size: 100%; }
+.studyapp-talk-web-information > summary {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .2rem .3rem; font-size: var(--workspace-type-small);
+  cursor: pointer; color: inherit; list-style: none;
+  border-radius: .3rem;
+}
+.studyapp-talk-web-information > summary::-webkit-details-marker { display: none; }
+.studyapp-talk-web-information > summary:hover, .studyapp-talk-web-information[open] > summary {
+  background: var(--workspace-action-highlight);
+  color: var(--workspace-action-highlight-text);
+}
+.studyapp-talk-web-information > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.studyapp-talk-web-information-panel {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + .35rem);
+  inline-size: min(100%, 24rem);
+  max-block-size: min(42dvh, 20rem);
+  overflow: auto;
+  box-sizing: border-box;
+  background: var(--workspace-menu-surface);
+  color: var(--navy-900);
+  border: 1px solid var(--slate-300);
+  border-radius: .45rem;
+  box-shadow: var(--workspace-menu-shadow);
+  padding: .65rem;
+  text-align: start;
+  font-size: var(--workspace-type-small);
+  line-height: 1.4;
+}
+.studyapp-talk-web-information-panel > p { margin-block-start: .4rem; }
+.studyapp-talk-web-information:not([open]) > .studyapp-talk-web-information-panel { display: none; }
+@media (max-width: 760px) {
+  .studyapp-talk-web-information > summary { min-block-size: 44px; }
+}
+
+/* Keep the accessible hint when a model is selected, but no redundant text
+   on focus. The model selector itself already identifies the model. */
+.workspace-beta-talk-bar:not([data-pending="true"]):has(textarea:focus:placeholder-shown) > .workspace-beta-talk-hint.studyapp-talk-hint-model-ready {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
