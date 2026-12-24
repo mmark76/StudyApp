@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { openConnections } from "./workspace-dashboard";
 
 test("Windows Local OpenAI API explicitly loads models and sends only the approved question", async ({ page }) => {
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   let configured = false;
   let failModels = false;
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
   await page.route("**/api/openai-api/*", (route) => {
     const action = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
     const body = route.request().postDataJSON();
@@ -138,3 +140,6 @@ for (const width of [320, 390, 1440]) {
     expect(unexpected).toEqual([]);
   });
 }
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

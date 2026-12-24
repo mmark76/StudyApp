@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 async function readHorizontalLayout(page: Page) {
   const manager = page.locator(".practice-content-manager");
@@ -378,3 +379,6 @@ test("keeps Greek pagination keyboard-usable without narrow or 200% text overflo
   });
   expectNoHorizontalOverflow(await readHorizontalLayout(page), "Greek mobile");
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

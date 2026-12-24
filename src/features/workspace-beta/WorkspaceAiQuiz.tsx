@@ -1,4 +1,6 @@
+import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseQuizDraft, quizPrompt, sampleQuizExcerpts, type GeneratedQuiz } from "../quiz/generatedQuiz";
@@ -12,7 +14,9 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   connectionId?: string | null; openQuiz: () => void;
 }) {
   const { text, language } = useLanguage();
-  const directApi = provider === "openai-api";
+  const output = useStudyOutput("quizzes");
+  const directApi = isDirectApiProvider(provider) ? provider : false;
+  const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<GeneratedQuiz | null>(null);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -41,6 +45,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = sampleQuizExcerpts(chunks).map((chunk) => ({
@@ -49,8 +55,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable excerpts");
       if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
-        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
-        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to ${apiName}? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
       ) : text(
         `Send ${passages.length} readable excerpts from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a quiz? These excerpts can contain all the text of a short file. The original file is not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT για δημιουργία κουίζ; Σε μικρό αρχείο μπορεί να περιλαμβάνουν όλο το κείμενο. Το πρωτότυπο αρχείο δεν αποστέλλεται.`))) {
@@ -78,7 +84,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     saveActive.current = true;
     setSaving(true);
     setError("");
-    try { await saveGeneratedQuiz(draft); setDraft(null); setSaved(true); }
+    try { await saveGeneratedQuiz(draft); await output.copy(draft.title, { questions: draft.questions.map(({ question, options, correctIndex, explanation }) => ({ question, options, correctIndex, explanation })) }); setDraft(null); setSaved(true); }
     catch { setError(text("Could not save this quiz. Existing quizzes were not changed.", "Το κουίζ δεν αποθηκεύτηκε. Τα υπάρχοντα κουίζ δεν άλλαξαν.")); }
     finally { saveActive.current = false; setSaving(false); }
   }
@@ -97,6 +103,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     {pending && <p role="status">{text("Creating draft quiz…", "Δημιουργία πρόχειρου κουίζ…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {saved && <p role="status">{text("Saved in Quiz. Choose the saved quiz to play.", "Αποθηκεύτηκε στα Κουίζ. Επίλεξε το αποθηκευμένο κουίζ για να παίξεις.")}{" "}
       <button type="button" className="button secondary" onClick={openQuiz}>{text("Open Quiz", "Άνοιγμα Κουίζ")}</button></p>}
     {draft && <>

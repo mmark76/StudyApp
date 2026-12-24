@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { isStudyAppLocalEdition, WRITER_FOLDER_KEY } from "../../infrastructure/local-companion/localCompanionClient";
+import { useEffect, useState } from "react";
+import { getChatGptPlanConnection, isStudyAppLocalEdition, WRITER_FOLDER_KEY } from "../../infrastructure/local-companion/localCompanionClient";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalWriteFailureInjector } from "../../infrastructure/database/localWriteFailureInjector";
 import {
@@ -48,6 +48,15 @@ export function AppearanceSettingsPage({
 }: AppearanceSettingsPageProps = {}) {
   const { language, text } = useLanguage();
   const localEdition = isStudyAppLocalEdition();
+  const [windowsFeatures, setWindowsFeatures] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!localEdition) return;
+    let active = true;
+    void getChatGptPlanConnection().then(status => {
+      if (active) setWindowsFeatures(status.desktopPlatform === undefined || status.desktopPlatform === "windows");
+    }).catch(() => { if (active) setWindowsFeatures(true); }); // Older Windows companions remain compatible.
+    return () => { active = false; };
+  }, [localEdition]);
   const [writerFolder, setWriterFolder] = useState(() => {
     try { return localStorage.getItem(WRITER_FOLDER_KEY) ?? ""; } catch { return ""; }
   });
@@ -88,10 +97,11 @@ export function AppearanceSettingsPage({
         <p>{text("Adjust colours, font, text size and spacing.", "Ρύθμισε χρώματα, γραμματοσειρά, μέγεθος και αποστάσεις.")}</p>
       </header>
 
-      {localEdition ? <LocalUpdateSettings /> : null}
-      {localEdition ? <LocalCleanupSettings /> : null}
+      {localEdition && windowsFeatures === true ? <LocalUpdateSettings /> : null}
+      {localEdition && windowsFeatures === false && <section className="content-panel appearance-settings-section"><h3>{text("Updates", "Ενημερώσεις")}</h3><p>{text("Install a verified newer package for your operating system manually. In-app updates and obsolete Windows file cleanup are not supported here yet.", "Εγκατέστησε χειροκίνητα νεότερο επαληθευμένο πακέτο για το λειτουργικό σου σύστημα. Η ενημέρωση εντός εφαρμογής και ο καθαρισμός αρχείων Windows δεν υποστηρίζονται ακόμη.")}</p></section>}
+      {localEdition && windowsFeatures === true ? <LocalCleanupSettings /> : null}
       {localEdition ? <LocalChatHistorySettings /> : null}
-      {localEdition ? <section className="content-panel appearance-settings-section">
+      {localEdition && windowsFeatures === true ? <section className="content-panel appearance-settings-section">
         <h3>{text("Writer & Translator folder", "Φάκελος Writer & Translator")}</h3>
         <div className="field-label appearance-settings-row">
           <label htmlFor="appearance-writer-folder">{text("Application folder", "Φάκελος εφαρμογής")}</label>

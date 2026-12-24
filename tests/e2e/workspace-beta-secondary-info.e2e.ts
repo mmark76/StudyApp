@@ -12,8 +12,9 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
   await expect(frame.getByRole("heading", { name: "Compare AI options", exact: true })).toBeVisible();
   await expect(frame.getByRole("columnheader", { name: /1\. Custom GPT \/ Plugin/u })).toBeVisible();
   await expect(frame.getByRole("columnheader", { name: /2\. Sign in with ChatGPT/u })).toBeVisible();
-  await expect(frame.getByRole("columnheader", { name: /3\. OpenAI API/u })).toBeVisible();
+  await expect(frame.getByRole("columnheader", { name: /3–13\. Cloud API connections/u })).toBeVisible();
   await expect(frame.getByRole("columnheader")).toHaveCount(6);
+  await expect(frame.getByRole("region", { name: "Cloud API connections (11)" }).getByRole("listitem")).toHaveCount(11);
   await expect(frame.getByText(/MCP/u)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/workspace-beta$/u);
   await page.getByRole("button", { name: "Close" }).click();
@@ -26,6 +27,7 @@ test("Workspace BETA opens secondary AI information without leaving the workspac
   await page.getByRole("button", { name: "Σύγκριση επιλογών AI" }).press("Enter");
   await expect(frame.getByRole("heading", { name: "Σύγκριση επιλογών AI" })).toBeVisible();
   await expect(frame.getByRole("columnheader")).toHaveCount(6);
+  await expect(frame.getByRole("region", { name: "Συνδέσεις cloud API (11)" }).getByRole("listitem")).toHaveCount(11);
   await expect(frame.getByText(/MCP/u)).toHaveCount(0);
 });
 

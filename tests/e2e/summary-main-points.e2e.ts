@@ -1,5 +1,6 @@
 import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 test("BETA summary wording does not change the hidden Standard summary route", async ({ page }) => {
   await page.goto("/#/summary");
@@ -149,3 +150,6 @@ test("full-document consent sends every chunk from two long sources before a fin
   expect((sent.get("S1")?.length ?? 0) + (sent.get("S2")?.length ?? 0)).toBeGreaterThan(6);
   expect(combines).toBeGreaterThan(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

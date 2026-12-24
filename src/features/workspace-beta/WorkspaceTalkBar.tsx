@@ -1,3 +1,4 @@
+import { isDirectApiProvider, directApiProviders, directApiProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { providerNames, type LocalStudyTalk, type StudyProvider } from "./useLocalStudyTalk";
@@ -42,7 +43,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   const provider = talk?.provider;
   const draft = provider ? drafts[provider] ?? "" : command;
   const chatReady = talk?.chatReady;
-  const webQueryTooLong = Boolean(talk?.web && talk.webReady && provider !== "chatgpt" && provider !== "openai-api" && draft.trim().length > 300);
+  const webQueryTooLong = Boolean(talk?.web && talk.webReady && provider !== "chatgpt" && !isDirectApiProvider(provider) && draft.trim().length > 300);
   useEffect(() => {
     if (!chatReady) setDrafts((value) => ({ ...value, chatgpt: "" }));
   }, [chatReady]);
@@ -130,7 +131,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             <textarea
               aria-describedby="workspace-talk-hint"
               id="workspace-talk-command"
-              maxLength={talk ? ((provider === "chatgpt" || provider === "openai-api") ? 12000 : 4000) : 120}
+              maxLength={talk ? ((provider === "chatgpt" || isDirectApiProvider(provider)) ? 12000 : 4000) : 120}
               name="command"
               ref={talk?.composer}
               onChange={(event) => { setDraft(event.target.value); setUnknown(false); }}
@@ -146,14 +147,14 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             />
             {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} value={provider} onChange={(event) => {
               const next = event.currentTarget.value;
-              if (next === "ollama" || next === "chatgpt" || next === "openai-api" || next === "lm-studio") {
+              if (next === "ollama" || next === "chatgpt" || isDirectApiProvider(next) || next === "lm-studio") {
                 talk.select(next);
                 showAnswers?.();
               }
             }}>
               <option value="ollama">Ollama</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
-              <option value="openai-api" disabled={!talk.apiConfigured || !talk.apiModels.length}>OpenAI API</option>
+              {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]}</option>)}
               <option value="lm-studio">LM Studio</option>
             </select>}
             <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : text("Run command", "Εκτέλεση εντολής")}
@@ -172,13 +173,13 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
-            {provider !== "chatgpt" && provider !== "openai-api" && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
+            {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
               <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
               {text("Search web", "Αναζήτηση στον ιστό")}
             </label>}
-            {provider !== "chatgpt" && provider !== "openai-api" && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
+            {provider !== "chatgpt" && !isDirectApiProvider(provider) && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
               event.preventDefault();
               event.stopPropagation();
@@ -204,10 +205,10 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               talk.cancel();
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
           </div>}
-          {talk && provider !== "chatgpt" && provider !== "openai-api" && !talk.webReady && <small id="studyapp-web-key-required" hidden>
+          {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && !talk.webReady && <small id="studyapp-web-key-required" hidden>
             {text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key. Configure it in Connections → Web search.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}. Ρύθμισέ το στις Συνδέσεις → Αναζήτηση στον ιστό.`)}
           </small>}
-          {talk && provider !== "chatgpt" && provider !== "openai-api" && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
+          {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
             {webQueryTooLong && <strong role="alert">{text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
             {!talk.model && !talk.loading && <strong> {text("Choose a local model before searching.", "Επίλεξε τοπικό μοντέλο πριν την αναζήτηση.")}</strong>}
           </small>}

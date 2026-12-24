@@ -200,3 +200,18 @@ backup file to its original relative path only if that location is free; do
 not overwrite any newer or modified file. This action is independent of the
 online Update mechanism and can run offline in an eligible already-updated
 installation.
+
+
+### RunPod API (optional, Windows Local only)
+
+Use your own existing RunPod Serverless vLLM endpoint with the OpenAI-compatible chat interface. Copy its opaque endpoint ID and create a restricted RunPod API key scoped to that endpoint. In StudyApp Connections → RunPod API, enter both fields and approve saving. The current Windows user's protected DPAPI record stores the endpoint ID together with the key; the browser receives neither. The app does not verify account ownership or key scope beyond local input validation; choose your own endpoint and restrict the key in the RunPod console.
+
+Select **Check endpoint and load models** to explicitly request its authenticated model list. This sends no study material but can wake Serverless workers and incur charges. A successful listing is not an inference test. Choose RunPod API and one deployed chat-capable model in the Talk Bar; explicitly approve each question or study-tool generation. Only its approved inputs go to your endpoint; outputs follow the existing StudyApp local review/save flow. There is no automatic cloud fallback, external search, account management, resource provisioning, Pod lifecycle operation, shared RunPod Model API selection, arbitrary API URL, or background model-list polling. Removing the saved connection or cancelling the browser request does not stop or delete cloud resources; already-submitted requests may still run and incur charges.
+
+Official instructions: https://docs.runpod.io/serverless/vllm/openai-compatibility · Credentials: https://docs.runpod.io/get-started/credentials · Serverless pricing: https://docs.runpod.io/serverless/pricing.
+
+## Portable study-tool output copies
+
+This release supports output file copies only in StudyApp Local for Windows. On Linux and macOS, the regular in-app database saves continue unchanged; Windows Documents folder operations are unavailable. On Windows, StudyApp creates the relevant folder only when a study output is explicitly generated or saved. The folders are siblings of App and Chat History under the actual Windows Documents → StudyApp folder: Learning Goals, Key Points, Important Terms, Summaries, Flashcards, Quizzes, Study Roadmaps, Review, and Progress. Changing only the Chat History location does not relocate these other folders. A redirected Documents folder (for example via OneDrive) may be synced by Windows; StudyApp itself does not upload those copies.
+
+Reviewed drafts are copied only after the existing Save action succeeds in the StudyApp browser database. Files are UTF-8 JSON or TXT with a timestamp and unique ID. If the file copy fails, the in-app save remains and the tool provides a retry for the same file. Empty folder creation does not save a draft; cancelling/discarding or a failed model response never writes a partial output. These files are readable copies, not a replacement for the existing database/backups. Deleting a record inside StudyApp does not delete its portable copy; remove those files yourself if desired. PDF search, practice-session history, Split PDF and the external Writer are unchanged.

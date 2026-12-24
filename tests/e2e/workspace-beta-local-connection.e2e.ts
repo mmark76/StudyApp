@@ -1,6 +1,7 @@
 import { streamFixture } from "./localTalkStreamFixture";
 import { openLocalChat, openLocalChatMenu, openTools, openWebSearchMenu } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 test.use({
   channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined,
@@ -445,3 +446,6 @@ test("selected Ollama creates flashcard draft without sending selected files to 
     agent: false, pdfOverview: "sampled", passages: [{ title: "biology.txt", page: 1, format: "txt", text: quote }] });
   expect(externalCalls).toBe(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

@@ -1,4 +1,5 @@
 import { type FormEvent, useRef, useState } from "react";
+import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import {
   injectLocalWriteFailure,
@@ -29,6 +30,7 @@ export function FlashcardForm({
   onSaved?: (card: Flashcard) => void;
 }) {
   const { language, text } = useLanguage();
+  const output = useStudyOutput("flashcards");
   const [unitId, setUnitId] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -67,13 +69,17 @@ export function FlashcardForm({
     onMessage("");
 
     try {
+      await output.prepare();
       await injectLocalWriteFailure(failureInjector, "flashcard");
       await addImportedPracticeFlashcard(nextCard);
       setQuestion("");
       setAnswer("");
       setTags("");
       onMessage(text("Flashcard added.", "Η κάρτα προστέθηκε."));
+      // Reveal the committed card before the independent file request. The
+      // parent reacts to the database live-query update, not the disk copy.
       onSaved?.(nextCard);
+      await output.copy(selectedUnit.title.slice(0, 300), { cards: [{ question: nextCard.question, answer: nextCard.answer, tags: nextCard.tags }] });
     } catch (error) {
       onMessage(
         getPracticeContentCapacityMessage(error, language)
@@ -122,6 +128,7 @@ export function FlashcardForm({
           ? text("Saving flashcard…", "Αποθήκευση κάρτας…")
           : text("Add flashcard", "Προσθήκη κάρτας")}
       </button>
+      {output.notice}
     </form>
   );
 }

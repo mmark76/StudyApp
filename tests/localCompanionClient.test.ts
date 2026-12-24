@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LocalChatGptPlanPage } from "../src/features/assistant/LocalChatGptPlanPage";
 import { SourcesPage } from "../src/features/sources/SourcesPage";
 import { WorkspaceLocalChat } from "../src/features/workspace-beta/WorkspaceLocalChat";
-import { askChatGptPlan, getChatGptPlanModels, isStudyAppLocalEdition } from "../src/infrastructure/local-companion/localCompanionClient";
+import { askChatGptPlan, getChatGptPlanModels, isStudyAppLocalEdition, askDirectApi, directApiProviders, directApiProviderMetadata, isDirectApiProvider, directApiRecord, type DirectApiProvider } from "../src/infrastructure/local-companion/localCompanionClient";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -56,6 +56,30 @@ describe("StudyApp Local companion boundary", () => {
     expect(JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))).toEqual({
       confirmExternalRequest: true, question: "Question", model: "model-b",
     });
+  });
+
+  it("lists all eleven cloud API connections and isolates model preference state", async () => {
+    expect(directApiProviders).toHaveLength(11);
+    expect(new Set(directApiProviders).size).toBe(11);
+    expect(directApiProviders.filter(provider => directApiProviderMetadata[provider].discovery === "catalog")).toEqual(["qwen-api", "kimi-api", "minimax-api", "glm-api"]);
+    const state = directApiRecord<string[]>(() => []);
+    state["openai-api"].push("one");
+    expect(state["claude-api"]).toEqual([]);
+    vi.stubGlobal("window", { location: { protocol: "http:", hostname: "127.0.0.1", port: "8767" } });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ answer: "Answer" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    for (const provider of directApiProviders) {
+      expect(isDirectApiProvider(provider)).toBe(true);
+      await askDirectApi(provider, "Synthetic", "selected-model", new AbortController().signal);
+    }
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual(directApiProviders.map(provider => `/api/${provider}/ask`));
+    for (const call of fetchMock.mock.calls) {
+      expect(JSON.parse(String((call[1] as RequestInit).body))).toEqual({
+        question: "Synthetic", model: "selected-model", confirmExternalRequest: true,
+      });
+    }
+    expect(isDirectApiProvider("https://example.invalid")).toBe(false);
+    expect(() => askDirectApi("https://example.invalid" as DirectApiProvider, "Synthetic", "selected-model", new AbortController().signal)).toThrow();
   });
 
   it("rejects an invalid model catalog", async () => {

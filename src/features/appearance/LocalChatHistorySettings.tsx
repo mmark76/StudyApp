@@ -70,7 +70,7 @@ export function LocalChatHistorySettings() {
       <label><input type="checkbox" checked={settings.enabled} disabled={busy}
         onChange={(event) => void configure(event.currentTarget.checked)} /> {text("Save chat history on this computer", "Αποθήκευση ιστορικού στον υπολογιστή")}</label>
       <p>{text("History folder:", "Φάκελος ιστορικού:")} <code style={{ overflowWrap: "anywhere" }}>{settings.folder}</code></p>
-      <p>{text("Choose a parent folder. StudyApp creates its own StudyApp / Chat History subfolder when enabled. Documents may be redirected or synced by Windows; choose an unsynced folder for private local storage.", "Επίλεξε γονικό φάκελο. Το StudyApp δημιουργεί τον δικό του υποφάκελο StudyApp / Chat History όταν ενεργοποιηθεί. Τα Έγγραφα μπορεί να ανακατευθύνονται ή να συγχρονίζονται από τα Windows· επίλεξε μη συγχρονισμένο φάκελο για ιδιωτική τοπική αποθήκευση.")}</p>
+      <p>{text("Choose a parent folder. StudyApp creates its own StudyApp / Chat History subfolder when enabled. Documents may be redirected or synced by your operating system; choose an unsynced folder for private local storage.", "Επίλεξε γονικό φάκελο. Το StudyApp δημιουργεί τον δικό του υποφάκελο StudyApp / Chat History όταν ενεργοποιηθεί. Τα Έγγραφα μπορεί να ανακατευθύνονται ή να συγχρονίζονται από το λειτουργικό σύστημα· επίλεξε μη συγχρονισμένο φάκελο για ιδιωτική τοπική αποθήκευση.")}</p>
       <div className="field-label appearance-settings-row">
         <label htmlFor="chat-history-base-folder">{text("Parent folder", "Γονικός φάκελος")}</label>
         <div className="appearance-writer-controls">
