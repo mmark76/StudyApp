@@ -2,6 +2,8 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+// Allow precisely this self-contained retired public route cleanup, never arbitrary scripts.
+const legacyWorkspaceScript = "<script>(function () { function clearLegacyWorkspaceHash() { if (window.location.hash === \"#/workspace-beta\") { const url = new URL(window.location.href); url.hash = \"\"; window.history.replaceState(window.history.state, \"\", url.href); } } clearLegacyWorkspaceHash(); window.addEventListener(\"hashchange\", clearLegacyWorkspaceHash); })();</script>";
 const paths = [".nojekyll", "404.html", "CNAME", "el/index.html", "index.html", "sw.js"];
 
 export async function makePublicPagesTree(directory) {
@@ -37,7 +39,8 @@ export async function makePublicPagesTree(directory) {
     const page = files[file];
     if (!page.includes('<html lang="' + language + '">') ||
         !page.includes("https://github.com/mmark76/StudyApp-Releases/releases/download/") ||
-        /__STUDYAPP_|<script|<iframe|github\.com\/mmark76\/StudyApp\//iu.test(page)) {
+        !page.includes(legacyWorkspaceScript) ||
+        /__STUDYAPP_|<script|<iframe|github\.com\/mmark76\/StudyApp\//iu.test(page.replace(legacyWorkspaceScript, ""))) {
       throw new Error("Unexpected content in public landing.");
     }
   }

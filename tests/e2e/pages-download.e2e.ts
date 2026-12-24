@@ -32,6 +32,7 @@ test("the download landing replaces the old Workspace link and fits phone and de
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${origin}/?viewport=${width}#/workspace-beta`);
       await expect(page.getByRole("heading", { level: 1, name: "StudyApp Local" })).toBeVisible();
+      await expect(page).toHaveURL(`${origin}/?viewport=${width}`);
       const download = page.getByRole("link", { name: "Download for Windows" });
       await expect(download).toHaveAttribute("href", setupUrl);
       await expect(page.getByRole("heading", { name: "Already using StudyApp? One-time update required" })).toBeVisible();
@@ -44,7 +45,8 @@ test("the download landing replaces the old Workspace link and fits phone and de
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(page.getByRole("link", { name: /README/u })).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Talk Bar" })).toHaveCount(0);
-      await expect(page.locator("script, iframe")).toHaveCount(0);
+      await expect(page.locator("script")).toHaveCount(1);
+      await expect(page.locator("script[src], iframe")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
     await page.getByRole("link", { name: "Ελληνικά" }).click();
@@ -52,6 +54,21 @@ test("the download landing replaces the old Workspace link and fits phone and de
     await expect(page.getByRole("heading", { name: "Πρώτη εκκίνηση" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Λήψη για Windows" })).toHaveAttribute("href", setupUrl);
+    await page.goto(`${origin}/el/?source=legacy#/workspace-beta`);
+    await expect(page).toHaveURL(`${origin}/el/?source=legacy`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "el");
+    // A real anchor is preserved; a legacy same-document hash is cleaned
+    // without replacing/reloading the document or losing the language/query.
+    await page.goto(`${origin}/el/?source=legacy#guides`);
+    await expect(page).toHaveURL(`${origin}/el/?source=legacy#guides`);
+    await page.evaluate(() => {
+      document.body.dataset.sameDocument = "yes";
+      window.location.hash = "/workspace-beta";
+    });
+    await expect(page).toHaveURL(`${origin}/el/?source=legacy`);
+    await expect(page.locator("body")).toHaveAttribute("data-same-document", "yes");
+    await page.evaluate(() => { window.location.hash = "/workspace-beta-other"; });
+    await expect(page).toHaveURL(`${origin}/el/?source=legacy#/workspace-beta-other`);
     await page.getByRole("link", { name: "English" }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.goto(`${origin}/old/path`);

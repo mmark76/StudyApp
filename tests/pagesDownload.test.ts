@@ -44,7 +44,10 @@ describe("StudyApp download-only site", () => {
     expect(html).toContain(`href="${setupUrl}"`);
     expect(html).not.toContain("github.com/mmark76/StudyApp/");
     expect(html.match(/class="download"/gu)).toHaveLength(1);
-    expect(html).not.toMatch(/__STUDYAPP_|<script|workspace-beta|manifest\.webmanifest/iu);
+    expect(html).not.toMatch(/__STUDYAPP_|manifest\.webmanifest|<iframe/iu);
+    expect(html.match(/<script>/gu)).toHaveLength(1);
+    expect(html).toContain('window.location.hash === "#/workspace-beta"');
+    expect(html).toContain('window.history.replaceState(window.history.state, "", url.href)');
   });
 
   it.each([
@@ -74,6 +77,19 @@ describe("StudyApp download-only site", () => {
       const tree = await makePublicPagesTree(output);
       expect(tree.tree.map(entry => entry.path)).toEqual([".nojekyll", "404.html", "CNAME", "el/index.html", "index.html", "sw.js"]);
       expect(tree.tree.every(entry => entry.mode === "100644" && entry.type === "blob")).toBe(true);
+      // The public mirror accepts only the exact retired-route cleanup script.
+      const greekPath = join(output, "el", "index.html");
+      const greek = await readFile(greekPath, "utf8");
+      for (const tampered of [
+        greek.replace('window.location.hash === "#/workspace-beta"', 'true'),
+        greek.replace(/<script>.*?<\/script>/u, ""),
+        greek.replace("</body>", '<script src="/other.js"></script></body>'),
+        greek.replace("</body>", greek.match(/<script>.*?<\/script>/u)![0] + "</body>"),
+      ]) {
+        await writeFile(greekPath, tampered);
+        await expect(makePublicPagesTree(output)).rejects.toThrow("Unexpected content in public landing");
+      }
+      await writeFile(greekPath, greek);
       await writeFile(join(output, "private-source.ts"), "do not publish");
       await expect(makePublicPagesTree(output)).rejects.toThrow("Unexpected public landing entry");
       await rm(join(output, "private-source.ts"));
