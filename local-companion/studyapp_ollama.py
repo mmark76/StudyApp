@@ -8,12 +8,12 @@ from threading import RLock
 from urllib.parse import urlsplit
 
 from local_model import LocalModelError, LocalModelTimeout, request_runner, conversation_messages, remaining_talk_timeout, talk_deadline, talk_timeout_message
-from credential_vault import CredentialVaultError, OllamaWebKeyVault, normalize_web_key
+from credential_vault import CredentialVaultError, create_web_key_vault, normalize_web_key
 
 LOCAL_PORTS = (11435, 11434)
 EMBED_MODELS = ("bge-m3", "embeddinggemma", "nomic-embed-text")
 MAX_WEB_RESPONSE = 512_000
-WEB_KEY_VAULT = OllamaWebKeyVault()
+WEB_KEY_VAULT = create_web_key_vault()
 WEB_KEY_LOCK = RLock()
 MODEL_NAME = re.compile(r"[A-Za-z0-9._/-]+(?::[A-Za-z0-9._-]+)?\Z")
 PLAN_TOOL = {
@@ -152,7 +152,7 @@ def validate_web_provider(value: object) -> str:
 
 
 def _provider_vault(provider: str):
-    return WEB_KEY_VAULT if provider == "ollama" else OllamaWebKeyVault(validate_web_provider(provider))
+    return WEB_KEY_VAULT if provider == "ollama" else create_web_key_vault(validate_web_provider(provider))
 
 
 def _environment_key(provider: str = "ollama") -> str:
@@ -175,6 +175,10 @@ def _web_key(provider: str = "ollama") -> str:
         return _environment_key(provider)
 
 
+def web_key_can_store(provider: str = "ollama") -> bool:
+    return bool(getattr(_provider_vault(provider), "available", lambda: os.name == "nt")())
+
+
 def web_key_status(provider: str = "ollama") -> dict:
     with WEB_KEY_LOCK:
         try:
@@ -182,7 +186,7 @@ def web_key_status(provider: str = "ollama") -> dict:
         except (OSError, CredentialVaultError):
             stored = True
         return {"configured": bool(_web_key(provider)), "stored": stored,
-                "environment": bool(_environment_key(provider)), "canStore": os.name == "nt"}
+                "environment": bool(_environment_key(provider)), "canStore": web_key_can_store(provider)}
 
 
 def save_web_key(value: object, provider: str = "ollama") -> dict:

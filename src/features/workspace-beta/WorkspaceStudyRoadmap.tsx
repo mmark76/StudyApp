@@ -1,3 +1,4 @@
+import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
@@ -48,7 +49,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
-  const directApi = provider === "openai-api";
+  const directApi = isDirectApiProvider(provider) ? provider : false;
+  const apiName = directApiDisplayName(provider);
   const [mode, setMode] = useState<"choose" | "manual" | "ai" | "saved">("choose");
   const [manual, setManual] = useState<ManualSections | null>(null);
   const [manualTitle, setManualTitle] = useState("");
@@ -94,8 +96,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable excerpts.");
       if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
-        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
-        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to ${apiName}? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
       ) : text(
         `Send ${passages.length} readable ${passages.length === 1 ? "excerpt" : "excerpts"} from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a roadmap? A short file may fit entirely in these excerpts. The original file and images are not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT; Σε μικρό αρχείο μπορεί να χωρά όλο το κείμενο. Το πρωτότυπο αρχείο και οι εικόνες δεν αποστέλλονται.`,

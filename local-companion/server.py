@@ -9,6 +9,7 @@ import secrets
 import sys
 import time
 import socket
+from socketserver import TCPServer
 import subprocess
 import webbrowser
 from http import HTTPStatus
@@ -21,12 +22,17 @@ import local_update
 import legacy_cleanup
 import chat_history
 import writer_plugin
+from desktop_platform import desktop_name, profile_data_root
 import studyapp_lm_study
 import studyapp_ollama
 import local_stream
 import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
 from openai_direct import OpenAiDirect
+from claude_direct import ClaudeDirect
+from gemini_direct import GeminiDirect
+from compatible_cloud_direct import CompatibleCloudDirect
+from runpod_direct import RunPodDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -42,11 +48,31 @@ UPDATE_HOME = os.environ.get("STUDYAPP_MANAGED_HOME")
 UPDATE_EXIT = 0
 CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
-DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
+DATA_ROOT = profile_data_root() / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 OPENAI_API = OpenAiDirect()
+CLAUDE_API = ClaudeDirect()
+GEMINI_API = GeminiDirect()
+# Fixed allowlist. Each adapter owns its own protected current-user key and endpoint.
+DIRECT_APIS = {
+    "openai-api": (OPENAI_API, "OpenAI API"),
+    "claude-api": (CLAUDE_API, "Claude API"),
+    "gemini-api": (GEMINI_API, "Gemini API"),
+    "runpod-api": (RunPodDirect(), "RunPod API"),
+    **{f"{provider}-api": (CompatibleCloudDirect(provider), label)
+       for provider, label in (
+           ("grok", "Grok API"), ("deepseek", "DeepSeek API"), ("qwen", "Qwen API"),
+           ("kimi", "Kimi API"), ("mistral", "Mistral API"),
+           ("minimax", "MiniMax API"), ("glm", "GLM API")
+       )},
+}
+DIRECT_API_PREFIXES = tuple(f"/api/{provider}/" for provider in DIRECT_APIS)
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
+
+
+def windows_features_supported() -> bool:
+    return os.name == "nt"
 
 
 class WriterLaunchError(ChatGptConnectionError):
@@ -94,7 +120,11 @@ class StudyAppLocalServer(ThreadingHTTPServer):
     def server_bind(self) -> None:
         if os.name == "nt":
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        # HTTPServer.server_bind resolves a hostname via reverse DNS before
+        # listen(). Our fixed loopback interface needs no resolver at all.
+        TCPServer.server_bind(self)
+        self.server_name = self.server_address[0]
+        self.server_port = self.server_address[1]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -179,20 +209,38 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/local-update/version":
             try:
-                self._json({"tag": local_update.read_tag(ROOT), "canInstall": bool(os.name == "nt" and UPDATE_HOME)})
+                if os.name == "nt":
+                    self._json({"tag": local_update.read_tag(ROOT), "canInstall": bool(UPDATE_HOME)})
+                else:
+                    fields = dict(line.split("=", 1) for line in (ROOT / "RELEASE.txt").read_text(encoding="utf-8").splitlines() if "=" in line)
+                    expected = {"linux": "StudyApp Local Linux", "macos": "StudyApp Local macOS"}.get(desktop_name())
+                    tag = "v" + fields.get("version", "")
+                    if not expected or fields.get("product") != expected:
+                        raise local_update.UpdateError("Not a recognized desktop package")
+                    local_update.version_tuple(tag)
+                    self._json({"tag": tag, "canInstall": False})
             except (OSError, local_update.UpdateError):
                 self._json({"canInstall": False})
             return
         if parsed.path == "/api/chatgpt-plan/connection":
-            self._json(CONNECTION.status())
+            if os.name == "nt":
+                self._json(CONNECTION.status())
+            else:
+                self._json({"connected": False, "connectionState": "disconnected", "planUsageAuthorized": False, "scope": "current-desktop-user", "desktopPlatform": desktop_name(), "chatGptSupported": False})
             return
         if parsed.path == "/api/chatgpt-plan/models":
+            if os.name != "nt":
+                self._json({"error": "ChatGPT sign-in is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
+                return
             try:
                 self._json(CONNECTION.list_models())
             except ChatGptConnectionError as error:
                 self._connection_error(error)
             return
         if parsed.path == CALLBACK_PATH:
+            if os.name != "nt":
+                self._html("<!doctype html><title>Unavailable</title><p>ChatGPT sign-in is unavailable on this desktop package.</p>", HTTPStatus.FORBIDDEN)
+                return
             print("ChatGPT approval callback received.")
             query = {key: value[-1] for key, value in parse_qs(parsed.query, keep_blank_values=True).items() if value}
             try:
@@ -210,6 +258,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self._require_local_request():
             return
         path = urlparse(self.path).path
+        if not windows_features_supported() and (path.startswith("/api/chatgpt-plan/") or path.startswith("/api/writer/")):
+            self._json({"error": "This feature is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
+            return
         try:
             if path in {"/api/local-model/ollama/stream", "/api/local-model/lm-studio/stream", "/api/local-model/stream/cancel"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
@@ -251,20 +302,30 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self._json({"requested": True})
                 return
-            if path.startswith("/api/openai-api/"):
+            if path.startswith(DIRECT_API_PREFIXES):
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"
                         or self.headers.get_content_type() != "application/json"):
                     self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
                     return
-                action = path.removeprefix("/api/openai-api/")
-                if action in {"save", "remove"} and os.name != "nt":
-                    self._json({"error": "OpenAI API key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
+                provider = path.split("/")[2]
+                action = path.removeprefix(f"/api/{provider}/")
+                adapter, label = DIRECT_APIS[provider]
+                if not windows_features_supported():
+                    # Never touch Windows-only credential stores or make a cloud call
+                    # from a portable desktop package. Status is local and fail-closed.
+                    if action == "status":
+                        if self._read_json(256) != {}:
+                            self._json({"error": "Invalid provider status request."}, HTTPStatus.BAD_REQUEST)
+                        else:
+                            self._json({"configured": False})
+                    else:
+                        self._json({"error": f"{label} is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
                     return
                 try:
-                    self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                    self._json(adapter.handle(action, self._read_json(40_000)))
                 except CredentialVaultError:
-                    self._json({"error": "The OpenAI API key is missing, invalid, or unavailable on this Windows account."},
+                    self._json({"error": f"The {label} key is missing, invalid, or unavailable on this Windows account."},
                                HTTPStatus.BAD_REQUEST)
                 return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
@@ -303,6 +364,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif action in {"read", "append"}:
                         connection_id = None
                         if body.get("provider") == "chatgpt":
+                            if not windows_features_supported():
+                                raise chat_history.HistoryError("ChatGPT history is not available on this platform.")
                             connection_status = CONNECTION.status()
                             if connection_status.get("connected") is True and connection_status.get("planUsageAuthorized") is True:
                                 connection_id = connection_status.get("connectionId")
@@ -418,7 +481,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif body.get("state") == "leave":
                     self.server.browser_session.leave()
                 elif body.get("state") == "stop-server":
-                    CONNECTION.reserve_server_stop()
+                    if windows_features_supported():
+                        CONNECTION.reserve_server_stop()
                     self.server.browser_session.stop()
                     try:
                         self._json({"ok": True})
@@ -520,7 +584,7 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("Sec-Fetch-Site") != "same-origin"
             or self.headers.get_content_type() != "application/json"
-            or (not path.endswith("/status") and os.name != "nt")
+            or (not path.endswith("/status") and os.name != "nt" and not studyapp_ollama.web_key_can_store(provider))
         ):
             self._json({"error": "Web-search key setup is unavailable."}, HTTPStatus.FORBIDDEN)
             return
@@ -622,6 +686,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         if not self._require_local_request():
             return
+        if os.name != "nt":
+            self._json({"error": "ChatGPT sign-in is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
+            return
         if urlparse(self.path).path != "/api/chatgpt-plan/connection":
             self._json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
             return
@@ -662,10 +729,11 @@ def main() -> int:
         with StudyAppLocalServer((HOST, PORT), Handler) as server:
             # Only probe the already installed verifier. Installation and browser
             # approval still require explicit user actions.
-            try:
-                CONNECTION.prepare_session()
-            except ChatGptConnectionSetupRequired:
-                pass
+            if windows_features_supported():
+                try:
+                    CONNECTION.prepare_session()
+                except ChatGptConnectionSetupRequired:
+                    pass
 
             def expire_session() -> None:
                 CONNECTION.close_session()
@@ -700,10 +768,16 @@ def main() -> int:
             raise
         print(f"StudyApp Local could not start because port {PORT} is in use or unavailable.")
         print("If another application is using this port, close it and try again.")
-        print("If an earlier StudyApp Local is running, close its window or run Stop StudyApp Local Server.bat, then try again.")
+        if windows_features_supported():
+            print("If an earlier StudyApp Local is running, close its window or run Stop StudyApp Local Server.bat, then try again.")
+        else:
+            print("If an earlier StudyApp Local is running, stop it from its local app or close its launcher window, then try again.")
         try:
             print("Η θύρα χρησιμοποιείται ή δεν είναι διαθέσιμη. Κλείστε την εφαρμογή που τη χρησιμοποιεί και δοκιμάστε ξανά.")
-            print("Αν είναι παλαιότερο StudyApp Local, κλείστε το παράθυρό του ή εκτελέστε το Stop StudyApp Local Server.bat.")
+            if windows_features_supported():
+                print("Αν είναι παλαιότερο StudyApp Local, κλείστε το παράθυρό του ή εκτελέστε το Stop StudyApp Local Server.bat.")
+            else:
+                print("Αν είναι παλαιότερο StudyApp Local, σταματήστε το από την εφαρμογή ή κλείστε το παράθυρο εκκίνησης.")
         except UnicodeEncodeError:
             pass  # The English instructions above remain visible on legacy consoles.
         return 1

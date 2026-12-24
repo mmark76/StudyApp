@@ -51,7 +51,7 @@ export function useLocalChatGptConnection(enabled: boolean) {
   }, [enabled, refresh]);
 
   async function run(action: ConnectionAction): Promise<ChatGptPlanConnectionStatus | undefined> {
-    if (!status || actionInFlight.current) return;
+    if (!status || status.chatGptSupported === false || actionInFlight.current) return;
     actionInFlight.current = true;
     revision.current += 1;
     setBusy(action);

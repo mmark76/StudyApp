@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
-import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart } from "../../infrastructure/local-companion/localCompanionClient";
+import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart, directApiProviders, directApiProviderNames, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
-  apiConfigured?: boolean | null;
-  apiSettings?: (onVerified: (verified: boolean) => void) => ReactNode;
+  windowsFeatures?: boolean;
+  directApiSupported?: boolean;
+  apiConfiguration?: Record<DirectApiProvider, boolean | null>;
+  apiSettings?: (provider: DirectApiProvider, onVerified: (verified: boolean) => void) => ReactNode;
   connection: ReturnType<typeof useLocalChatGptConnection>;
   onRemoved: (revocationUnconfirmed: boolean) => void;
   onOpenChat?: () => void;
@@ -24,13 +26,14 @@ interface Props {
   setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
 }
 
-type HeaderMenu = "local" | "chat" | "web-search" | "openai-api" | LocalRunner;
+type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
-  const [apiVerified, setApiVerified] = useState(false);
+  const [apiVerified, setApiVerified] = useState<Partial<Record<DirectApiProvider, boolean>>>({});
+  const previousConfig = useRef(apiConfiguration);
   const [startSetup, setStartSetup] = useState<"idle" | "opening" | "requested" | "error">("idle");
   const [verifiedWebProvider, setVerifiedWebProvider] = useState<WebSearchProvider | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -39,7 +42,16 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const trigger = useRef<HTMLButtonElement>(null);
   const confirmed = localEdition && status != null;
   const serverOnline = confirmed && stopState !== "off" && stopState !== "stopping";
-  useEffect(() => { setApiVerified(false); }, [apiConfigured, stopState]);
+  useEffect(() => {
+    const prior = previousConfig.current;
+    previousConfig.current = apiConfiguration;
+    setApiVerified(current => {
+      if (stopState === "off" || stopState === "stopping") return {};
+      const next = { ...current };
+      for (const api of directApiProviders) if (prior?.[api] !== apiConfiguration?.[api]) delete next[api];
+      return next;
+    });
+  }, [apiConfiguration, stopState]);
   useEffect(() => { setVerifiedWebProvider(null); }, [webProvider, webKeyConfigured, serverOnline]);
   const webVerified = serverOnline && webKeyConfigured === true && verifiedWebProvider === webProvider;
   const ready = Boolean(serverOnline && status?.connected && status.planUsageAuthorized);
@@ -82,7 +94,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   }
 
   async function configureStart() {
-    if (!serverOnline || startSetup === "opening") return;
+    if (!windowsFeatures || !serverOnline || startSetup === "opening") return;
     setStartSetup("opening");
     try { await configureStudyAppStart(); setStartSetup("requested"); }
     catch { setStartSetup("error"); }
@@ -120,7 +132,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
               : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
-          {key === "ollama" && expanded && open === "ollama" &&
+          {key === "ollama" && windowsFeatures && expanded && open === "ollama" &&
             <WorkspaceOllamaRunner onChange={providerStatus.refresh} />}
           <button type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
@@ -132,11 +144,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
 
   const serverState = stopState === "off" ? text("Off", "Κλειστός") : stopState === "stopping" ? text("Stopping…", "Διακοπή…")
     : confirmed ? text("On", "Ενεργός") : localEdition && status === undefined ? text("Checking…", "Έλεγχος…") : text("Unconfirmed", "Ανεπιβεβαίωτο");
-  const chatState = !serverOnline ? text("Unavailable", "Μη διαθέσιμο") : pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
+  const chatState = !serverOnline || !windowsFeatures || status?.chatGptSupported === false ? text("Unavailable", "Μη διαθέσιμο") : pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
     : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
-  const chatLabel = localEdition && !status?.connected && !pending
+  const chatLabel = localEdition && windowsFeatures && status?.chatGptSupported !== false && !status?.connected && !pending
     ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT") : "ChatGPT";
 
   const webStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
@@ -147,10 +159,10 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const apiStopped = stopState === "off" || stopState === "stopping";
   // The key status is independently reported by its own companion endpoint,
   // even when the separate ChatGPT sign-in status cannot be checked.
-  const apiStatus = apiStopped ? text("Unavailable", "Μη διαθέσιμο")
-    : apiConfigured == null ? (serverOnline ? text("Not checked", "Δεν ελέγχθηκε") : text("Unavailable", "Μη διαθέσιμο"))
-    : !apiConfigured ? text("Key required", "Απαιτείται κλειδί")
-    : apiVerified ? text("Verified", "Επιβεβαιωμένο") : text("Key configured", "Κλειδί ρυθμισμένο");
+  const apiStatus = (api: DirectApiProvider) => apiStopped ? text("Unavailable", "Μη διαθέσιμο")
+    : apiConfiguration?.[api] == null ? (serverOnline ? text("Not checked", "Δεν ελέγχθηκε") : text("Unavailable", "Μη διαθέσιμο"))
+    : !apiConfiguration?.[api] ? (api === "runpod-api" ? text("Endpoint & key required", "Απαιτούνται endpoint και κλειδί") : text("Key required", "Απαιτείται κλειδί"))
+    : apiVerified[api] ? (api === "runpod-api" ? text("Models loaded", "Μοντέλα φορτωμένα") : text("Verified", "Επιβεβαιωμένο")) : (api === "runpod-api" ? text("Endpoint configured", "Endpoint ρυθμισμένο") : text("Key configured", "Κλειδί ρυθμισμένο"));
 
   const connectionLabel = text("Connections", "Συνδέσεις");
   // The compact indicator is explicitly the Local Server's status, never an
@@ -173,12 +185,16 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     {disclosure("local", text("Local Server", "Τοπικός Server"), serverState, serverOnline, <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
       {!localEdition && <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>}
-      {localEdition && !serverOnline && stopState !== "stopping" && <>
+      {localEdition && windowsFeatures && !serverOnline && stopState !== "stopping" && <>
         <a href="studyapp-start://start" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Start server", "Εκκίνηση server")}</a>
         <button type="button" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Check server", "Έλεγχος server")}</button>
         <p>{text("First-time Start setup: run Configure StudyApp Start.bat. Or start directly using Start StudyApp Local.bat.", "Πρώτη ρύθμιση: εκτέλεσε το Configure StudyApp Start.bat. Ή εκκίνησε απευθείας με Start StudyApp Local.bat.")}</p>
       </>}
-      {serverOnline && <>
+      {localEdition && !windowsFeatures && !serverOnline && stopState !== "stopping" && <>
+        <button type="button" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Check server", "Έλεγχος server")}</button>
+        <p>{text("Run the portable launcher to start the server again.", "Εκτέλεσε ξανά τον φορητό launcher για εκκίνηση του server.")}</p>
+      </>}
+      {windowsFeatures && serverOnline && <>
         <button type="button" disabled={startSetup === "opening"} onClick={() => void configureStart()}>{text("Configure Start launcher", "Ρύθμιση εκκίνησης Start")}</button>
         {startSetup === "requested" && <p role="status">{text("Confirm in the Windows setup window.", "Επιβεβαίωσε στο παράθυρο ρύθμισης Windows.")}</p>}
         {startSetup === "error" && <p role="alert">{text("Run Configure StudyApp Start.bat instead.", "Εκτέλεσε το Configure StudyApp Start.bat.")}</p>}
@@ -194,7 +210,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>
-      {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
+      {localEdition && !windowsFeatures ? <p>{text("ChatGPT sign-in is currently supported only on Windows.", "Η σύνδεση ChatGPT υποστηρίζεται προς το παρόν μόνο στα Windows.")}</p> : localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
       {onOpenChat && <button type="button" onClick={() => { closeConnections(); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
       <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>
@@ -214,11 +230,15 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
       <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} onVerified={verified => setVerifiedWebProvider(verified ? webProvider : null)} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
-    {localEdition && apiSettings ? disclosure("openai-api", "OpenAI API", apiStatus, Boolean(!apiStopped && apiConfigured && apiVerified), apiSettings(setApiVerified)) : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
-      aria-label={`OpenAI API · ${text("Windows Local only", "Μόνο Windows Local")}`}>
-      <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
-      <strong>OpenAI API</strong><span className="studyapp-header-state">{text("Windows Local only", "Μόνο Windows Local")}</span>
-    </button>}
+    {(!localEdition || directApiSupported) && directApiProviders.map(api => <Fragment key={api}>
+      {localEdition && apiSettings ? disclosure(api, directApiProviderNames[api], apiStatus(api),
+        Boolean(!apiStopped && apiConfiguration?.[api] && apiVerified[api]), apiSettings(api, verified => setApiVerified(current => ({ ...current, [api]: verified }))))
+        : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
+          aria-label={`${directApiProviderNames[api]} · ${text("Windows Local only", "Μόνο Windows Local")}`}>
+          <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
+          <strong>{directApiProviderNames[api]}</strong><span className="studyapp-header-state">{text("Windows Local only", "Μόνο Windows Local")}</span>
+        </button>}
+    </Fragment>)}
     </section>
   </div>;
 }

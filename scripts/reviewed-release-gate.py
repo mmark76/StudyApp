@@ -99,6 +99,13 @@ def classify_release_run(run, jobs, sha, run_id):
             and step_success("windows-installer", "Build and verify Windows setup using the exact reviewed release ZIP")
             and step_success("publish", "Verify all artifacts and publish reviewed release"),
             "No fully verified private Windows release")
+    # Older immutable Windows-only releases are valid manual retries. New
+    # releases must have all three successful native package jobs when present.
+    portable_jobs = ("linux-package / Build and verify Linux portable runtime",
+                     "macos-package / Verify native macOS package (arm64)",
+                     "macos-package / Verify native macOS package (x64)")
+    if any(name.startswith(("linux-package /", "macos-package /")) for name in by_name):
+        require(all(successful(name) for name in portable_jobs), "Incomplete verified portable release jobs")
     return "publish"
 
 
@@ -117,9 +124,9 @@ def classify_mirror_run(run, jobs, sha, run_id):
     require(job.get("conclusion") == "success", "Public mirror job did not succeed")
     steps = job.get("steps") or []
     resolve = [step for step in steps if isinstance(step, dict)
-               and step.get("name") == "Resolve the exact successful private Windows release"]
+               and step.get("name") in {"Resolve the exact successful private Windows release", "Resolve the exact successful private runtime release"}]
     promote = [step for step in steps if isinstance(step, dict)
-               and step.get("name") == "Publish only Windows runtime assets to the empty distribution repository"]
+               and step.get("name") in {"Publish only Windows runtime assets to the empty distribution repository", "Publish only verified runtime assets to the empty distribution repository"}]
     require(len(resolve) == 1 and resolve[0].get("status") == "completed"
             and resolve[0].get("conclusion") == "success" and len(promote) == 1
             and promote[0].get("status") == "completed", "Public mirror promotion result is not verified")

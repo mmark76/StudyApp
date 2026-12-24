@@ -5,6 +5,7 @@ test("Windows Local OpenAI API explicitly loads models and sends only the approv
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   let configured = false;
   let failModels = false;
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
   await page.route("**/api/openai-api/*", (route) => {
     const action = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
     const body = route.request().postDataJSON();
