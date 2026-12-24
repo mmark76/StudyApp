@@ -42,7 +42,7 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "ChatGPT · Connected", "Web search · Key configured"]) {
       await expect(panel.getByRole("button", { name, exact: true })).toBeVisible();
     }
-    await expect(panel.locator("summary").getByText("OpenAI API", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^OpenAI API ·/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "LM Studio · Unavailable", exact: true }).locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.x).toBeGreaterThanOrEqual(0);
