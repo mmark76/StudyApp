@@ -177,7 +177,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
             {provider === "ollama" && onAddOllamaModel && <button className="button secondary" type="button" aria-controls="studyapp-header-ollama" onClick={onAddOllamaModel}>{text("Add Model", "Προσθήκη μοντέλου")}</button>}
-            {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
+            {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={talk.webDisconnected ? text("Connect Web search in Connections.", "Σύνδεσε την αναζήτηση ιστού στις Συνδέσεις.") : !talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
               <input type="checkbox" aria-description={betaDescription} aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
@@ -191,12 +191,12 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               event.currentTarget.querySelector("summary")?.focus();
             }}>
               <summary aria-label={text("Web search information", "Πληροφορίες αναζήτησης στον ιστό")}>
-                <span>{talk.webReady ? webSearchProviderNames[talk.webProvider] : text("Key required", "Απαιτείται κλειδί")}</span>
+                <span>{talk.webReady ? webSearchProviderNames[talk.webProvider] : talk.webDisconnected ? text("Disconnected", "Αποσυνδεδεμένο") : text("Key required", "Απαιτείται κλειδί")}</span>
                 <span aria-hidden="true">ⓘ</span>
               </summary>
               <div className="studyapp-talk-web-information-panel" role="note">
                 <strong>{text("Web search", "Αναζήτηση στον ιστό")} · {webSearchProviderNames[talk.webProvider]}</strong>
-                <p>{!talk.webReady ? text("Manage your API key in Connections → Web search.", "Διαχειρίσου το κλειδί API στις Συνδέσεις → Αναζήτηση στον ιστό.") : text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</p>
+                <p>{talk.webDisconnected ? text("Connect again in Connections → Web search. Your key is retained.", "Συνδέσου ξανά στις Συνδέσεις → Αναζήτηση στον ιστό. Το κλειδί διατηρείται.") : !talk.webReady ? text("Manage your API key in Connections → Web search.", "Διαχειρίσου το κλειδί API στις Συνδέσεις → Αναζήτηση στον ιστό.") : text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</p>
               </div>
             </details>}
             {provider === "chatgpt" && talk.chatContextAvailable && <label title={text("Include recent questions and answers from this chat, only after you agree.", "Συμπερίληψη πρόσφατων ερωτήσεων και απαντήσεων από αυτή τη συνομιλία, μόνο με τη συγκατάθεσή σου.")}>
@@ -210,7 +210,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
           </div>}
           {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && !talk.webReady && <small id="studyapp-web-key-required" hidden>
-            {text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key. Configure it in Connections → Web search.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}. Ρύθμισέ το στις Συνδέσεις → Αναζήτηση στον ιστό.`)}
+            {talk.webDisconnected ? text("Connect again in Connections → Web search.", "Συνδέσου ξανά στις Συνδέσεις → Αναζήτηση στον ιστό.") : text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key. Configure it in Connections → Web search.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}. Ρύθμισέ το στις Συνδέσεις → Αναζήτηση στον ιστό.`)}
           </small>}
           {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
             {webQueryTooLong && <strong role="alert">{text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}

@@ -473,7 +473,7 @@ webTest("browser/PWA never shows or contacts the Windows key vault", async ({ pa
   expect(calls).toBe(0);
 });
 
-test("Web search connection check is explicit, provider-scoped, green only after success, and never sends study data", async ({ page }) => {
+test("Web search Connect and Disconnect are explicit, provider-scoped, green only after success, and never send study data", async ({ page }) => {
   let checks: string[] = [], hold = false, finish!: () => void;
   let gate = Promise.resolve();
   let result: object = { verified: true };
@@ -499,7 +499,9 @@ test("Web search connection check is explicit, provider-scoped, green only after
   await talk.fill("private unrelated prompt");
   const menu = await openWebSearchMenu(page);
   const select = menu.getByLabel("Web search provider");
-  const button = menu.getByRole("button", { name: "Check connection" });
+  const button = menu.getByRole("button", { name: "Connect", exact: true });
+  const disconnect = menu.getByRole("button", { name: "Disconnect", exact: true });
+  const web = page.getByRole("checkbox", { name: /Search web/ });
   const row = page.getByRole("button", { name: /^Web search · /u });
   const tone = row.locator(".studyapp-header-dot");
   await expect(button).toBeEnabled();
@@ -515,8 +517,19 @@ test("Web search connection check is explicit, provider-scoped, green only after
     await button.click();
     await expect(row).toContainText("Connected");
     await expect(tone).toHaveAttribute("data-tone", "on");
+    await expect(disconnect).toBeVisible();
   }
   expect(checks).toEqual(["ollama", "tavily", "exa", "brave"]);
+  await web.check();
+  await openWebSearchMenu(page);
+  await disconnect.click();
+  await expect(row).toContainText("Disconnected");
+  await expect(tone).toHaveAttribute("data-tone", "neutral");
+  await expect(web).not.toBeChecked();
+  await expect(web).toBeDisabled();
+  await expect(menu.getByRole("status")).toContainText("Your key is retained");
+  expect(checks).toEqual(["ollama", "tavily", "exa", "brave"]);
+  await expect(button).toBeEnabled();
   result = { verified: false, reason: "auth", httpStatus: 401, error: "private token" };
   page.once("dialog", dialog => dialog.accept());
   await button.click();
@@ -540,9 +553,22 @@ test("Web search connection check is explicit, provider-scoped, green only after
   page.once("dialog", dialog => dialog.accept());
   await button.click();
   await expect(tone).toHaveAttribute("data-tone", "on");
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
   await menu.getByRole("button", { name: "API Keys" }).click();
   await menu.getByLabel("Tavily web-search API key").fill(fakeKey);
   await menu.getByRole("button", { name: "Save key" }).click();
   await expect(tone).toHaveAttribute("data-tone", "neutral");
+  // A deliberately disconnected provider stays disabled after visiting another provider.
+  await select.selectOption("brave");
+  await expect(row).toContainText("Disconnected");
+  await expect(web).toBeDisabled();
+  await expect(button).toBeEnabled();
+  page.once("dialog", dialog => dialog.accept());
+  await button.click();
+  await expect(row).toContainText("Connected");
+  await expect(disconnect).toBeVisible();
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fakeKey);
 });

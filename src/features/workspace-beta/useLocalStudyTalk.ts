@@ -68,7 +68,10 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   // Retain local key configuration when switching the Talk Bar to ChatGPT.
   // Status checks remain local; no online verification is performed.
   const [webKeyConfigured, setWebKeyConfigured] = useState<boolean | null>(null);
-  const webReady = provider !== "chatgpt" && !isDirectApiProvider(provider) && webKeyConfigured === true;
+  // An explicit Disconnect suspends the selected search provider for this browser session; the key is retained.
+  const [disconnectedWebProviders, setDisconnectedWebProviders] = useState<Partial<Record<WebSearchProvider, boolean>>>({});
+  const webDisconnected = webKeyConfigured === true && disconnectedWebProviders[webProvider] === true;
+  const webReady = provider !== "chatgpt" && !isDirectApiProvider(provider) && webKeyConfigured === true && !webDisconnected;
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -89,6 +92,11 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       setWeb(false);
     }
   }, []);
+  function changeWebConnection(searchProvider: WebSearchProvider, connected: boolean) {
+    if (request.current || searchProvider !== webProviderRef.current) return;
+    setDisconnectedWebProviders(current => ({ ...current, [searchProvider]: !connected }));
+    if (!connected) setWeb(false);
+  }
   function selectWebProvider(next: WebSearchProvider) {
     if (request.current || next === webProviderRef.current || !webSearchProviders.includes(next)) return;
     webProviderRef.current = next;
@@ -380,7 +388,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       setApiConfiguration(current => ({ ...current, [api]: configured }));
       setHistory(previous => ({ ...previous, [api]: [] }));
     },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, webProvider, selectWebProvider, updateWebReady,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, webDisconnected, changeWebConnection, webProvider, selectWebProvider, updateWebReady,
   };
 }
 
