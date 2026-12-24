@@ -63,6 +63,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, w
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
 
   const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState(false);
   const localStartNeeded = localEdition && !serverOnline && stopState !== "stopping" && (stopState === "off" || status === null);
   const selectedLocal = selectedProvider === "ollama" || selectedProvider === "lm-studio" ? selectedProvider : null;
   const providerStartNeeded = serverOnline && selectedLocal && providerStatus.statuses[selectedLocal].state === "unavailable";
@@ -76,10 +77,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, w
   async function quickStartOllama() {
     if (quickBusy || !windowsFeatures || !serverOnline || selectedLocal !== "ollama") return;
     setQuickBusy(true);
+    setQuickError(false);
     try {
       const current = await managedOllamaAction("status");
       if (current.state === "off") await managedOllamaAction("start");
-    } catch { /* The dedicated controls show current availability and retry guidance. */ }
+    } catch { setQuickError(true); }
     finally {
       setQuickBusy(false);
       providerStatus.refresh();
@@ -166,6 +168,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, w
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
               : text("Start the local server in LM Studio. Open Developer, start the server on port 1234, then check the connection.", "Εκκίνησε τον τοπικό server στο LM Studio. Άνοιξε Developer, εκκίνησε τον server στη θύρα 1234 και έλεγξε τη σύνδεση.")}</p> : null}
+          {key === "ollama" && quickError && value.state === "unavailable" && <p role="alert">{text("Could not start Ollama. Check the dedicated server below.", "Δεν έγινε η εκκίνηση Ollama. Έλεγξε τον ξεχωριστό server παρακάτω.")}</p>}
           {key === "ollama" && windowsFeatures && expanded && open === "ollama" &&
             <WorkspaceOllamaRunner onChange={providerStatus.refresh} />}
           <button type="button" disabled={providerStatus.checking}
@@ -206,7 +209,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, w
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeConnections();
   }}>
     {localStartNeeded && (windowsFeatures
-      ? <a className="studyapp-header-pill studyapp-header-quick-start" href="studyapp-start://start" title={text("Requires the optional Start launcher", "Απαιτείται η προαιρετική ρύθμιση εκκίνησης")} onClick={() => { setStopState("idle"); void refresh(); }}>{text("Start server", "Εκκίνηση server")}</a>
+      ? <a className="studyapp-header-pill studyapp-header-quick-start" href="studyapp-start://start" title={text("Requires the optional Start launcher", "Απαιτείται η προαιρετική ρύθμιση εκκίνησης")} onClick={() => { setStopState("idle"); void refresh(); showConnection("local"); }}>{text("Start server", "Εκκίνηση server")}</a>
       : <button className="studyapp-header-pill studyapp-header-quick-start" type="button" onClick={() => showConnection("local")}>{text("Server start help", "Βοήθεια εκκίνησης server")}</button>)}
     {providerStartNeeded && !(expanded && open === selectedLocal) && (selectedLocal === "ollama" && windowsFeatures
       ? <button className="studyapp-header-pill studyapp-header-quick-start" type="button" disabled={quickBusy} onClick={() => void quickStartOllama()}>{quickBusy ? text("Starting Ollama…", "Εκκίνηση Ollama…") : text("Start Ollama", "Εκκίνηση Ollama")}</button>
