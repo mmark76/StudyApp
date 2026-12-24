@@ -616,7 +616,21 @@
   background: var(--input-background);
   color: var(--navy-900);
 }
-.workspace-beta-tool-dialog::backdrop { background: rgb(0 0 0 / .48); }
+.workspace-beta-tool-dialog::backdrop { background: rgb(0 0 0 / .36); }
+/* Action-oriented popups need much less room than embedded information,
+   tables and reading surfaces. Keep the wide dialog for these latter views. */
+.workspace-beta-tool-dialog:not(:has(.workspace-beta-tool-frame)):not([data-workspace-view="material"]):not([data-workspace-view="roadmap"]) {
+  inline-size: min(30rem, 640px, calc(100% - 1rem));
+  max-block-size: min(82dvh, calc(100dvh - 1rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace-beta-tool-dialog:not(:has(.workspace-beta-tool-frame)):not([data-workspace-view="material"]):not([data-workspace-view="roadmap"]) .workspace-beta-tool-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--input-background);
+}
 .workspace-beta-tool-body { display: grid; gap: .75rem; min-inline-size: 0; padding: .8rem; overflow-wrap: anywhere; }
 .workspace-beta-tool-heading, .workspace-beta-tool-modes { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .workspace-beta-tool-heading { justify-content: space-between; }
