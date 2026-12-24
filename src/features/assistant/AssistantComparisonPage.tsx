@@ -14,9 +14,9 @@ export const AI_OPTION_COLUMNS = [
   "Ollama", "LM Studio",
 ] as const;
 
-// Ten direct APIs share the same StudyApp tool/consent boundary. A compact
-// category table plus provider details avoids a 15-column, redundant table.
-export const AI_COMPARISON_GROUPS = ["Custom GPT / Plugin", "Sign in with ChatGPT", "Direct cloud APIs (10)", "Ollama", "LM Studio"] as const;
+// Ten model-provider APIs plus the optional user-owned RunPod endpoint
+// share the cloud tool/consent boundary. Keep a compact category table.
+export const AI_COMPARISON_GROUPS = ["Custom GPT / Plugin", "Sign in with ChatGPT", "Cloud API connections (11)", "Ollama", "LM Studio"] as const;
 
 export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
   {
@@ -34,7 +34,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
     cells: [
       { en: "Your ChatGPT account; feature access depends on plan", el: "Δικός σου λογαριασμός ChatGPT· πρόσβαση ανάλογα με το πλάνο" },
       { en: "Eligible ChatGPT account and plan or credits", el: "Επιλέξιμος λογαριασμός ChatGPT και πλάνο ή credits" },
-      { en: "Your own separate provider API key and account; provider usage terms apply", el: "Δικό σου ανεξάρτητο κλειδί API και λογαριασμός παρόχου· ισχύουν οι όροι χρήσης του παρόχου" },
+      { en: "Your own separate provider API key and account; RunPod also requires your existing Serverless endpoint", el: "Δικό σου ανεξάρτητο κλειδί API και λογαριασμός παρόχου· το RunPod απαιτεί επίσης δικό σου υφιστάμενο Serverless endpoint" },
       { en: "Installed Ollama and a suitable local model", el: "Εγκατεστημένο Ollama και κατάλληλο τοπικό μοντέλο" },
       { en: "Installed LM Studio and a loaded local model/server", el: "Εγκατεστημένο LM Studio και φορτωμένο τοπικό μοντέλο/server" },
     ],
@@ -120,8 +120,8 @@ export function AssistantComparisonPage() {
         <p className="eyebrow">{text("AI options", "Επιλογές AI")}</p>
         <h2>{text("Compare AI options", "Σύγκριση επιλογών AI")}</h2>
         <p>{text(
-          "Fourteen AI options, grouped by how they connect. Ten direct cloud providers use their own API keys; Ollama and LM Studio are local inference only.",
-          "Δεκατέσσερις επιλογές AI, ομαδοποιημένες ανά τρόπο σύνδεσης. Δέκα απευθείας πάροχοι cloud με δικά τους κλειδιά API· Ollama και LM Studio μόνο για τοπική επεξεργασία.",
+          "Fifteen AI options, grouped by connection type. Ten direct cloud providers and your optional RunPod endpoint use separate keys; Ollama and LM Studio are local inference only.",
+          "Δεκαπέντε επιλογές AI, ομαδοποιημένες ανά τρόπο σύνδεσης. Δέκα απευθείας πάροχοι cloud και το προαιρετικό δικό σου RunPod endpoint με ξεχωριστά κλειδιά· Ollama και LM Studio μόνο για τοπική επεξεργασία.",
         )}</p>
         <div className="button-row">
           <Link className="button secondary" to="/ai-assistant-guide">
@@ -130,7 +130,7 @@ export function AssistantComparisonPage() {
         </div>
       </header>
 
-      <p className="assistant-comparison-scroll-hint">{text("Scroll sideways to compare connection types. The ten direct API providers are listed below.", "Κάνε οριζόντια κύλιση για σύγκριση των τύπων σύνδεσης. Οι δέκα απευθείας πάροχοι API αναφέρονται παρακάτω.")}</p>
+      <p className="assistant-comparison-scroll-hint">{text("Scroll sideways to compare connection types. Cloud API connections are listed below.", "Κάνε οριζόντια κύλιση για σύγκριση των τύπων σύνδεσης. Οι συνδέσεις cloud API αναφέρονται παρακάτω.")}</p>
       <div className="assistant-comparison-table-wrap" role="region" tabIndex={0}
         aria-label={text("Scrollable comparison table", "Πίνακας σύγκρισης με κύλιση")}>
         <table className="assistant-comparison-table" aria-label={text("Comparison of StudyApp AI options", "Σύγκριση επιλογών AI του StudyApp")}>
@@ -141,7 +141,7 @@ export function AssistantComparisonPage() {
                 <th scope="col" key={column}>
                   <span className="assistant-comparison-status available">{index === 0 || localEdition
                     ? text("Available", "Διαθέσιμο") : text("Windows Local only", "Μόνο Windows Local")}</span>
-                  <strong>{index === 2 ? text("3–12. Direct cloud APIs (10)", "3–12. Απευθείας cloud API (10)") : `${index > 2 ? index + 10 : index + 1}. ${column}`}</strong>
+                  <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : `${index > 2 ? index + directApiProviders.length : index + 1}. ${column}`}</strong>
                   <span className="assistant-comparison-location">{index === 0
                     ? text("External · Web and Local", "Εξωτερικό · Web και Local")
                     : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
@@ -160,17 +160,18 @@ export function AssistantComparisonPage() {
         </table>
       </div>
       <section className="assistant-comparison-provider-list" aria-labelledby="direct-api-comparison-heading">
-        <h3 id="direct-api-comparison-heading">{text("Direct cloud API providers (10)", "Απευθείας πάροχοι cloud API (10)")}</h3>
-        <p>{text("All ten connect in StudyApp Local for Windows. Configure a separate key in Connections, choose a text model, and approve each request. Provider charges and model access vary.", "Και οι δέκα συνδέονται στο StudyApp Local για Windows. Ρύθμισε ξεχωριστό κλειδί στις Συνδέσεις, επίλεξε μοντέλο κειμένου και ενέκρινε κάθε αίτημα. Οι χρεώσεις και η πρόσβαση διαφέρουν ανά πάροχο.")}</p>
+        <h3 id="direct-api-comparison-heading">{text("Cloud API connections (11)", "Συνδέσεις cloud API (11)")}</h3>
+        <p>{text("Available in StudyApp Local for Windows. Configure a separate key in Connections, choose a chat-capable model, and approve each request. Provider charges and model access vary.", "Διατίθενται στο StudyApp Local για Windows. Ρύθμισε ξεχωριστό κλειδί στις Συνδέσεις, επίλεξε μοντέλο συνομιλίας και ενέκρινε κάθε αίτημα. Οι χρεώσεις και η πρόσβαση διαφέρουν ανά πάροχο.")}</p>
         <ol start={3}>
           {directApiProviders.map(provider => {
             const meta = directApiProviderMetadata[provider];
             return <li key={provider}>
               <strong>{meta.label} <span>· {meta.company}</span></strong>
               <p>{provider === "openai-api" ? text("Separate OpenAI API billing, not ChatGPT Plus.", "Ξεχωριστή χρέωση OpenAI API, όχι ChatGPT Plus.")
+                : provider === "runpod-api" ? text("Your own existing Serverless vLLM endpoint ID and restricted key; billed worker usage. StudyApp never creates or stops Pods or endpoints.", "ID δικού σου υφιστάμενου Serverless vLLM endpoint και περιορισμένο κλειδί· χρέωση χρήσης workers. Το StudyApp δεν δημιουργεί ούτε σταματά Pods ή endpoints.")
                 : provider === "qwen-api" ? text("Standard Singapore-region API key. Provider charges and supported models vary.", "Κανονικό κλειδί API περιοχής Σιγκαπούρης. Χρεώσεις και μοντέλα ανά πάροχο.")
                 : text(`Your own ${meta.company} API account and key; applicable provider fees.`, `Δικός σου λογαριασμός και κλειδί API ${meta.company}· ισχύουν οι χρεώσεις του παρόχου.`)}</p>
-              <p>{meta.discovery === "catalog" ? text("Supported model catalog only; key access is checked when making an approved request.", "Μόνο κατάλογος υποστηριζόμενων μοντέλων· έλεγχος πρόσβασης κλειδιού στο εγκεκριμένο αίτημα.")
+              <p>{provider === "runpod-api" ? text("Explicit model-list check may wake billable workers; successful listing does not test inference.", "Ο ρητός έλεγχος λίστας μοντέλων μπορεί να ενεργοποιήσει χρεώσιμους workers· η επιτυχής λήψη λίστας δεν δοκιμάζει την παραγωγή απάντησης.") : meta.discovery === "catalog" ? text("Supported model catalog only; key access is checked when making an approved request.", "Μόνο κατάλογος υποστηριζόμενων μοντέλων· έλεγχος πρόσβασης κλειδιού στο εγκεκριμένο αίτημα.")
                 : text("Authenticated text-model listing from the provider.", "Λίστα μοντέλων κειμένου με έλεγχο από τον πάροχο.")}</p>
               <a href={meta.keys} target="_blank" rel="noopener noreferrer">{text("API keys", "Κλειδιά API")}</a>{" · "}
               <a href={meta.pricing} target="_blank" rel="noopener noreferrer">{text("Models & pricing", "Μοντέλα και χρεώσεις")}</a>

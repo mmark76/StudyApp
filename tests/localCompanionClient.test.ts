@@ -58,9 +58,9 @@ describe("StudyApp Local companion boundary", () => {
     });
   });
 
-  it("lists all ten direct cloud API providers and isolates model preference state", async () => {
-    expect(directApiProviders).toHaveLength(10);
-    expect(new Set(directApiProviders).size).toBe(10);
+  it("lists all eleven cloud API connections and isolates model preference state", async () => {
+    expect(directApiProviders).toHaveLength(11);
+    expect(new Set(directApiProviders).size).toBe(11);
     expect(directApiProviders.filter(provider => directApiProviderMetadata[provider].discovery === "catalog")).toEqual(["qwen-api", "kimi-api", "minimax-api", "glm-api"]);
     const state = directApiRecord<string[]>(() => []);
     state["openai-api"].push("one");

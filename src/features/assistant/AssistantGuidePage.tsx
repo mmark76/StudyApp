@@ -46,9 +46,10 @@ export function AssistantGuidePage() {
             {[
               ...directApiProviders.map((api, index) => [`${index + 3}. ${directApiProviderNames[api]}`,
                 api === "openai-api" ? text("Your own OpenAI API key and separate API billing.", "Δικό σου κλειδί OpenAI API και ξεχωριστή χρέωση API.")
+                  : api === "runpod-api" ? text("Your own existing Serverless vLLM endpoint ID and restricted key; billable worker usage.", "ID δικού σου υφιστάμενου Serverless vLLM endpoint και περιορισμένο κλειδί· χρέωση χρήσης workers.")
                   : text(`Your own ${directApiProviderMetadata[api].company} API key; provider terms and fees apply.`, `Δικό σου κλειδί API ${directApiProviderMetadata[api].company}· ισχύουν όροι και χρεώσεις παρόχου.`)]),
-              ["13. Ollama", text("Optional local models on your computer.", "Προαιρετικά τοπικά μοντέλα στον υπολογιστή σου.")],
-              ["14. LM Studio", text("Optional local model chat and selected-file questions.", "Προαιρετική τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία.")],
+              [`${directApiProviders.length + 3}. Ollama`, text("Optional local models on your computer.", "Προαιρετικά τοπικά μοντέλα στον υπολογιστή σου.")],
+              [`${directApiProviders.length + 4}. LM Studio`, text("Optional local model chat and selected-file questions.", "Προαιρετική τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία.")],
             ].map(([label, detail]) => (
               <section className="ai-studio-option" key={label}>
                 <div className="ai-studio-option-heading">
@@ -72,8 +73,8 @@ export function AssistantGuidePage() {
           <h2>{text("AI Assistant", "Βοηθός AI")}</h2>
           <p>
             {text(
-              "Open the StudyApp AI Assistant in ChatGPT or compare thirteen in-app AI connections for Windows Local.",
-              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε δεκατρείς συνδέσεις AI για Windows Local.",
+              "Open the StudyApp AI Assistant in ChatGPT or compare fourteen in-app AI connections for Windows Local.",
+              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε δεκατέσσερις συνδέσεις AI για Windows Local.",
             )}
           </p>
           <div className="button-row">
@@ -126,6 +127,7 @@ export function AssistantGuidePage() {
         {[
           ...directApiProviders.map(api => [directApiProviderNames[api],
             api === "openai-api" ? text("Your own API key. OpenAI API usage is billed separately from ChatGPT plans. Approve cloud requests before sending.", "Δικό σου κλειδί API. Η χρήση OpenAI API χρεώνεται χωριστά από τα πλάνα ChatGPT. Ενέκρινε τα αιτήματα πριν αποσταλούν στο cloud.")
+              : api === "runpod-api" ? text("Use your own existing Serverless vLLM endpoint ID and restricted API key. Model checks and approved requests may wake billable workers. No Pod management.", "Χρησιμοποίησε δικό σου υφιστάμενο Serverless vLLM endpoint και περιορισμένο κλειδί API. Έλεγχοι μοντέλων και εγκεκριμένα αιτήματα μπορεί να ενεργοποιήσουν χρεώσιμους workers. Χωρίς διαχείριση Pods.")
               : text(`Your own ${directApiProviderMetadata[api].company} key. Approve cloud requests; provider charges may apply.`, `Δικό σου κλειδί API ${directApiProviderMetadata[api].company}. Έγκριση αιτημάτων cloud· ενδέχεται να υπάρξουν χρεώσεις.`)]),
           ["Ollama", text("Local models and dedicated study tools. Optional web search requires separate approval and a provider key.", "Τοπικά μοντέλα και ειδικά εργαλεία μελέτης. Η προαιρετική αναζήτηση ιστού απαιτεί ξεχωριστή έγκριση και κλειδί παρόχου.")],
           ["LM Studio", text("Local model chat and selected-file questions. Optional approved web search; dedicated AI tools have different support.", "Τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία. Προαιρετική εγκεκριμένη αναζήτηση ιστού· τα ειδικά εργαλεία AI έχουν διαφορετική υποστήριξη.")],
