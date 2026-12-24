@@ -26,10 +26,15 @@ try {
   await page.locator(".workspace-beta-header").getByRole("button", { name: "Plugins", exact: true }).click();
   const catalog = page.getByRole("dialog", { name: "Plugins", exact: true });
   const writer = catalog.getByRole("article", { name: "Writer & Translator" });
-  await writer.getByText("Windows only", { exact: true }).waitFor();
+  const writerStatus = writer.locator(".workspace-plugin-state");
+  await writerStatus.getByText("Unavailable", { exact: true }).waitFor();
+  assert.equal(await writerStatus.locator("i").getAttribute("data-active"), "false");
+  assert.equal(await writer.getByText("Writer is currently available only on Windows.", { exact: true }).isVisible(), false);
   await writer.getByRole("button", { name: "Writer & Translator", exact: true }).click();
   await writer.getByText("Writer is currently available only on Windows.", { exact: true }).waitFor();
   assert.equal(await writer.getByRole("button", { name: "Check installer" }).count(), 0);
+  assert.equal(await writer.getByRole("button", { name: "Open Writer", exact: true }).count(), 0);
+  assert.equal(await writer.getByRole("button", { name: "Enable", exact: true }).count(), 0);
   await catalog.getByRole("button", { name: "Close tool" }).click();
 
   // Actual manual study workflow from the right-hand Tools panel.
