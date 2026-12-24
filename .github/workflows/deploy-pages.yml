@@ -58,7 +58,7 @@ jobs:
             -f head_sha="$GITHUB_SHA" -f branch=main -f status=completed -f per_page=100 | \
             jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/ci.yml" and .repository.full_name == "mmark76/StudyApp" and .head_repository.full_name == "mmark76/StudyApp")' >/dev/null
           echo "eligible=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.pages_gate.outputs.eligible == 'true'
         with:
           node-version: 22
