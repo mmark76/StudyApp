@@ -217,7 +217,14 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
                     return
                 action = path.removeprefix("/api/openai-api/")
-                self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                if action in {"save", "remove"} and os.name != "nt":
+                    self._json({"error": "OpenAI API key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
+                    return
+                try:
+                    self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                except CredentialVaultError:
+                    self._json({"error": "The OpenAI API key is missing, invalid, or unavailable on this Windows account."},
+                               HTTPStatus.BAD_REQUEST)
                 return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
