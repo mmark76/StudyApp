@@ -5,7 +5,7 @@ import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConn
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
-import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
+import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
@@ -31,6 +31,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [apiVerified, setApiVerified] = useState(false);
+  const [startSetup, setStartSetup] = useState<"idle" | "opening" | "requested" | "error">("idle");
   const [verifiedWebProvider, setVerifiedWebProvider] = useState<WebSearchProvider | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<HeaderMenu | null>(null);
@@ -78,6 +79,13 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
       setStopState("off");
     } catch { setStopState("error"); }
     void refresh();
+  }
+
+  async function configureStart() {
+    if (!serverOnline || startSetup === "opening") return;
+    setStartSetup("opening");
+    try { await configureStudyAppStart(); setStartSetup("requested"); }
+    catch { setStartSetup("error"); }
   }
 
   function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
@@ -165,10 +173,19 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     {disclosure("local", text("Local Server", "Τοπικός Server"), serverState, serverOnline, <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
       {!localEdition && <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>}
-      {localEdition && !confirmed && stopState !== "off" && <button type="button" onClick={refresh}>{text("Check server", "Έλεγχος server")}</button>}
+      {localEdition && !serverOnline && stopState !== "stopping" && <>
+        <a href="studyapp-start://start" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Start server", "Εκκίνηση server")}</a>
+        <button type="button" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Check server", "Έλεγχος server")}</button>
+        <p>{text("First-time Start setup: run Configure StudyApp Start.bat. Or start directly using Start StudyApp Local.bat.", "Πρώτη ρύθμιση: εκτέλεσε το Configure StudyApp Start.bat. Ή εκκίνησε απευθείας με Start StudyApp Local.bat.")}</p>
+      </>}
+      {serverOnline && <>
+        <button type="button" disabled={startSetup === "opening"} onClick={() => void configureStart()}>{text("Configure Start launcher", "Ρύθμιση εκκίνησης Start")}</button>
+        {startSetup === "requested" && <p role="status">{text("Confirm in the Windows setup window.", "Επιβεβαίωσε στο παράθυρο ρύθμισης Windows.")}</p>}
+        {startSetup === "error" && <p role="alert">{text("Run Configure StudyApp Start.bat instead.", "Εκτέλεσε το Configure StudyApp Start.bat.")}</p>}
+      </>}
       {confirmed || stopState === "off" || stopState === "stopping"
         ? <button type="button" disabled={stopBlocked || Boolean(busy) || stopState === "off" || stopState === "stopping"} onClick={stopServer}>{text("Stop server", "Διακοπή server")}</button>
-        : <p>{text("To stop the server, save your work and run Stop StudyApp Local Server.bat from the extracted folder.", "Για διακοπή του server, αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat από τον αποσυμπιεσμένο φάκελο.")}</p>}
+        : !localEdition && <p>{text("To stop the server, save your work and run Stop StudyApp Local Server.bat from the extracted folder.", "Για διακοπή του server, αποθήκευσε την εργασία σου και εκτέλεσε το Stop StudyApp Local Server.bat από τον αποσυμπιεσμένο φάκελο.")}</p>}
       {stopBlocked && <p>{pending
         ? text("Finish or cancel ChatGPT approval first.", "Ολοκλήρωσε ή ακύρωσε πρώτα την έγκριση ChatGPT.")
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}

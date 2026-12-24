@@ -212,6 +212,11 @@ export function generateChatGptPlanGoals(
   });
 }
 
+export async function configureStudyAppStart() {
+  const result = await localPost("/api/local-start/configure", { confirmed: true }, AbortSignal.timeout(5000));
+  if (result.requested !== true) throw new LocalCompanionError("Could not open Start configuration. Run Configure StudyApp Start.bat.");
+}
+
 export async function stopStudyAppLocal() {
   const result = await localPost("/api/local-session", { state: "stop-server" }, AbortSignal.timeout(5000));
   if (result.ok !== true) throw new LocalCompanionError("The stop could not be confirmed.");
