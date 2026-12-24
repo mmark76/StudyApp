@@ -7,10 +7,11 @@ import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConn
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
-import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart, directApiProviders, directApiProviderNames, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
+import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart, managedOllamaAction, directApiProviders, directApiProviderNames, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
+  selectedProvider?: string;
   windowsFeatures?: boolean;
   directApiSupported?: boolean;
   apiConfiguration?: Record<DirectApiProvider, boolean | null>;
@@ -31,7 +32,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
   const { status, busy, refresh } = connection;
@@ -60,6 +61,31 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
   const ready = Boolean(serverOnline && status?.connected && status.planUsageAuthorized);
   const pending = serverOnline && status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
+
+  const [quickBusy, setQuickBusy] = useState(false);
+  const localStartNeeded = localEdition && !serverOnline && stopState !== "stopping" && (stopState === "off" || status === null);
+  const selectedLocal = selectedProvider === "ollama" || selectedProvider === "lm-studio" ? selectedProvider : null;
+  const providerStartNeeded = serverOnline && selectedLocal && providerStatus.statuses[selectedLocal].state === "unavailable";
+
+  function showConnection(key: HeaderMenu) {
+    trigger.current?.focus();
+    setOpen(key);
+    setExpanded(true);
+  }
+
+  async function quickStartOllama() {
+    if (quickBusy || !windowsFeatures || !serverOnline || selectedLocal !== "ollama") return;
+    setQuickBusy(true);
+    try {
+      const current = await managedOllamaAction("status");
+      if (current.state === "off") await managedOllamaAction("start");
+    } catch { /* The dedicated controls show current availability and retry guidance. */ }
+    finally {
+      setQuickBusy(false);
+      providerStatus.refresh();
+      showConnection("ollama");
+    }
+  }
 
   function closeConnections(restoreFocus = false) {
     setOpen(null);
@@ -139,7 +165,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
               : text("Load a conversation model in LM Studio.", "Φόρτωσε ένα μοντέλο συνομιλίας στο LM Studio.")}</p>
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
-              : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
+              : text("Start the local server in LM Studio. Open Developer, start the server on port 1234, then check the connection.", "Εκκίνησε τον τοπικό server στο LM Studio. Άνοιξε Developer, εκκίνησε τον server στη θύρα 1234 και έλεγξε τη σύνδεση.")}</p> : null}
           {key === "ollama" && windowsFeatures && expanded && open === "ollama" &&
             <WorkspaceOllamaRunner onChange={providerStatus.refresh} />}
           <button type="button" disabled={providerStatus.checking}
@@ -179,6 +205,12 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
   return <div className="studyapp-header-services" ref={root} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeConnections();
   }}>
+    {localStartNeeded && (windowsFeatures
+      ? <a className="studyapp-header-pill studyapp-header-quick-start" href="studyapp-start://start" title={text("Requires the optional Start launcher", "Απαιτείται η προαιρετική ρύθμιση εκκίνησης")} onClick={() => { setStopState("idle"); void refresh(); }}>{text("Start server", "Εκκίνηση server")}</a>
+      : <button className="studyapp-header-pill studyapp-header-quick-start" type="button" onClick={() => showConnection("local")}>{text("Server start help", "Βοήθεια εκκίνησης server")}</button>)}
+    {providerStartNeeded && !(expanded && open === selectedLocal) && (selectedLocal === "ollama" && windowsFeatures
+      ? <button className="studyapp-header-pill studyapp-header-quick-start" type="button" disabled={quickBusy} onClick={() => void quickStartOllama()}>{quickBusy ? text("Starting Ollama…", "Εκκίνηση Ollama…") : text("Start Ollama", "Εκκίνηση Ollama")}</button>
+      : <button className="studyapp-header-pill studyapp-header-quick-start" type="button" onClick={() => showConnection(selectedLocal === "ollama" ? "ollama" : "lm-studio")}>{selectedLocal === "ollama" ? text("Ollama start help", "Βοήθεια εκκίνησης Ollama") : text("LM Studio start help", "Βοήθεια εκκίνησης LM Studio")}</button>)}
     <button className="studyapp-header-pill studyapp-connections-trigger" type="button" ref={trigger}
       aria-expanded={expanded} aria-controls="studyapp-connections-panel"
       aria-label={`${connectionLabel} · ${compactStatus}`} title={`${connectionLabel} · ${compactStatus}`}

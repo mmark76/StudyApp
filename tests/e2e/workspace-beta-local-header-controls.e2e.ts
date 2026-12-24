@@ -197,9 +197,53 @@ test("optional native launcher exposes Start only on unconfirmed Local and confi
   expect(setups).toBe(1);
   confirmed = false;
   await expect(page.getByRole("button", { name: "Local Server · Unconfirmed" })).toBeVisible();
+  const quick = page.locator(".studyapp-header-quick-start");
+  await expect(quick).toHaveAttribute("href", "studyapp-start://start");
   const launch = server.getByRole("link", { name: "Start server", exact: true });
   await expect(launch).toHaveAttribute("href", "studyapp-start://start");
   await expect(server.getByText(/Start StudyApp Local.bat/)).toBeVisible();
   await expect(server.getByRole("button", { name: "Configure Start launcher" })).toHaveCount(0);
   expect(setups).toBe(1);
+});
+
+test("selected unavailable local providers offer direct header recovery without starting anything implicitly", async ({ page }) => {
+  let models: string[] | null = null;
+  let external = true;
+  const actions: string[] = [];
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: {
+    connected: false, connectionState: "disconnected", planUsageAuthorized: false,
+  } }));
+  await page.route("**/api/local-model/*/models", route => models === null
+    ? route.fulfill({ status: 503, json: { error: "runner unavailable" } })
+    : route.fulfill({ json: { models, webReady: false } }));
+  await page.route("**/api/local-model/ollama/runner/*", route => {
+    const action = route.request().url().split("/").at(-1);
+    if (action !== "status") actions.push(action ?? "");
+    if (action === "start") models = ["qwen3:4b"];
+    return route.fulfill({ json: models?.length ? { state: "ready", runId: "a".repeat(32) }
+      : { state: external ? "external" : "off" } });
+  });
+  await page.goto("/#/workspace-beta");
+  const quick = page.locator(".studyapp-header-quick-start");
+  await expect(quick).toHaveText("Start Ollama");
+  expect(actions).toEqual([]);
+  await quick.click();
+  await expect(page.getByText("Port 11435 is in use by a server StudyApp does not control.")).toBeVisible();
+  expect(actions).toEqual([]);
+  await page.keyboard.press("Escape");
+  external = false;
+  await quick.click();
+  await expect(page.getByText("StudyApp-owned Ollama is ready.")).toBeVisible();
+  expect(actions).toEqual(["start"]);
+  await page.keyboard.press("Escape");
+  await expect(quick).toHaveCount(0);
+  // No models is a separate state, and is not an invitation to start a server.
+  models = [];
+  await openConnections(page);
+  await page.getByRole("button", { name: /^Ollama ·/ }).click();
+  await page.getByRole("region", { name: "Ollama", exact: true }).getByRole("button", { name: "Check connection" }).click();
+  await expect(page.getByRole("button", { name: "Ollama · No models" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(quick).toHaveCount(0);
+  expect(actions).toEqual(["start"]);
 });

@@ -121,6 +121,9 @@
 
 .studyapp-header-services {
   position: relative;
+  gap: .32rem;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -321,6 +324,7 @@
     display: none;
   }
 
+  .workspace-beta-header .studyapp-header-quick-start,
   .workspace-beta-header .studyapp-connections-trigger,
   .workspace-beta-header .studyapp-connections-panel .studyapp-header-pill {
     min-block-size: 44px!important;
@@ -1013,4 +1017,10 @@
   box-sizing: border-box;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+.workspace-beta-header .studyapp-header-quick-start {
+  background: var(--workspace-action-highlight);
+  color: var(--workspace-action-highlight-text);
+  text-decoration: none;
 }
