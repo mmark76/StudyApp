@@ -139,6 +139,7 @@ export function WorkspacePdfSearch() {
   const { text } = useLanguage();
   const [files, setFiles] = useState<File[]>([]);
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<"text" | "semantic">("text");
   const [results, setResults] = useState<LocalPdfExcerpt[] | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -155,7 +156,7 @@ export function WorkspacePdfSearch() {
     setResults(null);
     setError("");
     try {
-      const { passages } = await prepareLocalPdfStudy("pdf-search", files, query.trim(), controller.signal, cache, () => {});
+      const { passages } = await prepareLocalPdfStudy(mode === "text" ? "pdf-search-text" : "pdf-search", files, query.trim(), controller.signal, cache, () => {});
       if (!controller.signal.aborted) setResults(passages);
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : text("The search failed.", "Η αναζήτηση απέτυχε."));
@@ -169,7 +170,7 @@ export function WorkspacePdfSearch() {
 
   return <section className="workspace-beta-study-material studyapp-pdf-search" aria-label={text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}>
     <h3>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</h3>
-    <p>{text("Search locally with LM Studio to see matching excerpts and page numbers.", "Αναζήτησε τοπικά με το LM Studio για να δεις σχετικά αποσπάσματα και τις σελίδες τους.")}</p>
+    <p>{text("Search selected PDFs locally without a model, or use semantic search with LM Studio.", "Αναζήτησε τοπικά στα PDF χωρίς μοντέλο ή χρησιμοποίησε σημασιολογική αναζήτηση με LM Studio.")}</p>
     <form onSubmit={search}>
       <label className="field-label">{text("Choose PDFs", "Επιλογή PDF")}
         <input type="file" accept=".pdf,application/pdf" multiple disabled={pending} onChange={(event) => {
@@ -179,6 +180,16 @@ export function WorkspacePdfSearch() {
           setResults(null);
           setError(next.length > MAX_STUDY_PDFS ? text("Choose up to eight PDFs.", "Επίλεξε έως οκτώ PDF.") : "");
         }} />
+      </label>
+      <label className="field-label">{text("Search mode", "Τρόπος αναζήτησης")}
+        <select value={mode} disabled={pending} onChange={(event) => {
+          setMode(event.currentTarget.value === "semantic" ? "semantic" : "text");
+          setResults(null);
+          setError("");
+        }}>
+          <option value="text">{text("Text (no AI model)", "Κείμενο (χωρίς μοντέλο AI)")}</option>
+          <option value="semantic">{text("Semantic (LM Studio)", "Σημασιολογική (LM Studio)")}</option>
+        </select>
       </label>
       <label className="field-label">{text("Search query", "Ερώτημα αναζήτησης")}
         <input type="search" value={query} required maxLength={500} disabled={pending} onChange={(event) => {

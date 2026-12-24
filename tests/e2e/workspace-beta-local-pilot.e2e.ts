@@ -70,6 +70,7 @@ test("local PDF search presents matching excerpts with compact theme-aware field
   pdf.addPage().drawText("A synthetic PDF excerpt.");
   await file.setInputFiles({ name: "example.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
   await query.fill("excerpt");
+  await search.getByLabel("Search mode").selectOption("semantic");
   await search.getByRole("button", { name: "Search PDFs", exact: true }).click();
   await expect(search.getByText("A synthetic PDF excerpt.", { exact: true })).toBeVisible();
 });
@@ -153,4 +154,21 @@ test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({
   await page.getByRole("button", { name: "Send to Ollama" }).click();
   await expect(page.getByText("Retrieved concept")).toBeVisible();
   expect(inputs).toEqual([["The synthetic concept is retrieval."], ["What is the concept?"]]);
+});
+
+test("default PDF text search runs real extraction and ranking with no AI calls", async ({ page }) => {
+  let embeddings = 0;
+  await page.route("**/api/**/embeddings", (route) => { embeddings++; return route.abort(); });
+  await page.getByRole("button", { name: "Search selected PDFs", exact: true }).click();
+  const search = page.getByRole("region", { name: "Search selected PDFs", exact: true });
+  await expect(search.getByLabel("Search mode")).toHaveValue("text");
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("Chlorophyll absorbs sunlight.");
+  pdf.addPage().drawText("The moon orbits Earth.");
+  await search.getByLabel("Choose PDFs").setInputFiles({ name: "synthetic.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await search.getByLabel("Search query").fill("chlorophyll");
+  await search.getByRole("button", { name: "Search PDFs", exact: true }).click();
+  await expect(search.getByText("Chlorophyll absorbs sunlight.", { exact: true })).toBeVisible();
+  await expect(search.getByText("The moon orbits Earth.", { exact: true })).toHaveCount(0);
+  expect(embeddings).toBe(0);
 });

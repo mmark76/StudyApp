@@ -84,16 +84,16 @@ function getBestPageCount(
 }
 
 async function readPdfJsPageCount(bytes: ArrayBuffer): Promise<number | null> {
-  const loadingTask = getDocument({ data: new Uint8Array(bytes.slice(0)) });
-  let pdfDocument: Awaited<typeof loadingTask.promise> | null = null;
+  let loadingTask: ReturnType<typeof getDocument> | undefined;
   try {
-    pdfDocument = await loadingTask.promise;
-    return pdfDocument.numPages;
+    loadingTask = getDocument({ data: new Uint8Array(bytes.slice(0)) });
+    return (await loadingTask.promise).numPages;
   } catch {
     return null;
   } finally {
-    if (pdfDocument) await pdfDocument.destroy();
-    else await loadingTask.destroy();
+    // Cleanup of a failed or already-closed PDF.js worker must not override
+    // a valid count or prevent the independent PDF-lib/parser fallback.
+    try { await loadingTask?.destroy(); } catch { /* PDF.js is optional here. */ }
   }
 }
 
@@ -321,7 +321,7 @@ export function SplitPdfTool({
           pdfLibPageCount = null;
         }
 
-        const pdfJsPageCount = await readPdfJsPageCount(bytes);
+        const pdfJsPageCount = await readPdfJsPageCount(bytes).catch(() => null);
         const pdfText = readPdfText(bytes);
         const pageTreeCount = countPdfPageTree(pdfText);
         const objectPageCount = countPdfPageObjects(pdfText);

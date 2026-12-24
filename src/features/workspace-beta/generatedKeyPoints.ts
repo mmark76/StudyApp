@@ -1,4 +1,5 @@
 import type { LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { resolveCitedExcerpt } from "./citedExcerpt";
 import { studyDatabase, type StudyDatabase } from "../../infrastructure/database/studyDatabase";
 import { units as builtInUnits } from "../../data/units";
 import { createId } from "../../shared/utils/id";
@@ -14,7 +15,7 @@ export function keyPointsPrompt(language: "el" | "en") {
     language === "el" ? "Write in Greek." : "Write in English.",
     "Each point should state one important idea concisely. Do not duplicate points, speculate, or give study instructions.",
     "Return only a JSON array with objects shaped as {\"point\":\"...\",\"source\":1,\"quote\":\"...\"}.",
-    "Each point must cite one supplied excerpt id and an exact quote of 15–220 characters. Points must be plain text, at most 240 characters. If there is not enough support for three points, return [].",
+    "Each point must cite the numeric id of the very excerpt containing its exact verbatim quote of 15–220 characters. Verify the id and quote match before returning. Points must be plain text, at most 240 characters. If there is not enough support for three points, return [].",
   ].join(" ");
 }
 
@@ -45,10 +46,11 @@ export function parseKeyPoints(raw: string, passages: readonly LocalPdfExcerpt[]
     if (typeof source !== "number" || !Number.isInteger(source) || source < 1 || source > passages.length
         || typeof quote !== "string") throw new Error("Invalid point source.");
     const evidence = normalize(quote);
-    if (evidence.length < 15 || evidence.length > 220 || !normalize(passages[source - 1].text).includes(evidence)) {
-      throw new Error("Point evidence is not present in the selected material.");
+    const resolved = resolveCitedExcerpt(source, evidence, passages);
+    if (evidence.length < 15 || evidence.length > 220 || resolved === null) {
+      throw new Error("Point evidence is not present unambiguously in the selected material.");
     }
-    return { point: points[index], source, quote: evidence };
+    return { point: points[index], source: resolved, quote: evidence };
   });
 }
 
