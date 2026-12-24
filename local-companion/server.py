@@ -351,6 +351,22 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": f"The {label} key is missing, invalid, or unavailable on this Windows account."},
                                HTTPStatus.BAD_REQUEST)
                 return
+            if path in {"/api/local-model/ollama/pull/start", "/api/local-model/ollama/pull/status", "/api/local-model/ollama/pull/cancel"}:
+                if (os.name != "nt" or self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "Model downloads require same-origin Windows StudyApp Local."}, HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json(512)
+                if path.endswith("/status") and body == {}:
+                    self._json(OLLAMA_RUNNER.pull_status())
+                elif path.endswith("/start") and set(body) == {"model", "confirmed"} and body["confirmed"] is True:
+                    self._json(OLLAMA_RUNNER.pull_start(body["model"]))
+                elif path.endswith("/cancel") and set(body) == {"runId"} and isinstance(body["runId"], str):
+                    self._json(OLLAMA_RUNNER.pull_cancel(body["runId"]))
+                else:
+                    self._json({"error": "Invalid model download action."}, HTTPStatus.BAD_REQUEST)
+                return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):

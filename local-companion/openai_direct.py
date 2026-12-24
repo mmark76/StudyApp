@@ -26,7 +26,6 @@ class OpenAiDirect:
     create_important_terms = ChatGptPlanConnection.create_important_terms
     create_quiz = ChatGptPlanConnection.create_quiz
     create_flashcards = ChatGptPlanConnection.create_flashcards
-    create_study_roadmap = ChatGptPlanConnection.create_study_roadmap
     explain_review_card = ChatGptPlanConnection.explain_review_card
     progress_suggestions = ChatGptPlanConnection.progress_suggestions
     summarize_parts = ChatGptPlanConnection.summarize_parts
@@ -76,6 +75,21 @@ class OpenAiDirect:
             return self.summarize_parts(body["phase"], body["parts"], model)
         raise ChatGptConnectionError("Unknown or invalid OpenAI API action.")
 
+    def create_study_roadmap(self, passages, language, model=None):
+        prompt, instruction = ChatGptPlanConnection.study_roadmap_request(passages, language)
+        source = {"type": "integer", "enum": list(range(1, len(passages) + 1))}
+        quote = {"type": "string", "description": "Exact verbatim quote from the identified excerpt."}
+        def strict_object(properties):
+            return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+        step = strict_object({"title": {"type": "string"}, "objective": {"type": "string"},
+                              "action": {"type": "string"}, "source": source, "quote": quote})
+        label = strict_object({"text": {"type": "string"}, "source": source, "quote": quote})
+        arrays = {key: {"type": "array", "items": step, "maxItems": 2}
+                  for key in ("contents", "chapters", "sections", "concepts", "references", "diagrams")}
+        arrays.update({key: {"type": "array", "items": label, "maxItems": 3}
+                       for key in ("keywords", "keyPhrases")})
+        return self._send_response(prompt, model, instruction, 2450, response_schema=strict_object(arrays))
+
     def _request(self, url, payload=None):
         key = self._vault.load()
         request = Request(url, method="GET" if payload is None else "POST",
@@ -107,13 +121,17 @@ class OpenAiDirect:
         except (ValueError, UnicodeError):
             raise ChatGptConnectionError("OpenAI API returned an invalid response.") from None
 
-    def _send_response(self, prompt, model=None, developer_instruction=None, max_output_tokens=None):
+    def _send_response(self, prompt, model=None, developer_instruction=None, max_output_tokens=None, response_schema=None):
         if not isinstance(model, str) or not _TEXT_MODEL.fullmatch(model):
             raise ChatGptModelUnavailable("Select an available OpenAI API text model.")
         messages = [{"role": "developer", "content": developer_instruction}] if developer_instruction else []
         messages.append({"role": "user", "content": prompt})
-        result = self._request(_RESPONSES, {"model": model, "input": messages, "store": False,
-                                           "max_output_tokens": max_output_tokens or 2000})
+        payload = {"model": model, "input": messages, "store": False,
+                   "max_output_tokens": max_output_tokens or 2000}
+        if response_schema is not None:
+            payload["text"] = {"format": {"type": "json_schema", "name": "study_roadmap",
+                                           "strict": True, "schema": response_schema}}
+        result = self._request(_RESPONSES, payload)
         if result.get("status") != "completed" or not isinstance(result.get("output"), list):
             raise ChatGptConnectionError("OpenAI API did not return a complete answer.")
         text = []

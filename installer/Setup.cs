@@ -16,6 +16,7 @@ internal static class Setup
 {
     private const string Package = "StudyApp-Local-Windows";
     private const string Launcher = "Start StudyApp Local.bat";
+    private const string StableLauncher = "StudyApp Start.bat";
     private const long MaxBytes = 150L * 1024 * 1024;
     private static readonly Regex Part = new Regex(@"\A[A-Za-z0-9_. @()+-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex Reserved = new Regex(@"\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -124,7 +125,7 @@ internal static class Setup
                 if (remaining != 0) throw new InvalidDataException("Entry is incomplete.");
             }
         }
-        foreach (string file in new [] { Launcher, "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
+        foreach (string file in new [] { Launcher, StableLauncher, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
             if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException("Setup payload is missing " + file);
         string metadata = File.ReadAllText(Path.Combine(stage, "RELEASE.txt"));
         if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
@@ -207,6 +208,97 @@ internal static class Setup
         return target;
     }
 
+    private static string Digest(Stream stream)
+    {
+        using (SHA256 hasher = SHA256.Create())
+            return BitConverter.ToString(hasher.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static bool ReviewedFile(ZipArchive archive, string root, string relative)
+    {
+        string actual = Path.Combine(root, relative);
+        RequireNormalFile(actual);
+        ZipArchiveEntry entry = archive.GetEntry(Package + "/" + relative.Replace('\\', '/'));
+        if (entry == null) return false;
+        using (Stream expected = entry.Open())
+        using (Stream installed = File.OpenRead(actual))
+            return Digest(expected) == Digest(installed);
+    }
+
+    // Existing managed updates deliberately retain the original desktop/BAT
+    // entry point. Never replace a BAT while CMD may still be executing it.
+    // The separately invoked, version-matched Setup can instead redirect the
+    // standard desktop shortcut to a verified stable launcher at the original App root.
+    private static string PrepareReviewedLauncher(string root)
+    {
+        string versions = Path.Combine(root, ".studyapp-versions");
+        string marker = Path.Combine(versions, "active");
+        if (!Attributes(marker).HasValue) return Launcher; // First-install/recovery.
+        RequireNormalDirectory(versions);
+        RequireNormalFile(marker);
+        if (new FileInfo(marker).Length > 64) throw new IOException("Invalid managed version marker.");
+        string tag = File.ReadAllText(marker, Encoding.ASCII).Trim();
+        if (!Regex.IsMatch(tag, @"\Av(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\z"))
+            throw new IOException("Invalid managed version marker.");
+        string active = Path.Combine(versions, tag);
+        RequireNormalDirectory(active);
+        RequireNormalDirectory(Path.Combine(active, "local-companion"));
+        RequireNormalDirectory(Path.Combine(active, "dist"));
+        using (Stream stream = Resource("studyapp.payload"))
+        {
+            VerifyPayload(stream);
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                foreach (string file in new [] { Launcher, StableLauncher, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
+                    if (!ReviewedFile(archive, active, file))
+                        throw new IOException(Text("Use the verified Setup EXE matching the installed active StudyApp version. Nothing was changed.",
+                            "Χρησιμοποίησε το επαληθευμένο Setup της ενεργής έκδοσης StudyApp. Δεν άλλαξε τίποτα."));
+                // Exact historical reviewed Windows release BAT bytes only
+                // (v1.7.3–1.7.8, v1.7.9–1.7.23), or this same verified Setup.
+                string oldDigest;
+                using (Stream oldLauncher = File.OpenRead(Path.Combine(root, Launcher)))
+                    oldDigest = Digest(oldLauncher);
+                if (oldDigest != "9bee34ccd9b36d39cbdb53656c6b7ba3e8ab91d4dd15e17eee7a6b84c2e862d7" &&
+                    oldDigest != "20643d844de5d58d8f54e4aace7aa23dc48185b2c6b42fd652c68e892a854ab1" &&
+                    !ReviewedFile(archive, root, Launcher))
+                    throw new IOException(Text("The original launcher differs from reviewed release files. Its shortcut was not changed.",
+                        "Ο αρχικός εκκινητής διαφέρει από τα επαληθευμένα αρχεία. Η συντόμευση δεν άλλαξε."));
+                // New stable root aliases are copied from the exact reviewed
+                // payload only if absent. Never overwrite an existing file,
+                // even if its name looks like one of ours.
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                {
+                    string destination = Path.Combine(root, file);
+                    if (Attributes(destination).HasValue && !ReviewedFile(archive, root, file))
+                        throw new IOException(Text("An existing Easy Start file differs from the verified package. It was not changed.",
+                            "Υπάρχει διαφορετικό αρχείο Easy Start. Δεν τροποποιήθηκε."));
+                }
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                {
+                    string destination = Path.Combine(root, file);
+                    if (Attributes(destination).HasValue) continue;
+                    ZipArchiveEntry entry = archive.GetEntry(Package + "/" + file);
+                    if (entry == null || entry.Length > 32768) throw new IOException("Invalid Easy Start launcher payload.");
+                    string stage = Path.Combine(root, ".studyapp-easy-start-" + Guid.NewGuid().ToString("N"));
+                    if (Attributes(stage).HasValue) throw new IOException("Easy Start staging file exists.");
+                    try
+                    {
+                        using (Stream expected = entry.Open())
+                        using (FileStream output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            expected.CopyTo(output);
+                        File.Move(stage, destination); // Refuses any competing file.
+                    }
+                    finally
+                    {
+                        if (File.Exists(stage)) File.Delete(stage);
+                    }
+                }
+
+            }
+        }
+        return StableLauncher;
+    }
+
     // Use the built-in Windows Shell shortcut mechanism, not a copied launcher
     // or a new installation. The installed launcher stays at its stable path.
     private static object ComCall(object instance, string name, BindingFlags flags, params object[] args)
@@ -233,11 +325,11 @@ internal static class Setup
         finally { ReleaseCom(shortcut); }
     }
 
-    private static void CreateDesktopShortcut(string target, string desktop)
+    private static void CreateDesktopShortcut(string target, string desktop, string priorTarget = null, string launcherName = Launcher)
     {
         if (String.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
             throw new IOException(Text("The Windows desktop folder is unavailable.", "Ο φάκελος επιφάνειας εργασίας δεν είναι διαθέσιμος."));
-        string launcher = Path.Combine(target, Launcher);
+        string launcher = Path.Combine(target, launcherName);
         RequireNormalFile(launcher);
         string destination = Path.Combine(desktop, "StudyApp.lnk");
         string stage = Path.Combine(desktop, ".studyapp-shortcut-" + Guid.NewGuid().ToString("N"));
@@ -245,6 +337,8 @@ internal static class Setup
         object shell = null;
         object shortcut = null;
         bool createdTemp = false;
+        bool replacePrior = false;
+        string prior = Path.Combine(stage, "previous StudyApp.lnk");
         try
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
@@ -253,7 +347,9 @@ internal static class Setup
             if (Attributes(destination).HasValue)
             {
                 if (SameShortcut(shell, destination, launcher, target)) return;
-                throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
+                replacePrior = priorTarget != null && SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget);
+                if (!replacePrior)
+                    throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
             }
             if (Attributes(stage).HasValue) throw new IOException("Shortcut staging directory exists.");
             Directory.CreateDirectory(stage);
@@ -268,7 +364,31 @@ internal static class Setup
             shortcut = null;
             if (!SameShortcut(shell, temp, launcher, target))
                 throw new IOException("Windows did not save the requested shortcut.");
-            File.Move(temp, destination); // Never replace a competing desktop file.
+            if (replacePrior)
+            {
+                // Rename the recognized old link into our staging folder first,
+                // never overwrite a desktop file. If a collision appears, keep
+                // the original link safely rather than replace the new occupant.
+                if (!SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget))
+                    throw new IOException("The shortcut changed before repair.");
+                File.Move(destination, prior);
+                try
+                {
+                    if (!SameShortcut(shell, prior, Path.Combine(priorTarget, Launcher), priorTarget))
+                        throw new IOException("The shortcut changed before repair.");
+                    File.Move(temp, destination);
+                    File.Delete(prior);
+                }
+                catch
+                {
+                    if (File.Exists(prior) && !Attributes(destination).HasValue)
+                        File.Move(prior, destination);
+                    if (File.Exists(prior))
+                        throw new IOException("The prior shortcut was preserved at: " + prior);
+                    throw;
+                }
+            }
+            else File.Move(temp, destination); // Never replace a competing desktop file.
         }
         finally
         {
@@ -278,7 +398,7 @@ internal static class Setup
             {
                 RequireNormalDirectory(stage);
                 if (File.Exists(temp)) File.Delete(temp);
-                Directory.Delete(stage, false);
+                if (!File.Exists(prior)) Directory.Delete(stage, false);
             }
         }
     }
@@ -335,27 +455,29 @@ internal static class Setup
             path.TextChanged += delegate { updatePath(); };
             updatePath();
             form.Controls.Add(destination);
-            Label prerequisites = new Label { Text = Text("Python 3 for Windows (including the py launcher) is required to start StudyApp. Git and Node.js are not required. Ollama and LM Studio are optional. Setup installs no other software or models.",
-                "Απαιτείται Python 3 για Windows (με τον εκκινητή py) για την εκκίνηση. Δεν απαιτούνται Git ή Node.js. Ollama και LM Studio είναι προαιρετικά. Δεν εγκαθίστανται άλλα προγράμματα ή μοντέλα.") };
+            Label prerequisites = new Label { Text = Text("First launch checks Python and offers missing essentials for approval. Ollama and a small starter model are optional. Git and Node.js are not required. No other downloads begin without approval.",
+                "Η πρώτη εκκίνηση ελέγχει την Python και ζητά έγκριση για ό,τι λείπει. Το Ollama και ένα μικρό μοντέλο είναι προαιρετικά. Δεν απαιτούνται Git ή Node.js. Καμία λήψη χωρίς έγκριση.") };
             prerequisites.SetBounds(24, 204, 572, 76);
             form.Controls.Add(prerequisites);
             LinkLabel python = new LinkLabel { Text = Text("Official Python download", "Επίσημη λήψη Python") };
             python.SetBounds(24, 282, 250, 26);
             python.LinkClicked += delegate { try { Process.Start("https://www.python.org/downloads/windows/"); } catch (Exception ex) { ShowError(ex.Message); } };
             form.Controls.Add(python);
-            CheckBox launch = new CheckBox { Text = Text("Start StudyApp after installation (requires Python 3)", "Εκκίνηση StudyApp μετά την εγκατάσταση (απαιτείται Python 3)"), Checked = false };
+            CheckBox launch = new CheckBox { Text = Text("Start StudyApp and check prerequisites after installation", "Εκκίνηση StudyApp και έλεγχος προϋποθέσεων μετά την εγκατάσταση"), Checked = false };
             launch.SetBounds(24, 312, 572, 30);
             form.Controls.Add(launch);
             Button install = new Button { Text = Text("Install", "Εγκατάσταση") };
             install.SetBounds(346, 405, 118, 34);
             Button cancel = new Button { Text = Text("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel };
             cancel.SetBounds(472, 405, 124, 34);
-            Button existingShortcut = new Button { Text = Text("Create shortcut for existing StudyApp", "Συντόμευση υπάρχοντος StudyApp") };
+            Button existingShortcut = new Button { Text = Text("Create / repair shortcut for existing StudyApp", "Δημιουργία / επιδιόρθωση συντόμευσης StudyApp") };
             existingShortcut.SetBounds(24, 350, 572, 34);
             existingShortcut.Click += delegate {
                 try
                 {
-                    CreateDesktopShortcut(ExistingApp(path.Text.Trim()), DesktopFolder());
+                    string original = ExistingApp(path.Text.Trim());
+                    string launcherName = PrepareReviewedLauncher(original);
+                    CreateDesktopShortcut(original, DesktopFolder(), launcherName == Launcher ? null : original, launcherName);
                     MessageBox.Show(form, Text("StudyApp shortcut is ready on your desktop.", "Η συντόμευση StudyApp είναι έτοιμη στην επιφάνεια εργασίας."),
                         Text("StudyApp", "StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -410,6 +532,13 @@ internal static class Setup
             if (args.Length == 3 && args[0] == "--verify-install-shortcut")
             {
                 CreateDesktopShortcut(Install(args[1]), args[2]); return 0;
+            }
+            if (args.Length == 3 && args[0] == "--verify-repair-shortcut")
+            {
+                string original = ExistingApp(args[1]);
+                string launcherName = PrepareReviewedLauncher(original);
+                CreateDesktopShortcut(original, args[2], launcherName == Launcher ? null : original, launcherName);
+                return 0;
             }
             if (args.Length == 3 && args[0] == "--verify-shortcut")
             {

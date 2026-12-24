@@ -1,7 +1,8 @@
 import { getLocalPdfEmbeddings, type LocalPdfExcerpt, type LocalRunner } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractLocalStudyChunks, type LocalStudyChunk } from "./localStudyFileExtraction";
+import { rankPdfPassages } from "../assistant/localPdfRag";
 
-type PdfRunner = LocalRunner | "pdf-search";
+type PdfRunner = LocalRunner | "pdf-search" | "pdf-search-text";
 type VectorEntry = { chunk: LocalStudyChunk; vector: number[] };
 type PdfIndex = { files: readonly File[]; runner: PdfRunner; overview: boolean; chunks: LocalStudyChunk[]; model?: string; entries?: VectorEntry[] };
 export interface PdfIndexRef { current: PdfIndex | null }
@@ -49,13 +50,13 @@ export async function prepareLocalPdfStudy(
   runner: PdfRunner, files: readonly File[], question: string, signal: AbortSignal, cache: PdfIndexRef, progress: PdfProgress,
 ): Promise<PreparedPdfStudy> {
   if (!files.length) return { passages: [] };
-  if (runner === "pdf-search" && files.some((file) => !/\.pdf$/i.test(file.name))) {
+  if ((runner === "pdf-search" || runner === "pdf-search-text") && files.some((file) => !/\.pdf$/i.test(file.name))) {
     throw new Error("Only selected PDF files can be used for PDF search.");
   }
   if (files.length > MAX_STUDY_PDFS || files.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
     throw new Error("Choose up to eight files, 50 MB total.");
   }
-  const overview = runner !== "pdf-search" && wantsOverview(question);
+  const overview = runner !== "pdf-search" && runner !== "pdf-search-text" && wantsOverview(question);
   if (cache.current?.files !== files || cache.current.runner !== runner || cache.current.overview !== overview) {
     progress("read");
     const chunks = await extractLocalStudyChunks(files, { overlap: overview ? 0 : 200, signal, cleanPage: cleanPdfPage });
@@ -79,6 +80,12 @@ export async function prepareLocalPdfStudy(
   }
 
   progress("index");
+  if (runner === "pdf-search-text") {
+    // Existing local term ranking, with no server/model calls or cloud fallback.
+    return { passages: rankPdfPassages(question, index.chunks, 3).map(chunk => ({
+      title: chunk.documentTitle.slice(0, 240), page: chunk.page, text: chunk.text,
+    })) };
+  }
   if (!index.entries) {
     const entries: VectorEntry[] = [];
     let model: string | undefined;

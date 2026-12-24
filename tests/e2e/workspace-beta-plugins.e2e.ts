@@ -1,3 +1,5 @@
+import { PDFDocument } from "pdf-lib";
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 
 const connection = { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" };
@@ -295,4 +297,27 @@ test("missing local models use a common status with details in the disclosure", 
   await expect(ollama.getByText("No models", { exact: true })).toBeHidden();
   await ollama.getByRole("button", { name: "Ollama", exact: true }).click();
   await expect(ollama.getByText("No models", { exact: true })).toBeVisible();
+});
+
+test("Split PDF uploads a real two-page PDF and downloads the selected one-page chunk", async ({ page }) => {
+  await setup(page);
+  await page.goto("/#/workspace-beta");
+  await page.locator(".studyapp-right-tools").getByRole("button", { name: "Split PDF Tool", exact: true }).click();
+  const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("Page one.");
+  pdf.addPage().drawText("Page two.");
+  await frame.getByLabel("Add a PDF for splitting").setInputFiles({ name: "synthetic-split.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await expect(frame.getByText("Detected pages: 2.", { exact: true })).toBeVisible({ timeout: 30000 });
+  await frame.getByLabel("From page", { exact: true }).fill("2");
+  await frame.getByLabel("To page", { exact: true }).fill("2");
+  await frame.getByLabel("Name", { exact: true }).fill("Second page");
+  await frame.locator("fieldset").first().locator("select").selectOption("chapter");
+  await frame.getByRole("button", { name: "Split PDF", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Download new PDFs" })).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await frame.getByRole("button", { name: "Download", exact: true }).click();
+  const download = await pending;
+  const output = await PDFDocument.load(await readFile((await download.path())!));
+  expect(output.getPageCount()).toBe(1);
 });

@@ -58,3 +58,27 @@ class OpenAiDirectTests(unittest.TestCase):
             self.assertFalse(payload["store"])
             self.assertEqual([x["role"] for x in payload["input"]], ["developer", "user"])
             self.assertNotIn("tools", payload)
+
+    def test_roadmap_requests_strict_schema_with_correct_step_fields(self):
+        result = {"status": "completed", "output": [{"type": "message",
+            "content": [{"type": "output_text", "text": "{}"}]}]}
+        passages = [{"title": "Synthetic", "page": n, "text": "Test material for study."}
+                    for n in (1, 2)]
+        with patch.object(self.api, "_request", return_value=result) as send:
+            self.api.handle("create-study-roadmap", {"confirmExternalRequest": True,
+                "model": "gpt-4.1-mini", "language": "en", "passages": passages})
+            payload = send.call_args.args[1]
+            self.assertFalse(payload["store"])
+            fmt = payload["text"]["format"]
+            self.assertTrue(fmt["strict"])
+            self.assertEqual(fmt["type"], "json_schema")
+            schema = fmt["schema"]
+            self.assertFalse(schema["additionalProperties"])
+            self.assertEqual(set(schema["required"]), {"contents", "chapters", "sections",
+                "concepts", "references", "diagrams", "keywords", "keyPhrases"})
+            for key, array in schema["properties"].items():
+                item = array["items"]
+                self.assertFalse(item["additionalProperties"])
+                expected = {"text", "source", "quote"} if key in ("keywords", "keyPhrases") else {"title", "objective", "action", "source", "quote"}
+                self.assertEqual(set(item["required"]), expected)
+                self.assertEqual(item["properties"]["source"]["enum"], [1, 2])
