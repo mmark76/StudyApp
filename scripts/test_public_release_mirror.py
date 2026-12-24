@@ -60,12 +60,28 @@ class MirrorTests(unittest.TestCase):
         staged_names = set(re.findall(r'"([^"]+)"', manifest.group(1)))
         self.assertEqual(staged_names, mirror.COMPANION | mirror.OPTIONAL_COMPANION)
         self.assertIn("start_launcher.py", staged_names)
+        self.assertIn("easy_start.py", staged_names)
+        self.assertIn("Easy Start StudyApp.bat", mirror.OPTIONAL_TOP)
         self.assertIn("Configure StudyApp Start.bat", mirror.OPTIONAL_TOP)
 
     def test_windows_start_launcher_requires_the_complete_optional_pair(self):
         for entries, succeeds in ((("Configure StudyApp Start.bat", "local-companion/start_launcher.py"), True),
                                    (("Configure StudyApp Start.bat",), False),
                                    (("local-companion/start_launcher.py",), False)):
+            self.fixture()
+            with ZipFile(self.directory / self.names[0], "a") as archive:
+                for entry in entries:
+                    archive.writestr(f"{mirror.ROOT}/{entry}", "reviewed fixture")
+            if succeeds:
+                mirror.verify_windows_zip(self.directory / self.names[0], TAG, PRIVATE)
+            else:
+                with self.assertRaises(ValueError):
+                    mirror.verify_windows_zip(self.directory / self.names[0], TAG, PRIVATE)
+
+    def test_windows_easy_start_requires_the_complete_optional_pair(self):
+        for entries, succeeds in ((("Easy Start StudyApp.bat", "local-companion/easy_start.py"), True),
+                                   (("Easy Start StudyApp.bat",), False),
+                                   (("local-companion/easy_start.py",), False)):
             self.fixture()
             with ZipFile(self.directory / self.names[0], "a") as archive:
                 for entry in entries:

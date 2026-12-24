@@ -124,7 +124,7 @@ internal static class Setup
                 if (remaining != 0) throw new InvalidDataException("Entry is incomplete.");
             }
         }
-        foreach (string file in new [] { Launcher, "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
+        foreach (string file in new [] { Launcher, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
             if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException("Setup payload is missing " + file);
         string metadata = File.ReadAllText(Path.Combine(stage, "RELEASE.txt"));
         if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
@@ -335,15 +335,15 @@ internal static class Setup
             path.TextChanged += delegate { updatePath(); };
             updatePath();
             form.Controls.Add(destination);
-            Label prerequisites = new Label { Text = Text("Python 3 for Windows (including the py launcher) is required to start StudyApp. Git and Node.js are not required. Ollama and LM Studio are optional. Setup installs no other software or models.",
-                "Απαιτείται Python 3 για Windows (με τον εκκινητή py) για την εκκίνηση. Δεν απαιτούνται Git ή Node.js. Ollama και LM Studio είναι προαιρετικά. Δεν εγκαθίστανται άλλα προγράμματα ή μοντέλα.") };
+            Label prerequisites = new Label { Text = Text("First launch checks Python and offers missing essentials for approval. Ollama and a small starter model are optional. Git and Node.js are not required. No other downloads begin without approval.",
+                "Η πρώτη εκκίνηση ελέγχει την Python και ζητά έγκριση για ό,τι λείπει. Το Ollama και ένα μικρό μοντέλο είναι προαιρετικά. Δεν απαιτούνται Git ή Node.js. Καμία λήψη χωρίς έγκριση.") };
             prerequisites.SetBounds(24, 204, 572, 76);
             form.Controls.Add(prerequisites);
             LinkLabel python = new LinkLabel { Text = Text("Official Python download", "Επίσημη λήψη Python") };
             python.SetBounds(24, 282, 250, 26);
             python.LinkClicked += delegate { try { Process.Start("https://www.python.org/downloads/windows/"); } catch (Exception ex) { ShowError(ex.Message); } };
             form.Controls.Add(python);
-            CheckBox launch = new CheckBox { Text = Text("Start StudyApp after installation (requires Python 3)", "Εκκίνηση StudyApp μετά την εγκατάσταση (απαιτείται Python 3)"), Checked = false };
+            CheckBox launch = new CheckBox { Text = Text("Start StudyApp and check prerequisites after installation", "Εκκίνηση StudyApp και έλεγχος προϋποθέσεων μετά την εγκατάσταση"), Checked = false };
             launch.SetBounds(24, 312, 572, 30);
             form.Controls.Add(launch);
             Button install = new Button { Text = Text("Install", "Εγκατάσταση") };

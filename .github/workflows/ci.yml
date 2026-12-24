@@ -24,11 +24,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-      - run: node --test scripts/windows-local-stop-check.cjs
+      - run: node --test scripts/windows-local-stop-check.cjs scripts/windows-easy-start-check.cjs
       - run: py -3 -m unittest discover -s local-companion -p test_local_update.py
       - run: py -3 -m unittest discover -s local-companion -p "test_legacy_cleanup*.py"
       - run: py -3 -m unittest discover -s local-companion -p test_ollama_web_key.py
       - run: py -3 -m unittest discover -s local-companion -p test_managed_ollama.py
+      - run: py -3 -m unittest discover -s local-companion -p test_easy_start.py
       - run: py -3 -m unittest discover -s local-companion -p test_study_outputs.py
       - run: py -3 -m unittest discover -s local-companion -p test_compatible_cloud_direct.py
       - run: py -3 -m unittest discover -s local-companion -p test_runpod_direct.py
@@ -92,6 +93,8 @@ jobs:
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/study_outputs.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/legacy_cleanup.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start StudyApp Local.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Easy Start StudyApp.bat"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/easy_start.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Configure StudyApp Start.bat"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/start_launcher.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/Start Ollama for StudyApp.bat"
