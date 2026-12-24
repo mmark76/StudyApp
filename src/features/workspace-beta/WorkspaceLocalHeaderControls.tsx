@@ -9,6 +9,7 @@ import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearch
 
 interface Props {
   localEdition: boolean;
+  windowsFeatures?: boolean;
   apiConfigured?: boolean | null;
   apiSettings?: (onVerified: (verified: boolean) => void) => ReactNode;
   connection: ReturnType<typeof useLocalChatGptConnection>;
@@ -27,7 +28,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | "openai-api" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = true, apiConfigured, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [apiVerified, setApiVerified] = useState(false);
@@ -82,7 +83,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   }
 
   async function configureStart() {
-    if (!serverOnline || startSetup === "opening") return;
+    if (!windowsFeatures || !serverOnline || startSetup === "opening") return;
     setStartSetup("opening");
     try { await configureStudyAppStart(); setStartSetup("requested"); }
     catch { setStartSetup("error"); }
@@ -120,7 +121,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
             : value.state === "unavailable" ? <p>{key === "ollama"
               ? text("Start Ollama for StudyApp with cloud inference disabled.", "Εκκίνησε το Ollama για το StudyApp με απενεργοποιημένη την επεξεργασία cloud.")
               : text("Start the local server in LM Studio.", "Εκκίνησε τον τοπικό server στο LM Studio.")}</p> : null}
-          {key === "ollama" && expanded && open === "ollama" &&
+          {key === "ollama" && windowsFeatures && expanded && open === "ollama" &&
             <WorkspaceOllamaRunner onChange={providerStatus.refresh} />}
           <button type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
@@ -132,11 +133,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
 
   const serverState = stopState === "off" ? text("Off", "Κλειστός") : stopState === "stopping" ? text("Stopping…", "Διακοπή…")
     : confirmed ? text("On", "Ενεργός") : localEdition && status === undefined ? text("Checking…", "Έλεγχος…") : text("Unconfirmed", "Ανεπιβεβαίωτο");
-  const chatState = !serverOnline ? text("Unavailable", "Μη διαθέσιμο") : pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
+  const chatState = !serverOnline || !windowsFeatures || status?.chatGptSupported === false ? text("Unavailable", "Μη διαθέσιμο") : pending ? text("Pending", "Αναμονή") : ready ? text("Connected", "Συνδεδεμένο")
     : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
-  const chatLabel = localEdition && !status?.connected && !pending
+  const chatLabel = localEdition && windowsFeatures && status?.chatGptSupported !== false && !status?.connected && !pending
     ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT") : "ChatGPT";
 
   const webStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
@@ -173,12 +174,16 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     {disclosure("local", text("Local Server", "Τοπικός Server"), serverState, serverOnline, <>
       <strong>{text("Local server", "Τοπικός server")}</strong>
       {!localEdition && <p>{text("Run Start StudyApp Local.bat from the extracted Windows folder.", "Εκτέλεσε το Start StudyApp Local.bat από τον αποσυμπιεσμένο φάκελο Windows.")}</p>}
-      {localEdition && !serverOnline && stopState !== "stopping" && <>
+      {localEdition && windowsFeatures && !serverOnline && stopState !== "stopping" && <>
         <a href="studyapp-start://start" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Start server", "Εκκίνηση server")}</a>
         <button type="button" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Check server", "Έλεγχος server")}</button>
         <p>{text("First-time Start setup: run Configure StudyApp Start.bat. Or start directly using Start StudyApp Local.bat.", "Πρώτη ρύθμιση: εκτέλεσε το Configure StudyApp Start.bat. Ή εκκίνησε απευθείας με Start StudyApp Local.bat.")}</p>
       </>}
-      {serverOnline && <>
+      {localEdition && !windowsFeatures && !serverOnline && stopState !== "stopping" && <>
+        <button type="button" onClick={() => { setStopState("idle"); void refresh(); }}>{text("Check server", "Έλεγχος server")}</button>
+        <p>{text("Run the portable launcher to start the server again.", "Εκτέλεσε ξανά τον φορητό launcher για εκκίνηση του server.")}</p>
+      </>}
+      {windowsFeatures && serverOnline && <>
         <button type="button" disabled={startSetup === "opening"} onClick={() => void configureStart()}>{text("Configure Start launcher", "Ρύθμιση εκκίνησης Start")}</button>
         {startSetup === "requested" && <p role="status">{text("Confirm in the Windows setup window.", "Επιβεβαίωσε στο παράθυρο ρύθμισης Windows.")}</p>}
         {startSetup === "error" && <p role="alert">{text("Run Configure StudyApp Start.bat instead.", "Εκτέλεσε το Configure StudyApp Start.bat.")}</p>}
@@ -194,7 +199,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>
-      {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
+      {localEdition && !windowsFeatures ? <p>{text("ChatGPT sign-in is currently supported only on Windows.", "Η σύνδεση ChatGPT υποστηρίζεται προς το παρόν μόνο στα Windows.")}</p> : localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
       {onOpenChat && <button type="button" onClick={() => { closeConnections(); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
       <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>

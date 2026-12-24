@@ -11,6 +11,7 @@ import stat
 import tempfile
 from threading import RLock
 import uuid
+from desktop_platform import posix_documents_folder, desktop_name, open_posix_folder
 
 SCHEMA = "studyapp-chat-history-v1"
 CONFIG_SCHEMA = "studyapp-chat-history-settings-v1"
@@ -27,7 +28,7 @@ class HistoryError(Exception):
 def documents_folder() -> Path:
     """Resolve Windows Documents Known Folder, including redirection."""
     if os.name != "nt":
-        raise HistoryError("Chat history is available in StudyApp Local for Windows.")
+        return posix_documents_folder()
     class GUID(ctypes.Structure):
         _fields_ = [("data1", ctypes.c_uint32), ("data2", ctypes.c_uint16),
                     ("data3", ctypes.c_uint16), ("data4", ctypes.c_ubyte * 8)]
@@ -249,7 +250,10 @@ class ChatHistory:
             directory = self._directory(self._config())
             if directory is None:
                 raise HistoryError("Enable history first to create its folder.")
-            if os.name != "nt":
-                raise HistoryError("Opening the folder is available on Windows.")
-            os.startfile(str(directory))
+            if os.name == "nt":
+                os.startfile(str(directory))
+            elif desktop_name() in ("linux", "macos"):
+                open_posix_folder(directory)
+            else:
+                raise HistoryError("Opening the folder is unavailable on this platform.")
             return {"opened": True}
