@@ -13,6 +13,7 @@ interface Props {
   localEdition: boolean;
   selectedProvider?: string;
   onOllamaModelsAdded?: () => void;
+  ollamaAddModelRequest?: number;
   windowsFeatures?: boolean;
   directApiSupported?: boolean;
   apiConfiguration?: Record<DirectApiProvider, boolean | null>;
@@ -33,7 +34,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
   const { status, busy, refresh } = connection;
@@ -68,6 +69,14 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
   const localStartNeeded = localEdition && !serverOnline && stopState !== "stopping" && (stopState === "off" || status === null);
   const selectedLocal = selectedProvider === "ollama" || selectedProvider === "lm-studio" ? selectedProvider : null;
   const providerStartNeeded = serverOnline && selectedLocal && providerStatus.statuses[selectedLocal].state === "unavailable";
+
+  // The Talk Bar shortcut reveals the same Connections panel; it never starts a download.
+  useEffect(() => {
+    if (!ollamaAddModelRequest) return;
+    trigger.current?.focus();
+    setOpen("ollama");
+    setExpanded(true);
+  }, [ollamaAddModelRequest]);
 
   function showConnection(key: HeaderMenu) {
     trigger.current?.focus();
@@ -171,7 +180,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
               : text("Start the local server in LM Studio. Open Developer, start the server on port 1234, then check the connection.", "Εκκίνησε τον τοπικό server στο LM Studio. Άνοιξε Developer, εκκίνησε τον server στη θύρα 1234 και έλεγξε τη σύνδεση.")}</p> : null}
           {key === "ollama" && quickError && value.state === "unavailable" && <p role="alert">{text("Could not start Ollama. Check the dedicated server below.", "Δεν έγινε η εκκίνηση Ollama. Έλεγξε τον ξεχωριστό server παρακάτω.")}</p>}
           {key === "ollama" && windowsFeatures &&
-            <WorkspaceOllamaRunner visible={expanded && open === "ollama"} onChange={providerStatus.refresh} onModelsAdded={() => { providerStatus.refresh(); onOllamaModelsAdded?.(); }} />}
+            <WorkspaceOllamaRunner visible={expanded && open === "ollama"} addModelRequest={ollamaAddModelRequest} onChange={providerStatus.refresh} onModelsAdded={() => { providerStatus.refresh(); onOllamaModelsAdded?.(); }} />}
           <button type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
           <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>

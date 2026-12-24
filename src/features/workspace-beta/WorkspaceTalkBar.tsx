@@ -27,12 +27,13 @@ const minimumHeight = 72;
 const maximumHeight = 168;
 const resizeStep = 12;
 
-export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAnswers }: {
+export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAnswers, onAddOllamaModel }: {
   onNavigate: (destination: TalkDestination, trigger: HTMLElement) => void;
   tools?: ReactNode;
   toolsStatus?: string;
   talk?: LocalStudyTalk;
   showAnswers?: () => void;
+  onAddOllamaModel?: () => void;
 }) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
@@ -175,6 +176,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
+            {provider === "ollama" && onAddOllamaModel && <button className="button secondary" type="button" aria-controls="studyapp-header-ollama" onClick={onAddOllamaModel}>{text("Add Model", "Προσθήκη μοντέλου")}</button>}
             {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
               <input type="checkbox" aria-description={betaDescription} aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}

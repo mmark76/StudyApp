@@ -202,6 +202,7 @@ export function WorkspaceBetaPage() {
   const toolReturnFocus = useRef<HTMLElement | null>(null);
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("empty");
   const [aiOptionsVisible, setAiOptionsVisible] = useState(false);
+  const [ollamaAddModelRequest, setOllamaAddModelRequest] = useState(0);
   const [selectedMaterial, setSelectedMaterial] = useState<WorkspaceMaterial | null>(null);
   const [sourcesPanelExpanded, setSourcesPanelExpanded] = useState(true);
   const [toolsPanelExpanded, setToolsPanelExpanded] = useState(true);
@@ -788,7 +789,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && windowsFeatures && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls selectedProvider={talk.provider} onOllamaModelsAdded={() => { if (talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls selectedProvider={talk.provider} ollamaAddModelRequest={ollamaAddModelRequest} onOllamaModelsAdded={() => { if (talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -888,7 +889,8 @@ export function WorkspaceBetaPage() {
                       </section>}
                   </div>
                 </div></div>
-                <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined} />
+                <WorkspaceTalkBar onNavigate={handleTalkCommand} talk={localEdition ? talk : undefined}
+                  onAddOllamaModel={localEdition && windowsFeatures ? () => setOllamaAddModelRequest(current => current + 1) : undefined} />
               </div>
             </section>
             {renderPhaseOneDivider(1, localEdition ? "Resize Workspace and Tools" : "Resize Workspace and Timeline", localEdition ? "Αλλαγή πλάτους Χώρου εργασίας και Εργαλείων" : "Αλλαγή πλάτους Χώρου εργασίας και Χρονολογίου")}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { managedOllamaAction, ollamaPullAction, type OllamaPullState, type ManagedOllamaState } from "../../infrastructure/local-companion/localCompanionClient";
 
-export function WorkspaceOllamaRunner({ onChange, visible = true, onModelsAdded }: { onChange: () => void; visible?: boolean; onModelsAdded?: () => void }) {
+export function WorkspaceOllamaRunner({ onChange, visible = true, onModelsAdded, addModelRequest = 0 }: { onChange: () => void; visible?: boolean; onModelsAdded?: () => void; addModelRequest?: number }) {
   const { text } = useLanguage();
   const [runner, setRunner] = useState<ManagedOllamaState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function WorkspaceOllamaRunner({ onChange, visible = true, onModelsAdded 
       text("Dedicated server controls are unavailable.", "Οι έλεγχοι του ξεχωριστού server δεν είναι διαθέσιμοι.")}</p>
     {runner?.state === "off" && <button type="button" disabled={busy} onClick={() => void change("start")}>{text("Start Ollama", "Εκκίνηση Ollama")}</button>}
     {runner && "runId" in runner && <button type="button" disabled={busy} onClick={() => void change("stop")}>{text("Stop Ollama", "Διακοπή Ollama")}</button>}
-    <WorkspaceOllamaAddModel visible={visible} canStart={runner?.state === "ready"} onAdded={onModelsAdded ?? onChange} />
+    <WorkspaceOllamaAddModel visible={visible} canStart={runner?.state === "ready"} onAdded={onModelsAdded ?? onChange} openRequest={addModelRequest} />
     {error && <p role="alert">{text("Could not change the dedicated Ollama server. Check your Windows Ollama installation and try again.",
       "Δεν έγινε η αλλαγή στον ξεχωριστό server Ollama. Έλεγξε την εγκατάσταση Ollama στα Windows και δοκίμασε ξανά.")}</p>}
   </div>;
@@ -68,13 +68,15 @@ export function WorkspaceOllamaRunner({ onChange, visible = true, onModelsAdded 
 const officialName = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}(?::[A-Za-z0-9][A-Za-z0-9._-]{0,80})?$/u;
 const cloudTag = /(?:^|[:._-])cloud(?:$|[:._-])/iu;
 
-function WorkspaceOllamaAddModel({ visible, canStart, onAdded }: { visible: boolean; canStart: boolean; onAdded: () => void }) {
+function WorkspaceOllamaAddModel({ visible, canStart, onAdded, openRequest }: { visible: boolean; canStart: boolean; onAdded: () => void; openRequest: number }) {
   const { text } = useLanguage();
   const [name, setName] = useState("");
   const [job, setJob] = useState<OllamaPullState>({ state: "idle" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const summary = useRef<HTMLElement>(null);
+  const lastOpenRequest = useRef(0);
   const request = useRef(false);
   const polling = useRef(false);
   const revision = useRef(0);
@@ -82,6 +84,14 @@ function WorkspaceOllamaAddModel({ visible, canStart, onAdded }: { visible: bool
   const callback = useRef(onAdded);
   callback.current = onAdded;
   const active = job.state === "running" || job.state === "cancelling";
+
+  // A shortcut opens and focuses the existing disclosure, with no change to pull authorization.
+  useEffect(() => {
+    if (!visible || !openRequest || lastOpenRequest.current === openRequest) return;
+    lastOpenRequest.current = openRequest;
+    setOpen(true);
+    summary.current?.focus();
+  }, [visible, openRequest]);
 
   function accept(next: OllamaPullState) {
     setJob(next);
@@ -139,7 +149,7 @@ function WorkspaceOllamaAddModel({ visible, canStart, onAdded }: { visible: bool
   const phase = job.state === "idle" ? "" : job.phase === "preparing" ? text("Preparing…", "Προετοιμασία…")
     : job.phase === "downloading" ? text("Downloading…", "Λήψη…") : job.phase === "verifying" ? text("Verifying…", "Επαλήθευση…") : text("Finalizing…", "Ολοκλήρωση…");
   return <details open={open || active} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{text("Add Model", "Προσθήκη μοντέλου")}{active && " · " + text("Download in progress", "Λήψη σε εξέλιξη")}</summary>
+    <summary ref={summary}>{text("Add Model", "Προσθήκη μοντέλου")}{active && " · " + text("Download in progress", "Λήψη σε εξέλιξη")}</summary>
     <p><a href="https://ollama.com/library" target="_blank" rel="noopener noreferrer">{text("Ollama model library", "Βιβλιοθήκη μοντέλων Ollama")}</a></p>
     {!canStart && <p>{text("Start the StudyApp-owned Ollama server first. For an external Ollama server, use its own model download controls.", "Εκκίνησε πρώτα τον server Ollama του StudyApp. Για εξωτερικό Ollama χρησιμοποίησε τους δικούς του ελέγχους λήψης μοντέλων.")}</p>}
     <form onSubmit={event => { event.preventDefault(); void start(); }}>
