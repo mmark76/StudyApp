@@ -194,9 +194,9 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
       <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
     {localEdition && apiSettings ? disclosure("openai-api", "OpenAI API", apiStatus, Boolean(!apiStopped && apiConfigured && apiVerified), apiSettings(setApiVerified)) : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
-      aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
+      aria-label={`OpenAI API · ${text("Windows Local only", "Μόνο Windows Local")}`}>
       <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
-      <strong>AI / API</strong><span className="studyapp-header-state">{text("Coming soon", "Σύντομα")}</span>
+      <strong>OpenAI API</strong><span className="studyapp-header-state">{text("Windows Local only", "Μόνο Windows Local")}</span>
     </button>}
     </section>
   </div>;

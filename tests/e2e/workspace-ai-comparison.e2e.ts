@@ -1,0 +1,45 @@
+import { test as localTest, expect } from "@playwright/test";
+import { webTest, openAiOptions } from "./workspace-dashboard";
+
+for (const [edition, test] of [["local", localTest], ["web", webTest]] as const) {
+  for (const language of ["en", "el"] as const) {
+    for (const width of [1440, 390]) {
+      test(`AI options compare five real providers: ${edition} ${language} ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript(({ language, width }) => {
+          localStorage.setItem("studyapp.language.v1", language);
+          localStorage.setItem("studyapp-workspace-theme", width === 390 ? "light" : "dark");
+        }, { language, width });
+        await page.goto("/#/workspace-beta");
+        await openAiOptions(page);
+        if (edition === "web") {
+          await page.getByRole("button", { name: language === "en" ? "Compare AI options" : "Σύγκριση επιλογών AI", exact: true }).click();
+        }
+        const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+        const table = frame.getByRole("table", { name: language === "en" ? "Comparison of StudyApp AI options" : "Σύγκριση επιλογών AI του StudyApp" });
+        await expect(table).toBeVisible();
+        await expect(table.getByRole("columnheader")).toHaveCount(6);
+        for (const provider of ["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Ollama", "LM Studio"]) {
+          await expect(table.getByRole("columnheader", { name: new RegExp(provider.replace("/", "\\/"), "u") })).toBeVisible();
+        }
+        await expect(table.getByText(language === "en" ? "Coming soon" : "Σύντομα", { exact: true })).toHaveCount(0);
+        await expect(table.getByText(language === "en" ? "Windows Local only" : "Μόνο Windows Local", { exact: true })).toHaveCount(edition === "web" ? 4 : 0);
+        await expect(table.getByText(language === "en" ? /not the original PDF/u : /όχι το πρωτότυπο PDF/u)).toBeVisible();
+        await expect(table.getByText(language === "en" ? /billed separately from ChatGPT Plus/u : /χωριστά από το ChatGPT Plus/u)).toBeVisible();
+        const scroller = frame.getByRole("region", { name: language === "en" ? "Scrollable comparison table" : "Πίνακας σύγκρισης με κύλιση" });
+        const before = await scroller.evaluate(el => ({ client: el.clientWidth, scroll: el.scrollWidth, viewport: el.ownerDocument.documentElement.clientWidth, document: el.ownerDocument.documentElement.scrollWidth }));
+        expect(before.document).toBeLessThanOrEqual(before.viewport + 1);
+        if (width === 390) {
+          expect(before.scroll).toBeGreaterThan(before.client);
+          await scroller.focus();
+          await expect(scroller).toBeFocused();
+          await scroller.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+          expect(await scroller.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+        await page.getByRole("button", { name: language === "en" ? "Close" : "Κλείσιμο", exact: true }).click();
+        await expect(page.locator(".workspace-beta-info-modal")).toHaveCount(0);
+      });
+    }
+  }
+}

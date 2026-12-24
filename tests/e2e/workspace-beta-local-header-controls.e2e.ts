@@ -23,7 +23,7 @@ test("Web presents guidance instead of invoking the retired protocol and cannot 
   await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Ollama ·/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^LM Studio ·/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "AI / API · Coming soon", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "OpenAI API · Windows Local only", exact: true })).toBeDisabled();
   await local.click();
   const server = page.getByRole("region", { name: "Local Server", exact: true });
   await expect(server.getByText("Run Start StudyApp Local.bat", { exact: false })).toBeVisible();

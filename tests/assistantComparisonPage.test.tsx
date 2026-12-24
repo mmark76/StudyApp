@@ -1,63 +1,35 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import {
-  AI_OPTION_COMPARISON_ROWS,
-  AssistantComparisonPage,
-} from "../src/features/assistant/AssistantComparisonPage";
+import { AI_OPTION_COLUMNS, AI_OPTION_COMPARISON_ROWS, AssistantComparisonPage } from "../src/features/assistant/AssistantComparisonPage";
 
 describe("AI options comparison page", () => {
-  it("keeps the user-facing comparison focused and ends with user cost", () => {
-    expect(AI_OPTION_COMPARISON_ROWS).toHaveLength(17);
-    expect(AI_OPTION_COMPARISON_ROWS[0]?.label).toEqual({
-      en: "What is used",
-      el: "Τι χρησιμοποιείται",
-    });
-    expect(AI_OPTION_COMPARISON_ROWS[1]?.label).toEqual({
-      en: "AI integration with StudyApp",
-      el: "Βαθμός ενσωμάτωσης AI στο StudyApp",
-    });
-    expect(AI_OPTION_COMPARISON_ROWS[1]?.customGpt.el).toBe("Βασικός · ●○○");
-    expect(AI_OPTION_COMPARISON_ROWS[1]?.studyAppAi.el).toBe("Πλήρης · ●●●");
-    expect(AI_OPTION_COMPARISON_ROWS[1]?.signInWithChatGpt.el).toBe("Βασικός · ●○○");
-    expect(AI_OPTION_COMPARISON_ROWS.at(-1)?.label).toEqual({
-      en: "Cost for the user",
-      el: "Κόστος για τον χρήστη",
-    });
-  });
-
-  it("renders all three modes with their current availability and scope", () => {
-    const markup = renderToStaticMarkup(
-      <MemoryRouter>
-        <AssistantComparisonPage />
-      </MemoryRouter>,
-    );
-
-    expect(markup).toContain("Compare AI options");
-    expect(markup).toContain("1. Custom GPT / Plugin");
-    expect(markup).toContain("2. Sign in with ChatGPT");
-    expect(markup).not.toContain("MCP");
-    expect(markup).toContain("3. StudyApp AI / API");
-    expect(markup.indexOf("1. Custom GPT / Plugin")).toBeLessThan(markup.indexOf("2. Sign in with ChatGPT"));
-    expect(markup).toContain("StudyApp Local only · Windows");
-    expect(markup).toContain("Available");
-    expect(markup).toContain("Coming soon");
-    expect(markup).toContain("AI integration with StudyApp");
-    expect(markup).toContain("Basic · ●○○");
-    expect(markup).toContain("Full · ●●●");
-    expect(markup).toContain("ChatGPT account — Free or Paid");
-    expect(markup).toContain("Not active yet — no charges yet");
-    expect(markup).toContain("No automatic access; the user can paste chosen text into a question");
-    expect(markup).toContain("No automatic writes; answers remain in the current page session");
-    expect(markup).toContain('href="/ai-assistant-guide"');
-  });
-
-  it("keeps Greek copy for every comparison row", () => {
+  it("compares all five actual options and ends with user cost", () => {
+    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Ollama", "LM Studio"]);
+    expect(AI_OPTION_COMPARISON_ROWS.at(-1)?.label).toEqual({ en: "Cost for the user", el: "Κόστος για τον χρήστη" });
     for (const row of AI_OPTION_COMPARISON_ROWS) {
+      expect(row.cells).toHaveLength(5);
+      expect(row.label.en.length).toBeGreaterThan(0);
       expect(row.label.el.length).toBeGreaterThan(0);
-      expect(row.customGpt.el.length).toBeGreaterThan(0);
-      expect(row.studyAppAi.el.length).toBeGreaterThan(0);
-      expect(row.signInWithChatGpt.el.length).toBeGreaterThan(0);
+      for (const cell of row.cells) {
+        expect(cell.en.length).toBeGreaterThan(0);
+        expect(cell.el.length).toBeGreaterThan(0);
+      }
     }
+  });
+
+  it("describes actual provider capabilities and privacy rather than planned integration", () => {
+    const markup = renderToStaticMarkup(<MemoryRouter><AssistantComparisonPage /></MemoryRouter>);
+    expect(markup).toContain("Compare AI options");
+    AI_OPTION_COLUMNS.forEach((column, index) => expect(markup).toContain(`${index + 1}. ${column}`));
+    expect(markup).toContain("StudyApp Local only · Windows");
+    expect(markup).not.toContain("Coming soon");
+    expect(markup).toContain("OpenAI API usage billed separately from ChatGPT Plus");
+    expect(markup).toContain("Original PDF after explicit approval");
+    expect(markup).toContain("not the original PDF");
+    expect(markup).toContain("Dedicated Summary tool not supported");
+    expect(markup).toContain("only the exact approved query is sent");
+    expect(markup).toContain("No model API usage charges for local inference");
+    expect(markup).toContain('href="/ai-assistant-guide"');
   });
 });

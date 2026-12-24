@@ -66,7 +66,7 @@ for (const mode of ["light", "dark"] as const) {
     const assistant = dialog.getByRole("link", { name: /StudyApp AI Assistant/u });
     await expect(assistant).toBeVisible();
     expect((await elementContrast(assistant)).text).toBeGreaterThanOrEqual(4.5);
-    await expect(dialog.getByRole("button", { name: /StudyApp AI \/ API/u })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: /OpenAI API/u })).toBeDisabled();
   });
 }
 

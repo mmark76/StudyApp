@@ -529,7 +529,7 @@
 }
 
 .workspace-panel-embed-main .assistant-comparison-table {
-  min-width: 0;
+  min-width: 1080px;
   width: 100%;
   table-layout: fixed;
 }
@@ -551,12 +551,12 @@
 }
 
 .workspace-panel-embed-main .assistant-comparison-table thead th:first-child {
-  width: 18%;
+  width: 14%;
   min-width: 0;
 }
 
 .workspace-panel-embed-main .assistant-comparison-table tbody th {
-  width: 18%;
+  width: 14%;
   font-size: 0.7rem;
 }
 
@@ -576,97 +576,6 @@
   margin-top: 0;
   font-size: 0.68rem;
   line-height: 1.4;
-}
-
-@media (max-width: 620px) {
-  .workspace-panel-embed-main .assistant-comparison-table {
-    display: block;
-    table-layout: auto;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead,
-  .workspace-panel-embed-main .assistant-comparison-table tbody {
-    display: block;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid #e2e1dc;
-    background: #faf9f5;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead th {
-    display: flex;
-    width: auto;
-    min-width: 0;
-    align-items: center;
-    gap: 0.38rem;
-    padding: 0.12rem 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead th:first-child {
-    display: none;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table thead strong {
-    display: inline;
-    margin: 0;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody tr {
-    display: block;
-    padding: 0.46rem 0.52rem;
-    border-bottom: 1px solid #e7e6e1;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody th {
-    display: block;
-    width: auto;
-    padding: 0 0 0.28rem;
-    border: 0;
-    font-size: 0.73rem;
-    font-weight: 750;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody td {
-    display: grid;
-    grid-template-columns: minmax(6.8rem, 0.42fr) minmax(0, 1fr);
-    gap: 0.42rem;
-    width: auto;
-    padding: 0.2rem 0;
-    border: 0;
-    font-size: 0.69rem;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody td::before {
-    color: var(--slate-600);
-    font-size: 0.64rem;
-    font-weight: 700;
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody td:nth-of-type(1)::before {
-    content: "Custom GPT";
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody td:nth-of-type(2)::before {
-    content: "ChatGPT App / MCP";
-  }
-
-  .workspace-panel-embed-main .assistant-comparison-table tbody td:nth-of-type(3)::before {
-    content: "StudyApp AI";
-  }
 }
 
 /* Embedded page layout */
