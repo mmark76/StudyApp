@@ -6,8 +6,9 @@ import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileE
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | "openai-api"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
+  const directApi = provider === "openai-api";
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<{ cards: AiFlashcardDraft[]; passages: LocalPdfExcerpt[] } | null>(null);
@@ -25,7 +26,10 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
 
   async function generate() {
     if (!ready || provider === "lm-studio" || (provider === "ollama" && !model) || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
-    if (provider === "chatgpt" && !window.confirm(text(
+    if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
+        `Send up to five readable excerpts, the title and excerpt locations from “${file.name}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (έως πέντε), ο τίτλος και οι θέσεις τους από «${file.name}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+      ) : text(
       `Send up to five readable excerpts and the file title of “${file.name}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
       `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.name}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
     const controller = new AbortController();
@@ -44,8 +48,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       }));
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable selected text");
-      const { answer } = provider === "chatgpt"
-        ? await generateChatGptPlanFlashcards(passages, language, model, controller.signal)
+      const { answer } = provider === "chatgpt" || directApi
+        ? await generateChatGptPlanFlashcards(passages, language, model, controller.signal, directApi)
         : await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language),
           agent: false, passages, pdfOverview: "sampled" }, controller.signal);
       const cards = readAiFlashcardDrafts(answer, passages);
@@ -83,6 +87,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
       : provider === "ollama" ? text("Ollama on this computer uses up to five readable excerpts from this file.", "Το Ollama σε αυτόν τον υπολογιστή χρησιμοποιεί έως πέντε αναγνώσιμα αποσπάσματα του αρχείου.")
+      : directApi ? text("OpenAI API receives up to five readable excerpts and the file title only after confirmation. API charges may apply.", "Το OpenAI API λαμβάνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο μόνο μετά από επιβεβαίωση. Ενδέχεται να υπάρξει χρέωση.")
       : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <p role="status">{text("Creating draft cards…", "Δημιουργία πρόχειρων καρτών…")}</p>}
     {error && <p role="alert">{error}</p>}

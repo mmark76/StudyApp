@@ -20,7 +20,7 @@ COMPANION = {
     "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
     "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 }
-OPTIONAL_COMPANION = {"chat_history.py", "legacy_cleanup.py", "managed_ollama.py"}
+OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
              ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt"}

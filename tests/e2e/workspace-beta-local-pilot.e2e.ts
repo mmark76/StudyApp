@@ -17,7 +17,8 @@ test.beforeEach(async ({ page }) => {
 test("the Local Talk Bar opens with Ollama and model controls centered below it", async ({ page }) => {
   const provider = page.getByLabel("AI provider");
   await expect(provider).toHaveValue("ollama");
-  await expect(provider.locator("option")).toHaveCount(3);
+  await expect(provider.locator("option")).toHaveCount(4);
+  await expect(provider.locator('option[value="openai-api"]')).toBeDisabled();
   const input = page.getByRole("textbox", { name: "Talk Bar" });
   const model = page.getByLabel("Model", { exact: true });
   await model.selectOption("test-ollama");

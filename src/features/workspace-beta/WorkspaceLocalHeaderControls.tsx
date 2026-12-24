@@ -9,6 +9,7 @@ import { type LocalRunner, stopStudyAppLocal } from "../../infrastructure/local-
 
 interface Props {
   localEdition: boolean;
+  apiSettings?: ReactNode;
   connection: ReturnType<typeof useLocalChatGptConnection>;
   onRemoved: (revocationUnconfirmed: boolean) => void;
   onOpenChat?: () => void;
@@ -22,7 +23,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [expanded, setExpanded] = useState(false);
@@ -168,11 +169,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
       <WorkspaceWebSearchKey ready={webKeyConfigured === true} onStatus={onWebKeyStatus} visible={expanded && open === "web-search"} />
     </>)}
-    <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
+    {localEdition && apiSettings ? apiSettings : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
       aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
       <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
       <strong>AI / API</strong><span className="studyapp-header-state">{text("Coming soon", "Σύντομα")}</span>
-    </button>
+    </button>}
     </section>
   </div>;
 }

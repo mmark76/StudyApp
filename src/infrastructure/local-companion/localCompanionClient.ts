@@ -169,7 +169,9 @@ export function askChatGptPlan(question: string, model?: string, signal?: AbortS
 export type LocalRunner = "ollama" | "lm-studio";
 export function generateChatGptPlanKeyPoints(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-key-points", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-key-points", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -200,7 +202,9 @@ function localPost(path: string, body: object, signal?: AbortSignal) {
 
 export function generateChatGptPlanGoals(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-learning-goals", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-learning-goals", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -284,7 +288,9 @@ export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) 
 
 export function generateChatGptPlanRoadmap(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-study-roadmap", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-study-roadmap", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -376,7 +382,9 @@ export async function askOllamaSampledSummary(
 
 export function generateChatGptPlanFlashcards(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string | undefined, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-flashcards", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-flashcards", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, ...(model ? { model } : {}) }),
@@ -414,7 +422,9 @@ export function summarizeCompleteDocumentParts(
   parts: readonly CompleteSummaryPart[],
   model: string,
   signal?: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("summarize-parts", { confirmExternalRequest: true, phase, parts, model }, signal);
   return request("/api/chatgpt-plan/summarize-parts", {
     method: "POST",
     signal,
@@ -424,7 +434,9 @@ export function summarizeCompleteDocumentParts(
 
 export function generateChatGptPlanQuiz(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-quiz", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-quiz", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -433,7 +445,9 @@ export function generateChatGptPlanQuiz(
 
 export function generateChatGptPlanImportantTerms(
   passages: readonly LocalPdfExcerpt[], language: "en" | "el", model: string, signal: AbortSignal,
+  directApi = false,
 ): Promise<ChatGptPlanAnswer> {
+  if (directApi) return openAiApiRequest("create-important-terms", { confirmExternalRequest: true, passages, language, model }, signal);
   return request("/api/chatgpt-plan/create-important-terms", {
     method: "POST", signal,
     body: JSON.stringify({ confirmExternalRequest: true, passages, language, model }),
@@ -550,4 +564,13 @@ export async function managedOllamaAction(action: "status" | "start" | "stop", r
     return { state, runId: id };
   }
   throw new LocalCompanionError("Invalid StudyApp Ollama state.");
+}
+
+export function openAiApiRequest<T>(action: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("OpenAI API is available only in StudyApp Local.");
+  return request<T>("/api/openai-api/" + action, { method: "POST", body: JSON.stringify(body), signal });
+}
+
+export function askOpenAiApi(question: string, model: string, signal: AbortSignal) {
+  return openAiApiRequest<ChatGptPlanAnswer>("ask", { question, model, confirmExternalRequest: true }, signal);
 }
