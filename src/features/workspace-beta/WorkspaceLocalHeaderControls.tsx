@@ -37,7 +37,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const trigger = useRef<HTMLButtonElement>(null);
   const confirmed = localEdition && status != null;
   const serverOnline = confirmed && stopState !== "off" && stopState !== "stopping";
-  useEffect(() => { setApiVerified(false); }, [apiConfigured, serverOnline]);
+  useEffect(() => { setApiVerified(false); }, [apiConfigured, stopState]);
   const ready = Boolean(serverOnline && status?.connected && status.planUsageAuthorized);
   const pending = serverOnline && status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
@@ -132,8 +132,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
     : webKeyConfigured === null ? text("Not checked", "Δεν ελέγχθηκε")
     : webKeyConfigured ? text("Key configured", "Κλειδί ρυθμισμένο") : text("Key required", "Απαιτείται κλειδί");
 
-  const apiStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
-    : apiConfigured == null ? text("Not checked", "Δεν ελέγχθηκε")
+  const apiStopped = stopState === "off" || stopState === "stopping";
+  // The key status is independently reported by its own companion endpoint,
+  // even when the separate ChatGPT sign-in status cannot be checked.
+  const apiStatus = apiStopped ? text("Unavailable", "Μη διαθέσιμο")
+    : apiConfigured == null ? (serverOnline ? text("Not checked", "Δεν ελέγχθηκε") : text("Unavailable", "Μη διαθέσιμο"))
     : !apiConfigured ? text("Key required", "Απαιτείται κλειδί")
     : apiVerified ? text("Verified", "Επιβεβαιωμένο") : text("Key configured", "Κλειδί ρυθμισμένο");
 
@@ -190,7 +193,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
       <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
-    {localEdition && apiSettings ? disclosure("openai-api", "OpenAI API", apiStatus, Boolean(serverOnline && apiConfigured && apiVerified), apiSettings(setApiVerified)) : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
+    {localEdition && apiSettings ? disclosure("openai-api", "OpenAI API", apiStatus, Boolean(!apiStopped && apiConfigured && apiVerified), apiSettings(setApiVerified)) : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
       aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
       <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
       <strong>AI / API</strong><span className="studyapp-header-state">{text("Coming soon", "Σύντομα")}</span>
