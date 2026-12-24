@@ -35,6 +35,12 @@ test("the download landing replaces the old Workspace link and fits phone and de
       await expect(page).toHaveURL(`${origin}/?viewport=${width}`);
       const download = page.getByRole("link", { name: "Download for Windows" });
       await expect(download).toHaveAttribute("href", setupUrl);
+      const exeChecksum = page.getByRole("link", { name: "Windows Setup SHA-256", exact: true });
+      const zipChecksum = page.getByRole("link", { name: "Windows ZIP SHA-256", exact: true });
+      await expect(exeChecksum).toBeVisible();
+      await expect(zipChecksum).toBeVisible();
+      await expect(exeChecksum).toHaveAttribute("href", `${setupUrl}.sha256`);
+      await expect(zipChecksum).toHaveAttribute("href", `${url}.sha256`);
       await expect(page.getByRole("heading", { name: "Already using StudyApp? One-time update required" })).toBeVisible();
       await expect(page.getByRole("complementary", { name: /Already using/ })).toContainText("Settings → Update");
       await expect(page.getByRole("link", { name: /Portable ZIP/ })).toHaveAttribute("href", url);
@@ -54,6 +60,8 @@ test("the download landing replaces the old Workspace link and fits phone and de
     await expect(page.getByRole("heading", { name: "Πρώτη εκκίνηση" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Λήψη για Windows" })).toHaveAttribute("href", setupUrl);
+    await expect(page.getByRole("link", { name: "Windows Setup SHA-256", exact: true })).toHaveAttribute("href", `${setupUrl}.sha256`);
+    await expect(page.getByRole("link", { name: "Windows ZIP SHA-256", exact: true })).toHaveAttribute("href", `${url}.sha256`);
     await page.goto(`${origin}/el/?source=legacy#/workspace-beta`);
     await expect(page).toHaveURL(`${origin}/el/?source=legacy`);
     await expect(page.locator("html")).toHaveAttribute("lang", "el");
