@@ -48,6 +48,11 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     }
     await expect(panel.getByRole("button", { name: /^Web search ·/ }).locator(".studyapp-feature-beta")).toHaveText("BETA");
     await expect(panel.getByRole("button", { name: /^OpenAI API ·/ }).locator(".studyapp-feature-beta")).toHaveText("BETA");
+    await expect(panel.getByRole("button", { name: /^OpenAI API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Usage charges");
+    await expect(panel.getByRole("button", { name: /^Gemini API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Free tier");
+    await expect(panel.getByRole("button", { name: /^Qwen API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Trial quota");
+    await expect(panel.getByRole("button", { name: /^Ollama ·/ }).locator(".studyapp-connection-cost")).toHaveText("No API fee");
+    await expect(panel.getByRole("button", { name: /^Web search ·/ }).locator(".studyapp-connection-cost")).toHaveText("Plan dependent");
     await expect(panel.getByRole("button", { name: "LM Studio · Unavailable", exact: true }).locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.x).toBeGreaterThanOrEqual(0);

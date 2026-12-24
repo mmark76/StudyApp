@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
+import { ConnectionCostBadge, ConnectionCostDetail, directApiCosts, webSearchCosts, type ConnectionCost } from "./ConnectionCostBadge";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
@@ -104,14 +105,18 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
 
   function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
     const beta = key === "web-search" || directApiProviders.some(api => api === key);
+    const cost: ConnectionCost | undefined = key === "web-search" ? webSearchCosts[webProvider]
+      : key === "ollama" || key === "lm-studio" ? "local"
+      : key === "chat" ? "plan-dependent"
+      : directApiProviders.some(api => api === key) ? directApiCosts[key as DirectApiProvider] : undefined;
     return <div className={`studyapp-header-disclosure${key === "ollama" || key === "lm-studio" ? " studyapp-header-provider" : ""}`}>
       <button className="studyapp-header-pill" type="button" 
         aria-label={`${label} · ${state}`} aria-description={beta ? betaDescription : undefined} aria-expanded={expanded && open === key} aria-controls={`studyapp-header-${key}`}
         onClick={() => setOpen((current) => current === key ? null : key)}>
         <span className="studyapp-header-dot" data-tone={active ? "on" : "neutral"} aria-hidden="true" />
-        <strong>{label}{beta && <FeatureBetaBadge />}</strong><span className="studyapp-header-state">{state}</span><span className="studyapp-header-chevron" aria-hidden="true">⌄</span>
+        <strong>{label}{beta && <FeatureBetaBadge />}{cost && <ConnectionCostBadge cost={cost} />}</strong><span className="studyapp-header-state">{state}</span><span className="studyapp-header-chevron" aria-hidden="true">⌄</span>
       </button>
-      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}</section>
+      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{cost && <ConnectionCostDetail cost={cost} />}{content}</section>
     </div>;
   }
 
@@ -238,7 +243,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
         : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
           aria-label={`${directApiProviderNames[api]} · ${text("Windows Local only", "Μόνο Windows Local")}`} aria-description={betaDescription}>
           <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
-          <strong>{directApiProviderNames[api]}<FeatureBetaBadge /></strong><span className="studyapp-header-state">{text("Windows Local only", "Μόνο Windows Local")}</span>
+          <strong>{directApiProviderNames[api]}<FeatureBetaBadge /><ConnectionCostBadge cost={directApiCosts[api]} /></strong><span className="studyapp-header-state">{text("Windows Local only", "Μόνο Windows Local")}</span>
         </button>}
     </Fragment>)}
     </section>

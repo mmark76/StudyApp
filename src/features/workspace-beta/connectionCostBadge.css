@@ -1,0 +1,17 @@
+.studyapp-connection-cost {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: .35em;
+  padding: .08em .3em;
+  border: 1px solid currentColor;
+  border-radius: .3em;
+  font-size: .68em;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: normal;
+  opacity: .8;
+}
+.studyapp-connection-cost-detail {
+  font-size: .78em;
+  opacity: .9;
+}

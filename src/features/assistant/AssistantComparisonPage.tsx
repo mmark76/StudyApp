@@ -1,6 +1,7 @@
 import { useWindowsCloudSupport } from "./useWindowsCloudSupport";
 import { Link } from "react-router-dom";
 import { FeatureBetaBadge, useFeatureBetaDescription } from "../workspace-beta/FeatureBetaBadge";
+import { ConnectionCostBadge, ConnectionCostDetail, directApiCosts } from "../workspace-beta/ConnectionCostBadge";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { isStudyAppLocalEdition, directApiProviders, directApiProviderMetadata, directApiProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 
@@ -98,7 +99,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
     cells: [
       { en: "According to your ChatGPT plan", el: "Σύμφωνα με το πλάνο ChatGPT σου" },
       { en: "According to your eligible plan or available credits", el: "Σύμφωνα με το επιλέξιμο πλάνο ή τα διαθέσιμα credits σου" },
-      { en: "Provider account rates and limits; OpenAI API usage billed separately from ChatGPT Plus", el: "Χρεώσεις και όρια λογαριασμού παρόχου· η χρήση OpenAI API χρεώνεται χωριστά από το ChatGPT Plus" },
+      { en: "Some models or accounts offer free quotas; other usage requires payment or credits. OpenAI API usage billed separately from ChatGPT Plus", el: "Ορισμένα μοντέλα ή λογαριασμοί δίνουν δωρεάν όρια· άλλη χρήση απαιτεί πληρωμή ή credits. Η χρήση OpenAI API χρεώνεται χωριστά από το ChatGPT Plus" },
       { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
     ],
   },
@@ -169,7 +170,8 @@ export function AssistantComparisonPage() {
           {directApiProviders.map(provider => {
             const meta = directApiProviderMetadata[provider];
             return <li key={provider}>
-              <strong>{meta.label} <FeatureBetaBadge /> <span>· {meta.company}</span></strong>
+              <strong>{meta.label} <FeatureBetaBadge /> <ConnectionCostBadge cost={directApiCosts[provider]} /> <span>· {meta.company}</span></strong>
+              <ConnectionCostDetail cost={directApiCosts[provider]} />
               <p>{provider === "openai-api" ? text("Separate OpenAI API billing, not ChatGPT Plus.", "Ξεχωριστή χρέωση OpenAI API, όχι ChatGPT Plus.")
                 : provider === "runpod-api" ? text("Your own existing Serverless vLLM endpoint ID and restricted key; billed worker usage. StudyApp never creates or stops Pods or endpoints.", "ID δικού σου υφιστάμενου Serverless vLLM endpoint και περιορισμένο κλειδί· χρέωση χρήσης workers. Το StudyApp δεν δημιουργεί ούτε σταματά Pods ή endpoints.")
                 : provider === "qwen-api" ? text("Standard Singapore-region API key. Provider charges and supported models vary.", "Κανονικό κλειδί API περιοχής Σιγκαπούρης. Χρεώσεις και μοντέλα ανά πάροχο.")
