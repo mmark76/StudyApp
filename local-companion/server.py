@@ -35,7 +35,7 @@ from gemini_direct import GeminiDirect
 from compatible_cloud_direct import CompatibleCloudDirect
 from runpod_direct import RunPodDirect
 from credential_vault import CredentialVault, CredentialVaultError
-from browser_session import BrowserSession
+from browser_session import BrowserSession, valid_tab_id
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
 
 HOST = "127.0.0.1"
@@ -498,11 +498,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"state": "START_REQUESTED"})
                 return
             if path == "/api/local-session":
-                if body.get("state") == "active":
-                    if not self.server.browser_session.heartbeat():
-                        raise ChatGptConnectionError("The local session has ended.")
-                elif body.get("state") == "leave":
-                    self.server.browser_session.leave()
+                if body.get("state") in ("active", "leave"):
+                    state, tab_id = body["state"], body.get("tabId")
+                    # An older UI without document ids cannot safely prove a
+                    # last-tab close. Acknowledge it without changing lifetime.
+                    if tab_id is not None:
+                        if not valid_tab_id(tab_id):
+                            raise ChatGptConnectionError("The local browser session is invalid.")
+                        if state == "active":
+                            if not self.server.browser_session.heartbeat(tab_id):
+                                raise ChatGptConnectionError("The local session has ended.")
+                        else:
+                            self.server.browser_session.leave(tab_id)
                 elif body.get("state") == "stop-server":
                     if windows_features_supported():
                         CONNECTION.reserve_server_stop()

@@ -36,10 +36,13 @@ browser and sends a user-submitted question with `store: false`. The Local
 Talk Bar may include bounded same-connection prior turns after explicit session
 opt-in; it never reads or includes Library/IndexedDB material automatically.
 
-The single top-level Local tab maintains a loopback session heartbeat. A close
-signal has a five-second refresh grace period; a missing heartbeat times out
-after 90 seconds. The companion discards pending approval and stops its own
-listener without clearing an existing DPAPI-protected ChatGPT authorization.
+Each top-level Local browser document registers its own identifier over loopback.
+Inactivity, hidden tabs, suspended tabs and missing heartbeat signals never stop
+the companion. An explicit leave from the last registered document starts a
+30-second grace period to permit refresh or reopening. If the browser crashes or
+does not deliver a close event, use explicit Stop; an idle timeout is not used.
+The companion discards pending approval and stops its own listener without
+clearing an existing DPAPI-protected ChatGPT authorization.
 Explicit Disconnect clears that authorization and attempts provider revocation.
 This lifecycle does not control the ChatGPT website.
 

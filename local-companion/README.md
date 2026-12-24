@@ -85,11 +85,13 @@ packages.
 - selecting **Disconnect** deletes the protected local connection record and
   attempts provider-side revocation. A non-secret warning appears if revocation
   cannot be confirmed; local credentials are removed regardless;
-- the single Local tab keeps the server session alive. Closing it stops the
-  server after a short grace period and cancels pending approval without
-  removing an existing DPAPI-protected authorization. If the close signal is
-  lost, the server stops after 90 seconds without a heartbeat; before the first
-  heartbeat it times out after 120 seconds. Study material is not deleted.
+- the Local server remains running while the StudyApp browser tab is idle,
+  hidden or suspended, with no inactivity deadline. A confirmed last-document
+  close starts a 30-second grace period for refresh or reopening. If a browser
+  crashes or cannot deliver the close signal, use explicit Stop. Only StudyApp's
+  own companion and managed Ollama runner are stopped, not an external runner.
+  Pending approval is cancelled on shutdown without removing an existing
+  DPAPI-protected authorization. Study material is not deleted.
 
 The connected Workspace chat lists models for the selected ChatGPT account.
 The companion retains the token, returns only display names and slugs to the
