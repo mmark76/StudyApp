@@ -47,6 +47,22 @@ describe("StudyApp download-only site", () => {
     expect(html).not.toMatch(/__STUDYAPP_|<script|workspace-beta|manifest\.webmanifest/iu);
   });
 
+  it("shows all three verified portable platforms only when the complete official asset set is present", () => {
+    const bases = [`StudyApp-Local-Linux-${tag}.tar.gz`, `StudyApp-Local-macOS-Unsigned-${tag}-arm64.zip`, `StudyApp-Local-macOS-Unsigned-${tag}-x64.zip`];
+    const portable = bases.flatMap(name => [name, `${name}.sha256`]).map(asset => ({
+      name: asset, browser_download_url: `https://github.com/mmark76/StudyApp-Releases/releases/download/${tag}/${asset}`, size: 1024
+    }));
+    expect(renderDownloadPage(template, release)).not.toContain('aria-labelledby="portable-platforms"');
+    for (const language of ["en", "el"]) {
+      const html = renderDownloadPage(template, { ...release, assets: [...release.assets, ...portable] }, language);
+      expect(html).toContain('aria-labelledby="portable-platforms"');
+      for (const asset of portable) expect(html).toContain(`href="${asset.browser_download_url}"`);
+      expect(html).toContain("Gatekeeper");
+    }
+    expect(() => renderDownloadPage(template, { ...release, assets: [...release.assets, ...portable.slice(0, -1)] })).toThrow();
+    expect(() => renderDownloadPage(template, { ...release, assets: [...release.assets, ...portable, portable[0]] })).toThrow();
+  });
+
   it.each([
     { ...release, tag_name: 'v1.7.1"broken' },
     { ...release, prerelease: true },

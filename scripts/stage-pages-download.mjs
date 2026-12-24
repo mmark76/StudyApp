@@ -68,13 +68,45 @@ export function renderDownloadPage(template, release, language = "en") {
   ))) {
     throw new Error("The stable Windows installer, portable ZIP or their checksums are missing or do not match the official release URLs.");
   }
+  const portableAssets = [
+    `StudyApp-Local-Linux-${tag}.tar.gz`,
+    `StudyApp-Local-macOS-Unsigned-${tag}-arm64.zip`,
+    `StudyApp-Local-macOS-Unsigned-${tag}-x64.zip`,
+  ];
+  const portableNames = portableAssets.flatMap(name => [name, `${name}.sha256`]);
+  const hasPortable = release.assets.some(item => portableNames.includes(item?.name));
+  const exactNames = hasPortable ? [...expected, ...portableNames] : expected;
+  if (release.assets.length !== exactNames.length || !exactNames.every(name =>
+    release.assets.filter(item => item?.name === name && item.browser_download_url === `${base}/${name}` && Number.isSafeInteger(item.size) && item.size > 0).length === 1)) {
+    throw new Error("The release has unexpected, incomplete or invalid portable runtime downloads.");
+  }
+  const lines = language === "en" ? {
+    heading: "Linux and macOS portable downloads",
+    linux: "Linux · portable tar.gz",
+    arm: "macOS · Apple Silicon · unsigned ZIP",
+    intel: "macOS · Intel · unsigned ZIP",
+    sum: "SHA-256",
+    note: "Requires Python 3.12+ and a browser. Extract into a fresh user-owned folder; read the included README. ChatGPT account sign-in, direct OpenAI API, Writer and managed updates are currently Windows-only. Portable updates are manual. Linux smoke-tested on Ubuntu; macOS tested on macOS 15.",
+    mac: "macOS preview: unsigned and not notarized. Gatekeeper may block the application. Do not bypass Gatekeeper."
+  } : {
+    heading: "Λήψεις portable για Linux και macOS",
+    linux: "Linux · portable tar.gz",
+    arm: "macOS · Apple Silicon · ανυπόγραφο ZIP",
+    intel: "macOS · Intel · ανυπόγραφο ZIP",
+    sum: "SHA-256",
+    note: "Απαιτείται Python 3.12+ και browser. Αποσυμπίεσε σε νέο φάκελο του χρήστη και διάβασε το README που περιλαμβάνεται. Η σύνδεση λογαριασμού ChatGPT, το απευθείας OpenAI API, το Writer και οι αυτόματες αναβαθμίσεις υποστηρίζονται προς το παρόν μόνο στα Windows. Χειροκίνητες ενημερώσεις. Δοκιμή σε Ubuntu και macOS 15.",
+    mac: "Δοκιμαστική έκδοση macOS: ανυπόγραφη και χωρίς επικύρωση Apple. Το Gatekeeper ενδέχεται να εμποδίσει την εκκίνηση. Μην το παρακάμψεις."
+  };
+  const platforms = hasPortable ? `<section aria-labelledby="portable-platforms"><h2 id="portable-platforms">${lines.heading}</h2><ul>${portableAssets.map((name, index) => `<li><a href="${base}/${name}">${[lines.linux, lines.arm, lines.intel][index]}</a> · <a href="${base}/${name}.sha256" aria-label="${[lines.linux, lines.arm, lines.intel][index]} ${lines.sum}">${lines.sum}</a></li>`).join("")}</ul><p>${lines.note}</p><p class="secondary">${lines.mac}</p></section>` : "";
   const values = {
+    __STUDYAPP_PORTABLE_PLATFORMS__: platforms,
     __STUDYAPP_WINDOWS_ZIP__: download,
     __STUDYAPP_WINDOWS_SETUP__: installer,
     __STUDYAPP_VERSION__: tag.slice(1),
     __STUDYAPP_README__: `${repositoryUrl}/blob/main/README.md`,
     __STUDYAPP_INSTALL_GUIDE__: `${repositoryUrl}/releases/tag/${tag}`,
     ...Object.fromEntries(Object.entries(languageCopy[language]).map(([key, value]) => [`__STUDYAPP_${key}__`, value])),
+    ...(hasPortable ? { __STUDYAPP_DESCRIPTION__: language === "en" ? "Download StudyApp Local for Windows, Linux and macOS." : "Κατέβασε το StudyApp Local για Windows, Linux και macOS.", __STUDYAPP_LEDE__: language === "en" ? "Your study workspace for your computer. Use flashcards, notes and AI tools in the app." : "Ο χώρος μελέτης στον υπολογιστή σου. Κάρτες, σημειώσεις και εργαλεία AI στην εφαρμογή." } : {}),
   };
   return Object.entries(values).reduce((page, [key, value]) => {
     if (!page.includes(key)) throw new Error(`Landing template is missing ${key}.`);

@@ -1,6 +1,11 @@
 name: Verify Linux desktop package
 
 on:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        required: true
   pull_request:
   workflow_dispatch:
 
@@ -8,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-package-${{ github.ref }}
+  group: linux-package-${{ inputs.source_sha && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,7 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
+      - name: Confirm exact reviewed checkout
+        env:
+          REQUESTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$REQUESTED_SOURCE" && test "$REQUESTED_SOURCE" = "$GITHUB_SHA"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22

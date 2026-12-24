@@ -216,8 +216,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  linux-package:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true'
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+    with:
+      source_sha: ${{ needs.gate.outputs.source_sha }}
+
+  macos-package:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true'
+    uses: ./.github/workflows/macos-package.yml
+    permissions:
+      contents: read
+    with:
+      source_sha: ${{ needs.gate.outputs.source_sha }}
+
   publish:
-    needs: [package, windows-installer]
+    needs: [package, windows-installer, linux-package, macos-package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -233,6 +251,18 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: studyapp-reviewed-installer
+          path: ${{ runner.temp }}/studyapp-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-studyapp-linux
+          path: ${{ runner.temp }}/studyapp-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-studyapp-macos-unsigned-arm64
+          path: ${{ runner.temp }}/studyapp-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-studyapp-macos-unsigned-x64
           path: ${{ runner.temp }}/studyapp-release
       - name: Verify all artifacts and publish reviewed release
         env:
@@ -256,20 +286,24 @@ jobs:
           pwa="StudyApp-Stable-$tag.zip"
           windows="StudyApp-Local-Windows-Stable-$tag.zip"
           setup="StudyApp-Local-Windows-Setup-$tag.exe"
-          for file in "$pwa" "$windows" "$setup"; do
+          linux="StudyApp-Local-Linux-$tag.tar.gz"
+          mac_arm="StudyApp-Local-macOS-Unsigned-$tag-arm64.zip"
+          mac_x64="StudyApp-Local-macOS-Unsigned-$tag-x64.zip"
+          for file in "$pwa" "$windows" "$setup" "$linux" "$mac_arm" "$mac_x64"; do
             test -f "$file" && test -f "$file.sha256"
             test "$(sha256sum "$file")" = "$(cat "$file.sha256")"
           done
-          # Create a draft first; no Install asset is advertised before all six
+          python3 "$GITHUB_WORKSPACE/scripts/portable_release.py" "$RUNNER_TEMP/studyapp-release" "$tag" "$SOURCE_SHA"
+          # Create a draft first; no download is advertised before all twelve
           # uploaded files are verified against exact local size and SHA-256.
-          gh release create "$tag" "$pwa" "$pwa.sha256" "$windows" "$windows.sha256" "$setup" "$setup.sha256" \
+          gh release create "$tag" "$pwa" "$pwa.sha256" "$windows" "$windows.sha256" "$setup" "$setup.sha256" "$linux" "$linux.sha256" "$mac_arm" "$mac_arm.sha256" "$mac_x64" "$mac_x64.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
             --title "StudyApp Stable $tag" --generate-notes --draft --latest=false
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | [.id,.tag_name] | @tsv' > "$RUNNER_TEMP/release-rows.tsv"
           id="$(awk -F '\t' -v tag="$tag" '$2 == tag { print $1 }' "$RUNNER_TEMP/release-rows.tsv")"
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$RUNNER_TEMP/release-draft.json"
-          python3 - "$RUNNER_TEMP/release-draft.json" "$tag" "$SOURCE_SHA" "$pwa" "$windows" "$setup" <<'PY'
+          python3 - "$RUNNER_TEMP/release-draft.json" "$tag" "$SOURCE_SHA" "$pwa" "$windows" "$setup" "$linux" "$mac_arm" "$mac_x64" <<'PY'
           import hashlib, json, pathlib, sys
           metadata, tag, sha, *bases = sys.argv[1:]
           release = json.loads(pathlib.Path(metadata).read_text())
@@ -288,4 +322,4 @@ jobs:
           test -z "$tags"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest --target "$SOURCE_SHA"
           test "$SOURCE_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.draft == false and .prerelease == false and (.assets | length) == 6' | grep -Fx true
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.draft == false and .prerelease == false and (.assets | length) == 12' | grep -Fx true
