@@ -72,12 +72,14 @@ export function FlashcardForm({
       await output.prepare();
       await injectLocalWriteFailure(failureInjector, "flashcard");
       await addImportedPracticeFlashcard(nextCard);
-      await output.copy(selectedUnit.title.slice(0, 300), { cards: [{ question: nextCard.question, answer: nextCard.answer, tags: nextCard.tags }] });
       setQuestion("");
       setAnswer("");
       setTags("");
       onMessage(text("Flashcard added.", "Η κάρτα προστέθηκε."));
+      // Reveal the committed card before the independent file request. The
+      // parent reacts to the database live-query update, not the disk copy.
       onSaved?.(nextCard);
+      await output.copy(selectedUnit.title.slice(0, 300), { cards: [{ question: nextCard.question, answer: nextCard.answer, tags: nextCard.tags }] });
     } catch (error) {
       onMessage(
         getPracticeContentCapacityMessage(error, language)
