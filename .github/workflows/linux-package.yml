@@ -1,14 +1,18 @@
 name: Verify Linux desktop package
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        required: true
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: linux-package-${{ github.ref }}
+  group: linux-package-${{ inputs.source_sha && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,7 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
+      - name: Confirm exact reviewed checkout
+        env:
+          REQUESTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$REQUESTED_SOURCE" && test "$REQUESTED_SOURCE" = "$GITHUB_SHA"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
@@ -36,6 +45,7 @@ jobs:
           name="StudyApp-Local-Linux-v$version.tar.gz"
           tar -czf "verified-linux-package/$name" -C "$RUNNER_TEMP" StudyApp-Local-Linux
           (cd verified-linux-package && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+          PYTHONPATH="$GITHUB_WORKSPACE/scripts" python3 -c 'from pathlib import Path; from portable_release import verify_portable; import sys; verify_portable(Path(sys.argv[1]), sys.argv[2], sys.argv[3])' "verified-linux-package/$name" "v$version" "$GITHUB_SHA"
           mkdir "$RUNNER_TEMP/linux-test"
           tar -xzf "verified-linux-package/$name" -C "$RUNNER_TEMP/linux-test"
           test -z "$(find "$RUNNER_TEMP/linux-test" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' -o -name '*.ps1' -o -name '*.bat' \) -print)"

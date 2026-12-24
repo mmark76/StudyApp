@@ -67,6 +67,8 @@ def main() -> None:
     assert fields["product"] == "StudyApp Local macOS"
     assert fields["version"] == plist["CFBundleShortVersionString"]
     assert fields["source_sha"] == os.environ["GITHUB_SHA"]
+    import platform
+    assert fields["architecture"] == {"arm64":"arm64", "x86_64":"x64"}[platform.machine()]
 
     # Refuse to interact with or stop an existing server. A disposable runner
     # should never have another listener on this port.
