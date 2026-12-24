@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openConnections } from "./workspace-dashboard";
 
 test("Windows Local OpenAI API explicitly loads models and sends only the approved question", async ({ page }) => {
   const calls: { action: string; body: Record<string, unknown> }[] = [];
@@ -13,8 +14,7 @@ test("Windows Local OpenAI API explicitly loads models and sends only the approv
     return route.fulfill({ json: { configured } });
   });
   await page.goto("/#/workspace-beta");
-  await page.getByRole("button", { name: "AI options", exact: true }).click();
-  const options = page.getByRole("dialog", { name: "AI options", exact: true });
+  const options = await openConnections(page);
   await options.getByText("OpenAI API", { exact: true }).click();
   const key = options.getByLabel("OpenAI API key", { exact: true });
   await key.fill("sk-test-synthetic");
@@ -25,7 +25,7 @@ test("Windows Local OpenAI API explicitly loads models and sends only the approv
   page.once("dialog", (dialog) => dialog.accept());
   await options.getByRole("button", { name: "Check key and load models" }).click();
   await expect(options.getByText(/Models loaded/)).toBeVisible();
-  await options.getByRole("button", { name: "Close tool" }).click();
+  await page.keyboard.press("Escape");
   await page.getByLabel("AI provider").selectOption("openai-api");
   await page.getByLabel("Model", { exact: true }).selectOption("gpt-4.1-mini");
   const input = page.getByRole("textbox", { name: "Talk Bar" });
