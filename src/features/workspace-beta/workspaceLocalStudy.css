@@ -142,6 +142,7 @@
   min-block-size: 2rem!important;
   cursor: pointer;
   font: inherit;
+  font-size: var(--workspace-type-small);
   line-height: 1.15;
   white-space: nowrap!important;
 }
@@ -653,6 +654,12 @@
 .workspace-beta-tool-body { display: grid; gap: .75rem; min-inline-size: 0; padding: .8rem; overflow-wrap: anywhere; }
 .workspace-beta-tool-heading, .workspace-beta-tool-modes { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .workspace-beta-tool-heading { justify-content: space-between; }
+.workspace-beta-tool-heading h3 {
+  margin: 0;
+  font-size: var(--workspace-type-heading);
+  font-weight: var(--workspace-weight-heading);
+  line-height: 1.25;
+}
 .workspace-beta-tool-modes [aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
 .workspace-beta-tool-frame { min-inline-size: 0; block-size: min(62dvh, 37rem); }
 .workspace-beta-tool-frame > iframe { inline-size: 100%; block-size: 100%; border: 0; }
@@ -834,7 +841,7 @@
 .workspace-beta-plugins-dialog .workspace-beta-tool-heading { gap: .4rem; }
 .workspace-beta-plugins-dialog .workspace-beta-tool-heading h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--workspace-type-heading);
   line-height: 1.25;
 }
 .workspace-beta-plugins-dialog .button,

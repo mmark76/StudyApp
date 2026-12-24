@@ -46,6 +46,7 @@ async function expectCompact(element: Locator) {
 
 async function expectModalHeading(dialog: Locator) {
   const heading = await dimensions(dialog.locator(".workspace-beta-tool-heading h3"));
+  expect(heading.actual).toBeCloseTo(heading.heading, 1);
   expect(heading.actual).toBeGreaterThan(heading.body);
   expect(heading.family).toBe(heading.activeFamily);
   const close = await dimensions(dialog.locator(".workspace-beta-tool-heading button"));
@@ -314,3 +315,74 @@ test("Tool typography follows a non-default font and text size", async ({ page }
 
 // The production companion disk API is mocked in browser-only tests.
 test.beforeEach(({ page }) => mockStudyOutputFolders(page));
+
+
+for (const [language, theme, width, fontChoice, textSize] of [
+  ["en", "dark", 1440, "mono", "extra-large"],
+  ["el", "light", 1440, "serif", "large"],
+  ["en", "light", 390, "rounded", "compact"],
+] as const) {
+  test("AI comparison provider list shares typography (" + language + ", " + theme + ", " + width + "px)", async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(({ language, theme }) => {
+      localStorage.setItem("studyapp.language.v1", language);
+      localStorage.setItem("studyapp-workspace-theme", theme);
+    }, { language, theme });
+    await localWorkspace(page);
+    await expect(page.locator(".workspace-beta-shell")).toBeVisible();
+    await page.evaluate(async ({ fontChoice, textSize }) => {
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("generic-study-app");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("settings", "readwrite");
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.objectStore("settings").put({
+            key: "appearance-settings",
+            value: { colorScheme: "amber", backgroundTone: "warm", fontChoice, textSize, uiDensity: "comfortable" },
+          });
+        };
+      });
+    }, { fontChoice, textSize });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-font-choice", fontChoice);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", textSize);
+    await page.locator(".workspace-beta-header-ai-options").click();
+    const modal = page.locator(".workspace-beta-info-modal");
+    await expect(modal).toBeVisible();
+    const iframe = modal.frameLocator("iframe");
+    const providers = iframe.locator(".assistant-comparison-provider-list");
+    await expect(providers).toBeVisible();
+    await expect(providers.locator("ol > li")).toHaveCount(11);
+    const metrics = await providers.evaluate(el => {
+      const root = getComputedStyle(document.documentElement);
+      const base = parseFloat(root.fontSize);
+      const tokens = getComputedStyle(el);
+      const token = (name: string) => base * parseFloat(tokens.getPropertyValue("--workspace-type-" + name));
+      const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
+      const all = [...el.querySelectorAll("h3, p, li, strong, a, span")];
+      return {
+        familyMatches: all.every(node => getComputedStyle(node).fontFamily === root.fontFamily),
+        heading: size(el.querySelector("h3")!),
+        table: size(document.querySelector(".assistant-comparison-table tbody td")!),
+        paragraphs: Array.from(el.querySelectorAll("p"), size),
+        names: Array.from(el.querySelectorAll("li > strong"), size),
+        links: Array.from(el.querySelectorAll("li > a"), size),
+        badges: Array.from(el.querySelectorAll(".studyapp-feature-beta, .studyapp-connection-cost"), size),
+        expectedHeading: token("heading"), expectedBody: token("body"),
+        expectedSmall: token("small"), expectedMicro: token("micro"),
+        contained: el.scrollWidth <= el.clientWidth + 1,
+      };
+    });
+    expect(metrics.familyMatches).toBe(true);
+    expect(metrics.heading).toBeCloseTo(metrics.expectedHeading, 1);
+    expect(metrics.table).toBeCloseTo(metrics.expectedSmall, 1);
+    for (const size of [...metrics.paragraphs, ...metrics.links]) expect(size).toBeCloseTo(metrics.expectedSmall, 1);
+    for (const size of metrics.names) expect(size).toBeCloseTo(metrics.expectedBody, 1);
+    for (const size of metrics.badges) expect(size).toBeCloseTo(metrics.expectedMicro, 1);
+    expect(metrics.contained).toBe(true);
+    expect(await iframe.locator("html").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+}
