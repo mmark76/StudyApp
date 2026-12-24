@@ -54,7 +54,7 @@ export function OpenAiApiSettings({ configured, onStatus, onModels }: {
       "Χρησιμοποιεί δικό σου κλειδί API. Η χρήση χρεώνεται ξεχωριστά από το ChatGPT Plus. Το κλειδί φυλάσσεται προστατευμένο σε αυτόν τον λογαριασμό Windows.")}</p>
     <p><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">{text("Manage API keys", "Διαχείριση κλειδιών API")}</a>{" · "}
       <a href="https://openai.com/api/pricing/" target="_blank" rel="noopener noreferrer">{text("API pricing", "Χρεώσεις API")}</a></p>
-    <label>{text("OpenAI API key", "Κλειδί OpenAI API")} <input ref={field} type="password" autoComplete="off" maxLength={4096} /></label>
+    <label>{text("OpenAI API key", "Κλειδί OpenAI API")} <input ref={field} type="password" autoComplete="new-password" maxLength={4096} /></label>
     <button className="button secondary" type="button" disabled={pending} onClick={() => void act("save")}>{text("Save API key", "Αποθήκευση κλειδιού API")}</button>
     <button className="button secondary" type="button" disabled={pending || !configured} onClick={() => void act("remove")}>{text("Remove API key", "Αφαίρεση κλειδιού API")}</button>
     <button className="button secondary" type="button" disabled={pending || !configured} onClick={() => void act("models")}>{text("Check key and load models", "Έλεγχος κλειδιού και φόρτωση μοντέλων")}</button>
