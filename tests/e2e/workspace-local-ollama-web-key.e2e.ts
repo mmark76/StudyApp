@@ -455,3 +455,77 @@ webTest("browser/PWA never shows or contacts the Windows key vault", async ({ pa
   await expect(page.getByRole("button", { name: "API Keys" })).toHaveCount(0);
   expect(calls).toBe(0);
 });
+
+test("Web search connection check is explicit, provider-scoped, green only after success, and never sends study data", async ({ page }) => {
+  let checks: string[] = [], hold = false, finish!: () => void;
+  let gate = Promise.resolve();
+  let result: object = { verified: true };
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: {
+    connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user",
+  } }));
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
+  await page.route("**/api/local-model/*/web-key/*", async route => {
+    const [, , , provider, , action] = new URL(route.request().url()).pathname.split("/");
+    const body = route.request().postDataJSON();
+    if (action === "check") {
+      expect(body).toEqual({ confirmed: true });
+      checks.push(provider);
+      if (hold) await gate;
+      await route.fulfill({ json: result }).catch(() => undefined);
+    } else {
+      expect(action === "save" ? body : {}).toEqual(action === "save" ? { key: fakeKey } : {});
+      await route.fulfill({ json: { configured: action !== "remove", stored: action !== "remove", environment: false, canStore: true } });
+    }
+  });
+  await page.goto("/#/workspace-beta");
+  const talk = page.getByRole("textbox", { name: "Talk Bar" });
+  await talk.fill("private unrelated prompt");
+  const menu = await openWebSearchMenu(page);
+  const select = menu.getByLabel("Web search provider");
+  const button = menu.getByRole("button", { name: "Check connection" });
+  const row = page.getByRole("button", { name: /^Web search · /u });
+  const tone = row.locator(".studyapp-header-dot");
+  await expect(button).toBeEnabled();
+  expect(checks).toEqual([]);
+  for (const provider of ["ollama", "tavily", "exa", "brave"]) {
+    await select.selectOption(provider);
+    await expect(button).toBeEnabled();
+    await expect(tone).toHaveAttribute("data-tone", "neutral");
+    page.once("dialog", dialog => { expect(dialog.message()).toContain("one search or credits"); return dialog.dismiss(); });
+    await button.click();
+    expect(checks).not.toContain(provider);
+    page.once("dialog", dialog => { expect(dialog.message()).toContain("What is the capital of France?"); return dialog.accept(); });
+    await button.click();
+    await expect(row).toContainText("Connected");
+    await expect(tone).toHaveAttribute("data-tone", "on");
+  }
+  expect(checks).toEqual(["ollama", "tavily", "exa", "brave"]);
+  result = { verified: false, reason: "auth", httpStatus: 401, error: "private token" };
+  page.once("dialog", dialog => dialog.accept());
+  await button.click();
+  await expect(menu.getByRole("alert")).toContainText("HTTP 401");
+  await expect(menu.getByRole("alert")).not.toContainText("private token");
+  await expect(tone).toHaveAttribute("data-tone", "neutral");
+  result = { verified: true };
+  hold = true;
+  gate = new Promise(resolve => { finish = resolve; });
+  try {
+    page.once("dialog", dialog => dialog.accept());
+    await button.click();
+    await expect.poll(() => checks.length).toBe(6);
+    await select.selectOption("tavily");
+    await expect(tone).toHaveAttribute("data-tone", "neutral");
+  } finally { hold = false; finish(); }
+  await expect(row).toContainText("Key configured");
+  await expect(tone).toHaveAttribute("data-tone", "neutral");
+  await expect(talk).toHaveValue("private unrelated prompt");
+  await expect(button).toBeEnabled();
+  page.once("dialog", dialog => dialog.accept());
+  await button.click();
+  await expect(tone).toHaveAttribute("data-tone", "on");
+  await menu.getByRole("button", { name: "API Keys" }).click();
+  await menu.getByLabel("Tavily web-search API key").fill(fakeKey);
+  await menu.getByRole("button", { name: "Save key" }).click();
+  await expect(tone).toHaveAttribute("data-tone", "neutral");
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fakeKey);
+});

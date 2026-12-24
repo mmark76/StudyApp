@@ -31,6 +31,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [apiVerified, setApiVerified] = useState(false);
+  const [verifiedWebProvider, setVerifiedWebProvider] = useState<WebSearchProvider | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<HeaderMenu | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -38,6 +39,8 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
   const confirmed = localEdition && status != null;
   const serverOnline = confirmed && stopState !== "off" && stopState !== "stopping";
   useEffect(() => { setApiVerified(false); }, [apiConfigured, stopState]);
+  useEffect(() => { setVerifiedWebProvider(null); }, [webProvider, webKeyConfigured, serverOnline]);
+  const webVerified = serverOnline && webKeyConfigured === true && verifiedWebProvider === webProvider;
   const ready = Boolean(serverOnline && status?.connected && status.planUsageAuthorized);
   const pending = serverOnline && status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
@@ -130,6 +133,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
 
   const webStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
     : webKeyConfigured === null ? text("Not checked", "Δεν ελέγχθηκε")
+    : webVerified ? text("Connected", "Συνδεδεμένο")
     : webKeyConfigured ? text("Key configured", "Κλειδί ρυθμισμένο") : text("Key required", "Απαιτείται κλειδί");
 
   const apiStopped = stopState === "off" || stopState === "stopping";
@@ -178,7 +182,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
       {onOpenChat && <button type="button" onClick={() => { closeConnections(); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
       <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>
     </>)}
-    {localEdition && disclosure("web-search", text("Web search", "Αναζήτηση στον ιστό"), webProvider === "ollama" ? webStatus : `${webSearchProviderNames[webProvider]} · ${webStatus}`, false, <>
+    {localEdition && disclosure("web-search", text("Web search", "Αναζήτηση στον ιστό"), webProvider === "ollama" ? webStatus : `${webSearchProviderNames[webProvider]} · ${webStatus}`, webVerified, <>
       <label>{text("Web search provider", "Πάροχος αναζήτησης ιστού")}
         <select aria-label={text("Web search provider", "Πάροχος αναζήτησης ιστού")} value={webProvider} disabled={webSearchPending}
           onChange={event => {
@@ -188,10 +192,10 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfigured, apiS
           {webSearchProviders.map(provider => <option key={provider} value={provider}>{webSearchProviderNames[provider]}</option>)}
         </select>
       </label>
-      <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. This status only reflects local key configuration, not a verified online connection.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Η ένδειξη αφορά μόνο τη ρύθμιση του τοπικού κλειδιού, όχι επιβεβαιωμένη σύνδεση στο διαδίκτυο.`)}</p>
+      <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. A configured key alone is not a verified connection. Use Check connection to verify online.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Το ρυθμισμένο κλειδί δεν σημαίνει επιβεβαιωμένη σύνδεση. Χρησιμοποίησε τον Έλεγχο σύνδεσης για διαδικτυακή επαλήθευση.`)}</p>
       <p>{text("Use your own provider key. The provider’s terms, usage limits and possible charges apply. There is no automatic switch to another provider.", "Χρησιμοποίησε το δικό σου κλειδί παρόχου. Ισχύουν οι όροι, τα όρια χρήσης και οι πιθανές χρεώσεις του παρόχου. Δεν γίνεται αυτόματη μετάβαση σε άλλον πάροχο.")}</p>
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
-      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
+      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} onVerified={verified => setVerifiedWebProvider(verified ? webProvider : null)} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
     {localEdition && apiSettings ? disclosure("openai-api", "OpenAI API", apiStatus, Boolean(!apiStopped && apiConfigured && apiVerified), apiSettings(setApiVerified)) : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
       aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
