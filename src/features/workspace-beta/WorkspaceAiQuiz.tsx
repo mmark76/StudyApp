@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseQuizDraft, quizPrompt, sampleQuizExcerpts, type GeneratedQuiz } from "../quiz/generatedQuiz";
@@ -12,6 +13,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   connectionId?: string | null; openQuiz: () => void;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("quizzes");
   const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<GeneratedQuiz | null>(null);
   const [pending, setPending] = useState(false);
@@ -57,6 +59,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
+      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const result = provider === "chatgpt" || directApi
         ? await generateChatGptPlanQuiz(passages, language, model, controller.signal, directApi)
@@ -78,7 +81,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     saveActive.current = true;
     setSaving(true);
     setError("");
-    try { await saveGeneratedQuiz(draft); setDraft(null); setSaved(true); }
+    try { await saveGeneratedQuiz(draft); await output.copy(draft.title, { questions: draft.questions.map(({ question, options, correctIndex, explanation }) => ({ question, options, correctIndex, explanation })) }); setDraft(null); setSaved(true); }
     catch { setError(text("Could not save this quiz. Existing quizzes were not changed.", "Το κουίζ δεν αποθηκεύτηκε. Τα υπάρχοντα κουίζ δεν άλλαξαν.")); }
     finally { saveActive.current = false; setSaving(false); }
   }
@@ -97,6 +100,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     {pending && <p role="status">{text("Creating draft quiz…", "Δημιουργία πρόχειρου κουίζ…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {saved && <p role="status">{text("Saved in Quiz. Choose the saved quiz to play.", "Αποθηκεύτηκε στα Κουίζ. Επίλεξε το αποθηκευμένο κουίζ για να παίξεις.")}{" "}
       <button type="button" className="button secondary" onClick={openQuiz}>{text("Open Quiz", "Άνοιγμα Κουίζ")}</button></p>}
     {draft && <>

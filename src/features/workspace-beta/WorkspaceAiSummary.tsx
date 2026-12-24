@@ -1,10 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { summarizeOllamaDocumentParts, LocalCompanionError, structuredChatGptError, summarizeCompleteDocumentParts, summarizeChatGptPdf } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { generateLocalCompleteSummary, LOCAL_COMPLETE_SUMMARY_LIMITS } from "../summary/localCompleteSummary";
 import { inspectDirectPdf, originalPdfBase64, parseDirectPdfSummary } from "../summary/directPdfSummary";
-import { saveSummary, type SummaryDraft } from "../summary/summaryService";
+import { formatSummary, saveSummary, type SummaryDraft } from "../summary/summaryService";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
@@ -19,6 +20,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   actionRef?: Ref<WorkspaceAiSummaryAction>;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("summaries");
   const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<{ value: SummaryDraft; label: string } | null>(null);
   const [pending, setPending] = useState(false);
@@ -92,6 +94,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           setMessage(text("Cancelled. No PDF was sent.", "Ακυρώθηκε. Δεν στάλθηκε PDF."));
           return;
         }
+        await output.prepare(controller.signal);
         controller.signal.throwIfAborted();
         const data = await originalPdfBase64(file, controller.signal);
         controller.signal.throwIfAborted();
@@ -122,6 +125,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       }
       extracted = true;
       if (local) {
+        await output.prepare(controller.signal);
+        controller.signal.throwIfAborted();
         const generated = await generateLocalCompleteSummary(job,
           (request) => summarizeOllamaDocumentParts({ ...request, model, language }, controller.signal),
           report, controller.signal);
@@ -144,6 +149,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
+      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const generated = await generateCompleteSummary(job, async (phase, parts) =>
         (await summarizeCompleteDocumentParts(phase, parts, model, controller.signal, directApi)).answer,
@@ -204,7 +210,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setSaving(true);
     setError("");
     try {
-      await saveSummary(draft.value);
+      const saved = await saveSummary(draft.value);
+      await output.copy(saved.title, formatSummary(draft.value));
       setDraft(null);
       setMessage(text("Saved locally in Library → Summaries.", "Αποθηκεύτηκε τοπικά στη Βιβλιοθήκη → Περιλήψεις."));
     } catch {
@@ -255,6 +262,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     </>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {!pending && !draft && ready && (error || cancelled) && <button type="button" className="button secondary"
       disabled={saving} onClick={() => void generate()}>{text("Retry summary", "Νέα προσπάθεια περίληψης")}</button>}
     {draft && <>

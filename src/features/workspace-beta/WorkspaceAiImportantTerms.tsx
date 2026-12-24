@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanImportantTerms, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseImportantTerms, importantTermsPrompt, sampleImportantTermExcerpts, saveGeneratedImportantTerms, type ImportantTermDraft } from "./generatedImportantTerms";
@@ -11,6 +12,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
   connectionId?: string | null; openImportantTerms: () => void;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("important-terms");
   const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<{ title: string; terms: ImportantTermDraft[] } | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,6 +58,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
+      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const result = provider === "chatgpt" || directApi
         ? await generateChatGptPlanImportantTerms(passages, language, model, controller.signal, directApi)
@@ -77,7 +80,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
     saveActive.current = true;
     setSaving(true);
     setError("");
-    try { await saveGeneratedImportantTerms(draft.title, draft.terms); setDraft(null); setSaved(true); }
+    try { await saveGeneratedImportantTerms(draft.title, draft.terms); await output.copy(draft.title, { terms: draft.terms.map(({ term, definition }) => ({ term, definition })) }); setDraft(null); setSaved(true); }
     catch { setError(text("Could not save these terms. Existing chapters were not changed.", "Οι σημαντικοί όροι δεν αποθηκεύτηκαν. Τα υπάρχοντα κεφάλαια δεν άλλαξαν.")); }
     finally { saveActive.current = false; setSaving(false); }
   }
@@ -96,6 +99,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
     {pending && <p role="status">{text("Creating draft important terms…", "Δημιουργία πρόχειρων σημαντικών όρων…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {saved && <p role="status">{text("Saved in a new practice chapter.", "Αποθηκεύτηκαν σε νέο κεφάλαιο εξάσκησης.")}{" "}
       <button type="button" className="button secondary" onClick={openImportantTerms}>{text("Open Important Terms", "Άνοιγμα σημαντικών όρων")}</button></p>}
     {draft && <>
