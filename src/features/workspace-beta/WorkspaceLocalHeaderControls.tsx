@@ -26,6 +26,8 @@ interface Props {
   webProvider: WebSearchProvider;
   onWebProvider: (provider: WebSearchProvider) => void;
   webSearchPending: boolean;
+  webDisconnected: boolean;
+  onWebConnectionChange: (provider: WebSearchProvider, connected: boolean) => void;
   onWebKeyStatus: (provider: WebSearchProvider, configured: boolean, resetSearch?: boolean) => void;
   stopState: "idle" | "stopping" | "off" | "error";
   setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
@@ -34,7 +36,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, webDisconnected, onWebConnectionChange, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
   const { status, busy, refresh } = connection;
@@ -59,7 +61,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
     });
   }, [apiConfiguration, stopState]);
   useEffect(() => { setVerifiedWebProvider(null); }, [webProvider, webKeyConfigured, serverOnline]);
-  const webVerified = serverOnline && webKeyConfigured === true && verifiedWebProvider === webProvider;
+  const webVerified = serverOnline && webKeyConfigured === true && !webDisconnected && verifiedWebProvider === webProvider;
   const ready = Boolean(serverOnline && status?.connected && status.planUsageAuthorized);
   const pending = serverOnline && status?.approvalState === "pending";
   const stopBlocked = confirmed && (status.connectionState !== "disconnected" || pending);
@@ -200,6 +202,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
   const webStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
     : webKeyConfigured === null ? text("Not checked", "Δεν ελέγχθηκε")
     : webVerified ? text("Connected", "Συνδεδεμένο")
+    : webDisconnected && webKeyConfigured ? text("Disconnected", "Αποσυνδεδεμένο")
     : webKeyConfigured ? text("Key configured", "Κλειδί ρυθμισμένο") : text("Key required", "Απαιτείται κλειδί");
 
   const apiStopped = stopState === "off" || stopState === "stopping";
@@ -277,10 +280,10 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
           {webSearchProviders.map(provider => <option key={provider} value={provider}>{webSearchProviderNames[provider]}</option>)}
         </select>
       </label>
-      <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. A configured key alone is not a verified online connection. Use Check connection to verify online.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Το ρυθμισμένο κλειδί δεν σημαίνει επιβεβαιωμένη σύνδεση. Χρησιμοποίησε τον Έλεγχο σύνδεσης για διαδικτυακή επαλήθευση.`)}</p>
+      <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. A configured key alone is not a verified online connection. Use Connect to verify online; Disconnect disables web search without removing the key.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Το ρυθμισμένο κλειδί δεν σημαίνει επιβεβαιωμένη σύνδεση. Χρησιμοποίησε τη Σύνδεση για διαδικτυακή επαλήθευση· η Αποσύνδεση απενεργοποιεί την αναζήτηση χωρίς αφαίρεση του κλειδιού.`)}</p>
       <p>{text("Use your own provider key. The provider’s terms, usage limits and possible charges apply. There is no automatic switch to another provider.", "Χρησιμοποίησε το δικό σου κλειδί παρόχου. Ισχύουν οι όροι, τα όρια χρήσης και οι πιθανές χρεώσεις του παρόχου. Δεν γίνεται αυτόματη μετάβαση σε άλλον πάροχο.")}</p>
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
-      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} onVerified={verified => setVerifiedWebProvider(verified ? webProvider : null)} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
+      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} verified={webVerified} disconnected={webDisconnected} onVerified={verified => { setVerifiedWebProvider(verified ? webProvider : null); if (verified) onWebConnectionChange(webProvider, true); }} onDisconnect={() => { setVerifiedWebProvider(null); onWebConnectionChange(webProvider, false); }} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
     {(!localEdition || directApiSupported) && directApiProviders.map(api => <Fragment key={api}>
       {localEdition && apiSettings ? disclosure(api, directApiProviderNames[api], apiStatus(api),
