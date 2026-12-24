@@ -262,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self._json(result)
                 return
-            if path in {f"/api/local-model/{provider}/web-key/{action}" for provider in studyapp_ollama.WEB_PROVIDER_LABELS for action in ("status", "save", "remove")}:
+            if path in {f"/api/local-model/{provider}/web-key/{action}" for provider in studyapp_ollama.WEB_PROVIDER_LABELS for action in ("status", "save", "remove", "check")}:
                 self._ollama_web_key(path)
                 return
             body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
@@ -503,6 +503,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             body = self._read_json(8192)
+            if path.endswith("/check") and body == {"confirmed": True} and body["confirmed"] is True:
+                self._json(studyapp_ollama.verify_web_search(provider))
+                return
             if path.endswith("/save") and set(body) == {"key"}:
                 result = studyapp_ollama.save_web_key(body["key"]) if provider == "ollama" else studyapp_ollama.save_web_key(body["key"], provider)
             elif path.endswith("/remove") and not body:

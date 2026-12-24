@@ -248,12 +248,32 @@ def embed(body: dict) -> dict:
     return {"model": model, "vectors": vectors}
 
 
+WEB_SEARCH_CHECK_QUERY = "What is the capital of France?"
+
+class WebSearchError(LocalModelError):
+    def __init__(self, message: str, reason: str, status: int | None = None):
+        super().__init__(message)
+        self.reason = reason
+        self.status = status
+
+
+def verify_web_search(provider: str) -> dict:
+    try:
+        # Valid empty search results also prove the service accepted the key.
+        search_web(WEB_SEARCH_CHECK_QUERY, provider)
+    except WebSearchError as error:
+        return {"verified": False, "reason": error.reason, **({"httpStatus": error.status} if error.status is not None else {})}
+    except LocalModelError:
+        return {"verified": False, "reason": "unavailable"}
+    return {"verified": True}
+
+
 def search_web(query: str, provider: str = "ollama") -> list[dict]:
     provider = validate_web_provider(provider)
     label = WEB_PROVIDER_LABELS[provider]
     key = _web_key() if provider == "ollama" else _web_key(provider)
     if not key:
-        raise LocalModelError(f"Set your {label} web-search API key in StudyApp Local.")
+        raise WebSearchError(f"Set your {label} web-search API key in StudyApp Local.", "key-required")
     headers = {"Content-Type": "application/json"}
     if provider == "ollama":
         host, path = "ollama.com", "/api/web_search"
@@ -285,44 +305,50 @@ def search_web(query: str, provider: str = "ollama") -> list[dict]:
         status = response.status
         if status != 200:
             if status in (401, 403):
+                reason = "auth"
                 message = f"{label} web search denied access. Check that the saved {label} API key is active and authorized for web search."
             elif status == 402:
+                reason = "payment"
                 message = f"{label} web search requires account access or payment. Check your {label} account."
             elif status == 429:
+                reason = "limit"
                 message = f"{label} web search reached an account or request limit. Wait and try again, or check your {label} account limits."
             elif status in (408, 504):
+                reason = "timeout"
                 message = f"{label} web search timed out. Try again."
             elif 500 <= status < 600:
+                reason = "unavailable"
                 message = f"The {label} web search service is temporarily unavailable. Try again later."
             else:
+                reason = "rejected"
                 message = f"{label} web search rejected the request."
-            raise LocalModelError(f"{message} (HTTP {status})")
+            raise WebSearchError(f"{message} (HTTP {status})", reason, status)
         data = response.read(MAX_WEB_RESPONSE + 1)
         if len(data) > MAX_WEB_RESPONSE:
-            raise LocalModelError(f"{label} web search returned an oversized response.")
+            raise WebSearchError(f"{label} web search returned an oversized response.", "invalid")
         try:
             result = json.loads(data)
         except (ValueError, RecursionError):
-            raise LocalModelError(f"{label} web search returned an invalid response.") from None
+            raise WebSearchError(f"{label} web search returned an invalid response.", "invalid") from None
     except TimeoutError:
-        raise LocalModelError(f"{label} web search timed out. Try again.") from None
+        raise WebSearchError(f"{label} web search timed out. Try again.", "timeout") from None
     except (OSError, http.client.HTTPException):
-        raise LocalModelError(f"Could not connect to {label} web search. Check your internet connection and try again.") from None
+        raise WebSearchError(f"Could not connect to {label} web search. Check your internet connection and try again.", "network") from None
     finally:
         connection.close()
     if provider == "brave":
         grounding = result.get("grounding") if isinstance(result, dict) else None
         rows = grounding.get("generic") if isinstance(grounding, dict) else None
         if not isinstance(rows, list):
-            raise LocalModelError(f"{label} web search returned invalid results.")
+            raise WebSearchError(f"{label} web search returned invalid results.", "invalid")
     else:
         if not isinstance(result, dict) or "results" not in result:
-            raise LocalModelError(f"{label} web search returned invalid results.")
+            raise WebSearchError(f"{label} web search returned invalid results.", "invalid")
         rows = result["results"]
         if rows is None and provider == "ollama":
             return []
         if not isinstance(rows, list):
-            raise LocalModelError(f"{label} web search returned invalid results.")
+            raise WebSearchError(f"{label} web search returned invalid results.", "invalid")
     sources = []
     for row in rows[:3]:
         if not isinstance(row, dict):
