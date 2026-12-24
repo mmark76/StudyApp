@@ -52,3 +52,19 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
   });
 }
+
+for (const viewportWidth of [1920, 1440, 1024, 761]) {
+  test(`Local defaults to symmetric side panels at ${viewportWidth}px`, async ({ page }) => {
+    await page.setViewportSize({ width: viewportWidth, height: 900 });
+    await page.goto("/#/workspace-beta");
+    const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
+    await expect(panels).toHaveCount(3);
+    const widths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+    const available = widths.reduce((sum, width) => sum + width, 0);
+    const side = Math.max(180, available * 0.2);
+    expect(widths[0]).toBeCloseTo(side, 0);
+    expect(widths[2]).toBeCloseTo(side, 0);
+    expect(widths[1]).toBeCloseTo(available - 2 * side, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewportWidth + 1);
+  });
+}

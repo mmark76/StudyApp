@@ -24,10 +24,13 @@ test("plugin catalogue preserves bundled PDF and Writer preferences without inst
   const catalog = await openPlugins(page);
   const writer = catalog.getByRole("article", { name: "Writer & Translator" });
   const pdf = catalog.getByRole("article", { name: "Split PDF Tool" });
-  await expect(writer.getByText("Not configured", { exact: false })).toBeVisible();
+  await expect(writer.locator(".workspace-plugin-state")).toHaveText("Unavailable");
+  await expect(pdf.locator(".workspace-plugin-state")).toHaveText("Available");
+  await expect(writer.getByText("Not configured", { exact: true })).toBeHidden();
   await expect(catalog.getByRole("article", { name: "Ollama", exact: true })).toContainText("Available");
   await expect(catalog.getByRole("article", { name: "LM Studio", exact: true })).toContainText("Unavailable");
   await writer.getByRole("button", { name: "Writer & Translator", exact: true }).click();
+  await expect(writer.getByText("Not configured", { exact: true })).toBeVisible();
   await writer.getByRole("button", { name: "Disable", exact: true }).click();
   await pdf.getByRole("button", { name: "Split PDF Tool", exact: true }).click();
   await pdf.getByRole("button", { name: "Disable", exact: true }).click();
@@ -120,8 +123,11 @@ test("configured Writer is checked without launch; no verified release means no 
   await page.route("**/api/writer/open", (route) => { launchRequests++; return route.fulfill({ json: { state: "START_REQUESTED" } }); });
   await page.goto("/#/workspace-beta");
   const catalog = await openPlugins(page);
-  await expect(catalog.getByText("Folder verified", { exact: false })).toBeVisible();
-  await catalog.getByRole("button", { name: "Writer & Translator", exact: true }).click();
+  const writerCard = catalog.getByRole("article", { name: "Writer & Translator" });
+  await expect(writerCard.locator(".workspace-plugin-state")).toHaveText("Available");
+  await expect(writerCard.getByText("Folder verified", { exact: true })).toBeHidden();
+  await writerCard.getByRole("button", { name: "Writer & Translator", exact: true }).click();
+  await expect(writerCard.getByText("Folder verified", { exact: true })).toBeVisible();
   await catalog.getByRole("button", { name: "Check installer" }).click();
   await expect(catalog.getByText("No verified Windows installer is available.")).toBeVisible();
   await expect(catalog.getByRole("button", { name: /^Install v/ })).toHaveCount(0);
@@ -277,4 +283,16 @@ test("Writer lets users select a custom installation and reports an early startu
   await expect(writer.getByText(/Writer stopped during startup/)).toBeVisible();
   expect(launches).toEqual([{ folder: chosen, confirmed: true }]);
   expect(finds).toBe(1);
+});
+
+test("missing local models use a common status with details in the disclosure", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/local-model/ollama/models", (route) => route.fulfill({ json: { models: [], webReady: false } }));
+  await page.goto("/#/workspace-beta");
+  const catalog = await openPlugins(page);
+  const ollama = catalog.getByRole("article", { name: "Ollama", exact: true });
+  await expect(ollama.locator(".workspace-plugin-state")).toHaveText("Unavailable");
+  await expect(ollama.getByText("No models", { exact: true })).toBeHidden();
+  await ollama.getByRole("button", { name: "Ollama", exact: true }).click();
+  await expect(ollama.getByText("No models", { exact: true })).toBeVisible();
 });

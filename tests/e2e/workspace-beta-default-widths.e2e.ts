@@ -9,9 +9,10 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   await expect(panels).toHaveCount(3);
   const widths = await panels.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
   const available = widths.reduce((sum, width) => sum + width, 0);
-  expect(widths[0]).toBeCloseTo(398, 0);
-  expect(widths[1]).toBeCloseTo(available * 0.5025, 0);
-  expect(widths[2]).toBeCloseTo(545, 0);
+  expect(widths[0]).toBeCloseTo(available * 0.2, 0);
+  expect(widths[1]).toBeCloseTo(available * 0.6, 0);
+  expect(widths[2]).toBeCloseTo(available * 0.2, 0);
+  expect(widths[0]).toBeCloseTo(widths[2], 0);
 
   const dividers = page.locator('[role="separator"][aria-orientation="vertical"]');
   await expect(dividers).toHaveCount(2);
@@ -56,7 +57,7 @@ test("Workspace BETA desktop matches the default Sources and Tools widths", asyn
   await expect(page.getByRole("button", { name: "Structured Study", exact: true })).toBeVisible();
 });
 
-test("Sources keeps its desktop minimum without taking space from Tools", async ({ page }) => {
+test("Both side panels keep equal desktop minimum widths", async ({ page }) => {
   await page.setViewportSize({ width: 761, height: 850 });
   await page.goto("/#/workspace-beta");
   const panels = page.locator(".workspace-beta-phase-one-grid > .workspace-beta-panel");
@@ -65,7 +66,8 @@ test("Sources keeps its desktop minimum without taking space from Tools", async 
   const available = widths.reduce((sum, width) => sum + width, 0);
   expect(widths[0]).toBeCloseTo(180, 0);
   expect(widths[1]).toBeGreaterThanOrEqual(260);
-  expect(widths[2]).toBeCloseTo(available * 0.2875, 0);
+  expect(widths[2]).toBeCloseTo(180, 0);
+  expect(widths[1]).toBeCloseTo(available - 360, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(762);
 });
 
