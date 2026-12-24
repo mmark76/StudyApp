@@ -34,7 +34,7 @@ for (const language of ["en", "el"] as const) {
       const on = language === "en" ? "On" : "Ενεργός";
       const server = header.getByRole("button", { name: `${label} · ${on}`, exact: true });
       const download = header.getByRole("link", { name: `${language === "en" ? "Download for Windows" : "Λήψη για Windows"} ${tag}`, exact: true });
-      const api = header.locator("summary").getByText("OpenAI API", { exact: true });
+      const api = header.getByRole("button", { name: /^OpenAI API ·/ });
       await api.scrollIntoViewIfNeeded();
       await expect(api).toBeInViewport();
       await expect(header.getByRole("button", { name: /^AI \/ API/ })).toHaveCount(0);
