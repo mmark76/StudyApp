@@ -12,6 +12,7 @@
     "package:local": "node scripts/prepare-studyapp-local-package.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:live": "node scripts/verify-live-tools.mjs",
     "benchmark:capacity:calibration": "playwright test --config=playwright.capacity.config.ts --grep @capacity-calibration",
     "benchmark:capacity:safety-smoke": "playwright test --config=playwright.capacity.config.ts --grep @capacity-safety-smoke",
     "benchmark:capacity:smoke": "playwright test --config=playwright.capacity.config.ts --grep @capacity-smoke",

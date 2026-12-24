@@ -69,6 +69,14 @@ jobs:
       - name: Test StudyApp Local companion
         run: python3 -m unittest discover -s local-companion
 
+      - name: Validate opt-in live tool runner (no provider calls)
+        run: |
+          node --check scripts/verify-live-tools.mjs
+          npm run test:live -- --list
+          status=0
+          npm run test:live || status=$?
+          test "$status" -eq 2
+
       - name: End-to-end test
         run: npm run test:e2e
 
