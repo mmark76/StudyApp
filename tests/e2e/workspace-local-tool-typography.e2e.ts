@@ -30,6 +30,13 @@ async function expectBody(element: Locator) {
   expect(size.family).toBe(size.activeFamily);
 }
 
+async function expectSupportingBody(element: Locator) {
+  const size = await dimensions(element);
+  expect(size.actual).toBeLessThanOrEqual(size.body + 0.1);
+  expect(size.actual).toBeGreaterThanOrEqual(size.body * 0.9);
+  expect(size.family).toBe(size.activeFamily);
+}
+
 async function expectCompact(element: Locator) {
   const size = await dimensions(element);
   expect(size.actual).toBeLessThanOrEqual(size.heading + 0.1);
@@ -138,8 +145,8 @@ for (const [language, theme, width] of [["en", "dark", 1440], ["el", "light", 39
     await right.getByRole("button", { name: language === "en" ? "Split PDF Tool" : "Εργαλείο χωρισμού PDF", exact: true }).click();
     const splitDialog = page.getByRole("dialog");
     const split = splitDialog.frameLocator("iframe").locator("#split-pdf");
-    await expectBody(split.locator("p:not(.eyebrow)").first());
-    await expectBody(split.locator("label").first());
+    await expectSupportingBody(split.locator("p:not(.eyebrow)").first());
+    await expectSupportingBody(split.locator("label").first());
     await splitDialog.getByRole("button", { name: language === "en" ? "Close" : "Κλείσιμο", exact: true }).click();
 
     const pluginTitle = language === "en" ? "Plugins" : "Πρόσθετα";

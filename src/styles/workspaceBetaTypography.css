@@ -504,18 +504,18 @@
 /* Native tool dialogs contain both plain sections (including Flashcards) and
  * the shared material view. Give their content one Workspace-scale baseline,
  * including source labels, status/errors and generated lists. Leave the
- * dialog title, mode chooser, button contract and iframe sizing alone. */
-.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame) {
+ * dialog title, mode chooser, button contract, AI-options cards and iframe sizing alone. */
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) {
   font-size: var(--workspace-type-body);
   font-weight: var(--workspace-weight-regular);
 }
 
-.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame) :is(h3, h4) {
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) :is(h3, h4) {
   font-size: var(--workspace-type-heading);
   font-weight: var(--workspace-weight-heading);
 }
 
-.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame) :is(h5, h6) {
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) :is(h5, h6) {
   font-size: var(--workspace-type-body);
   font-weight: var(--workspace-weight-heading);
 }
