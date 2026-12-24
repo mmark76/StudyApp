@@ -48,6 +48,7 @@ test("quick Important Terms reuses a selected file and sends ChatGPT excerpts on
   const importantTerms = toolDialog.getByRole("region", { name: "AI important terms", exact: true });
   await expect(importantTerms.getByText("Important terms source: geometry.txt")).toBeVisible();
   const create = importantTerms.getByRole("button", { name: "Create important terms with AI" });
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Send 1 readable excerpt");
     expect(dialog.message()).toContain("geometry.txt");

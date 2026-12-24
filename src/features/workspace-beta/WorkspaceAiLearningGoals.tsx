@@ -2,6 +2,7 @@ import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/
 import { useEffect, useRef, useState } from "react";
 import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { askLocalModel, generateChatGptPlanGoals, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseLearningGoals, learningGoalsPrompt, sampleGoalExcerpts, saveGeneratedLearningGoals, type LearningGoalDraft } from "./generatedLearningGoals";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
@@ -13,6 +14,7 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
   connectionId?: string | null; openGoals: () => void;
 }) {
   const { text, language } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("learning-goals");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
@@ -92,8 +94,8 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Learning goals source", "Πηγή στόχων μάθησης")}: {file.name}</p>
-      <button type="button" className="button secondary" disabled={!ready || pending || saving}
-        onClick={() => void generate()}>{text("Create learning goals with AI", "Δημιούργησε στόχους μάθησης με AI")}</button>
+      <button type="button" className="button secondary" aria-description={betaDescription} disabled={!ready || pending || saving}
+        onClick={() => void generate()}>{text("Create learning goals with AI", "Δημιούργησε στόχους μάθησης με AI")}<FeatureBetaBadge /></button>
       <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama uses up to three sampled excerpts on this computer.", "Το Ollama χρησιμοποιεί έως τρία αποσπάσματα σε αυτόν τον υπολογιστή.")

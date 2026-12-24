@@ -51,8 +51,37 @@ function Assert-Siblings([string]$parent) {
 try {
     if ((Invoke-Setup $exe '--verify-ui') -ne 0) { throw 'Bilingual installer UI creation failed.' }
     $parent = New-Parent 'verification Documents with spaces'
-    if ((Invoke-Setup $exe ('--verify-dir "{0}"' -f $parent)) -ne 0) { throw 'First installation failed.' }
+    $desktop = Join-Path $testRoot 'fixture desktop with spaces'
+    New-Item -ItemType Directory -Path $desktop | Out-Null
+    if ((Invoke-Setup $exe ('--verify-install-shortcut "{0}" "{1}"' -f $parent,$desktop)) -ne 0) { throw 'First installation and desktop shortcut failed.' }
     $target = Join-Path $parent 'StudyApp/App'
+    $link = Join-Path $desktop 'StudyApp.lnk'
+    if (-not (Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Desktop shortcut missing.' }
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $shortcut = $shell.CreateShortcut($link)
+        if ($shortcut.TargetPath -ine (Join-Path $target 'Start StudyApp Local.bat') -or
+            $shortcut.WorkingDirectory -ine $target -or $shortcut.Arguments) { throw 'Shortcut does not target the installed launcher.' }
+    } finally {
+        if ($shortcut) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
+    }
+    $linkHash = (Get-FileHash -LiteralPath $link -Algorithm SHA256).Hash
+    if ((Invoke-Setup $exe ('--verify-shortcut "{0}" "{1}"' -f $parent,$desktop)) -ne 0 -or
+        (Get-FileHash -LiteralPath $link -Algorithm SHA256).Hash -cne $linkHash) {
+        throw 'Existing correct shortcut was not preserved.'
+    }
+    $missingParent = New-Parent 'missing install'
+    if ((Invoke-Setup $exe ('--verify-shortcut "{0}" "{1}"' -f $missingParent,$desktop)) -eq 0) { throw 'Shortcut was created without an installation.' }
+    $otherDesktop = Join-Path $testRoot 'conflicting desktop'
+    New-Item -ItemType Directory -Path $otherDesktop | Out-Null
+    $conflict = Join-Path $otherDesktop 'StudyApp.lnk'
+    [IO.File]::WriteAllText($conflict,'keep unrelated file')
+    if ((Invoke-Setup $exe ('--verify-shortcut "{0}" "{1}"' -f $parent,$otherDesktop)) -eq 0 -or
+        (Get-Content -LiteralPath $conflict -Raw) -cne 'keep unrelated file') { throw 'Shortcut collision was not preserved.' }
+    if (@(Get-ChildItem -LiteralPath $desktop -Force).Count -ne 1 -or
+        @(Get-ChildItem -LiteralPath $otherDesktop -Force).Count -ne 1) { throw 'Shortcut staging files were left behind.' }
+
     $archiveCheck = Join-Path $testRoot 'archive-check'
     Expand-Archive -LiteralPath $PackageZip -DestinationPath $archiveCheck
     $archiveTarget = Join-Path $archiveCheck 'StudyApp-Local-Windows'
@@ -70,6 +99,22 @@ try {
     [IO.File]::WriteAllText($marker, 'keep')
     if ((Invoke-Setup $exe ('--verify-dir "{0}"' -f $parent)) -eq 0) { throw 'Setup overwrote an existing installation.' }
     if ((Get-Content -LiteralPath $marker -Raw) -cne 'keep') { throw 'Setup damaged existing app files.' }
+    Assert-Siblings $parent
+    # Recreate a missing shortcut without reinstalling.
+    Remove-Item -LiteralPath $link
+    if ((Invoke-Setup $exe ('--verify-shortcut "{0}" "{1}"' -f $parent,$desktop)) -ne 0 -or
+        -not (Test-Path -LiteralPath $link -PathType Leaf) -or
+        (Get-Content -LiteralPath $marker -Raw) -cne 'keep') { throw 'Existing installation shortcut recovery failed.' }
+
+    # Exercise shell activation without starting a server, using only the isolated
+    # fixture installation after the real launcher bytes have been verified.
+    $smokeMarker = Join-Path $target 'desktop-shortcut-smoke.txt'
+    [IO.File]::WriteAllText((Join-Path $target 'Start StudyApp Local.bat'), "@echo off`r`necho launched>desktop-shortcut-smoke.txt`r`n", [Text.Encoding]::ASCII)
+    Start-Process -FilePath $link
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not (Test-Path -LiteralPath $smokeMarker -PathType Leaf) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if (-not (Test-Path -LiteralPath $smokeMarker -PathType Leaf) -or
+        (Get-Content -LiteralPath $smokeMarker -Raw).Trim() -cne 'launched') { throw 'Opening the shortcut did not execute the fixture launcher in the installed folder.' }
     Assert-Siblings $parent
 
     # A StudyApp root that redirects outside the chosen directory is not allowed.
@@ -122,7 +167,7 @@ try {
     }
     $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     if ((Get-Content -LiteralPath "$exe.sha256" -Raw) -cne ("$digest  $exeName" + [char]10)) { throw 'Installer digest mismatch.' }
-    Write-Host "Verified exact installed bytes, safe refusals, both UI languages, and installer SHA-256 ($digest)."
+    Write-Host "Verified desktop shortcut target and recovery, exact installed bytes, safe refusals, both UI languages, and installer SHA-256 ($digest)."
 } finally {
     Remove-Item -LiteralPath $testRoot -Recurse -Force
 }

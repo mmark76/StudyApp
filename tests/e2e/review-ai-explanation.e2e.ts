@@ -68,6 +68,7 @@ test("Local Review does not send declined card text or change rating state; a sa
   await expect(review.getByRole("heading", { name: card.question })).toBeVisible();
   await review.getByRole("button", { name: "Show answer" }).click();
   await expect(create).toBeDisabled();
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   await review.getByLabel("AI provider for this review").selectOption("chatgpt");
   await expect(create).toBeEnabled();
   expect(calls).toEqual([]);

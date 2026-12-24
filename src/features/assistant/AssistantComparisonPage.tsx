@@ -1,5 +1,6 @@
 import { useWindowsCloudSupport } from "./useWindowsCloudSupport";
 import { Link } from "react-router-dom";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "../workspace-beta/FeatureBetaBadge";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { isStudyAppLocalEdition, directApiProviders, directApiProviderMetadata, directApiProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 
@@ -114,6 +115,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
 
 export function AssistantComparisonPage() {
   const { text } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const localEdition = isStudyAppLocalEdition();
   const windowsCloudSupported = useWindowsCloudSupport();
   return (
@@ -122,8 +124,8 @@ export function AssistantComparisonPage() {
         <p className="eyebrow">{text("AI options", "Επιλογές AI")}</p>
         <h2>{text("Compare AI options", "Σύγκριση επιλογών AI")}</h2>
         <p>{text(
-          "Fifteen AI options, grouped by connection type. Ten direct cloud providers and your optional RunPod endpoint use separate keys; Ollama and LM Studio are local inference only.",
-          "Δεκαπέντε επιλογές AI, ομαδοποιημένες ανά τρόπο σύνδεσης. Δέκα απευθείας πάροχοι cloud και το προαιρετικό δικό σου RunPod endpoint με ξεχωριστά κλειδιά· Ollama και LM Studio μόνο για τοπική επεξεργασία.",
+          "Fifteen AI options, grouped into Cloud AI (13) and Local AI (2). Ten direct cloud providers and your optional RunPod endpoint use separate keys; Ollama and LM Studio are local inference only.",
+          "Δεκαπέντε επιλογές AI, χωρισμένες σε Cloud AI (13) και Local AI (2). Δέκα απευθείας πάροχοι cloud και το προαιρετικό δικό σου RunPod endpoint με ξεχωριστά κλειδιά· Ollama και LM Studio μόνο για τοπική επεξεργασία.",
         )}</p>
         <div className="button-row">
           <Link className="button secondary" to="/ai-assistant-guide">
@@ -136,14 +138,21 @@ export function AssistantComparisonPage() {
       <div className="assistant-comparison-table-wrap" role="region" tabIndex={0}
         aria-label={text("Scrollable comparison table", "Πίνακας σύγκρισης με κύλιση")}>
         <table className="assistant-comparison-table" aria-label={text("Comparison of StudyApp AI options", "Σύγκριση επιλογών AI του StudyApp")}>
+          <colgroup><col className="assistant-comparison-parameter-column" /></colgroup>
+          <colgroup span={3} className="assistant-comparison-option-columns" />
+          <colgroup span={2} className="assistant-comparison-option-columns" />
           <thead>
+            <tr className="assistant-comparison-category-row">
+              <th scope="col" rowSpan={2}>{text("Parameter", "Παράμετρος")}</th>
+              <th scope="colgroup" colSpan={3}>Cloud AI (13)</th>
+              <th scope="colgroup" colSpan={2}>Local AI (2)</th>
+            </tr>
             <tr>
-              <th scope="col">{text("Parameter", "Παράμετρος")}</th>
               {AI_COMPARISON_GROUPS.map((column, index) => (
                 <th scope="col" key={column}>
                   <span className="assistant-comparison-status available">{index === 0 || (index >= 3 && localEdition) || ((index === 1 || index === 2) && windowsCloudSupported)
                     ? text("Available", "Διαθέσιμο") : index >= 3 ? text("StudyApp Local only", "Μόνο StudyApp Local") : text("Windows Local only", "Μόνο Windows Local")}</span>
-                  <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : `${index > 2 ? index + directApiProviders.length : index + 1}. ${column}`}</strong>
+                  <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : `${index > 2 ? index + directApiProviders.length : index + 1}. ${column}`}{index === 2 && <> <FeatureBetaBadge /></>}</strong>
                   <span className="assistant-comparison-location">{index === 0
                     ? text("External · Web and Local", "Εξωτερικό · Web και Local")
                     : index >= 3 ? text("StudyApp Local · Windows, Linux, macOS", "StudyApp Local · Windows, Linux, macOS") : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
@@ -163,12 +172,13 @@ export function AssistantComparisonPage() {
       </div>
       <section className="assistant-comparison-provider-list" aria-labelledby="direct-api-comparison-heading">
         <h3 id="direct-api-comparison-heading">{text("Cloud API connections (11)", "Συνδέσεις cloud API (11)")}</h3>
+        <p>{betaDescription}</p>
         <p>{text("Available in StudyApp Local for Windows. Configure a separate key in Connections, choose a chat-capable model, and approve each request. Provider charges and model access vary.", "Διατίθενται στο StudyApp Local για Windows. Ρύθμισε ξεχωριστό κλειδί στις Συνδέσεις, επίλεξε μοντέλο συνομιλίας και ενέκρινε κάθε αίτημα. Οι χρεώσεις και η πρόσβαση διαφέρουν ανά πάροχο.")}</p>
         <ol start={3}>
           {directApiProviders.map(provider => {
             const meta = directApiProviderMetadata[provider];
             return <li key={provider}>
-              <strong>{meta.label} <span>· {meta.company}</span></strong>
+              <strong>{meta.label} <FeatureBetaBadge /> <span>· {meta.company}</span></strong>
               <p>{provider === "openai-api" ? text("Separate OpenAI API billing, not ChatGPT Plus.", "Ξεχωριστή χρέωση OpenAI API, όχι ChatGPT Plus.")
                 : provider === "runpod-api" ? text("Your own existing Serverless vLLM endpoint ID and restricted key; billed worker usage. StudyApp never creates or stops Pods or endpoints.", "ID δικού σου υφιστάμενου Serverless vLLM endpoint και περιορισμένο κλειδί· χρέωση χρήσης workers. Το StudyApp δεν δημιουργεί ούτε σταματά Pods ή endpoints.")
                 : provider === "qwen-api" ? text("Standard Singapore-region API key. Provider charges and supported models vary.", "Κανονικό κλειδί API περιοχής Σιγκαπούρης. Χρεώσεις και μοντέλα ανά πάροχο.")

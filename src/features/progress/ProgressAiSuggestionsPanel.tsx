@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getStudyModeLabel } from "../../i18n/domainLabels";
 import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "../workspace-beta/FeatureBetaBadge";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, directApiRequest, isDirectApiProvider, directApiDisplayName, directApiModelPreference, directApiProviders, directApiProviderNames, type DirectApiProvider, type ChatGptPlanAnswer, getLocalModels, requestChatGptPlanStudySuggestions } from "../../infrastructure/local-companion/localCompanionClient";
 import type { StudySession } from "../../shared/types/models";
@@ -14,6 +15,7 @@ import {
 
 export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySession[] }) {
   const { text, language } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("progress");
   const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<"" | "ollama" | "chatgpt" | DirectApiProvider>("");
@@ -151,8 +153,8 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
         {windowsCloudSupported && directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
       </select>
     </label>
-    <button className="button secondary" type="button" disabled={!active || !provider || pending || writing}
-      onClick={() => void generate()}>{text("Get AI study suggestions", "Λάβε προτάσεις μελέτης από AI")}</button>
+    <button className="button secondary" type="button" aria-description={betaDescription} disabled={!active || !provider || pending || writing}
+      onClick={() => void generate()}>{text("Get AI study suggestions", "Λάβε προτάσεις μελέτης από AI")}<FeatureBetaBadge /></button>
     {pending && <p role="status">{text("Creating suggestions…", "Δημιουργία προτάσεων…")}</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}

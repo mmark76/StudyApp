@@ -24,6 +24,9 @@ describe("AI options comparison page", () => {
     expect(markup).toContain("Compare AI options");
     AI_OPTION_COLUMNS.forEach(column => expect(markup).toContain(column));
     expect(markup).toContain("3–13. Cloud API connections (11)");
+    expect(markup).toMatch(/scope="colgroup" colspan="3">Cloud AI \(13\)<\/th>/i);
+    expect(markup).toMatch(/scope="colgroup" colspan="2">Local AI \(2\)<\/th>/i);
+    expect(markup).toContain("real-world use is not yet fully verified");
     expect(markup).toContain("Supported model catalog only");
     expect(markup).toContain("successful listing does not test inference");
     expect(markup).toContain("Authenticated text-model listing");

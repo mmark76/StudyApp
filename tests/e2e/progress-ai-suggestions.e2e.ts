@@ -61,6 +61,7 @@ test("Local Progress sends only the displayed totals after confirmation and save
   await seed(page);
   const panel = await openProgress(page);
   const generate = panel.getByRole("button", { name: "Get AI study suggestions" });
+  await expect(generate.locator(".studyapp-feature-beta")).toHaveText("BETA");
   await expect(panel.getByRole("row", { name: /Quiz 1 4 2/ })).toBeVisible();
   await expect(generate).toBeDisabled();
   await panel.getByLabel("AI provider for suggestions").selectOption("chatgpt");

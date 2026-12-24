@@ -19,12 +19,16 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
         const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
         const table = frame.getByRole("table", { name: language === "en" ? "Comparison of StudyApp AI options" : "Σύγκριση επιλογών AI του StudyApp" });
         await expect(table).toBeVisible();
-        await expect(table.getByRole("columnheader")).toHaveCount(6);
+        await expect(table.getByRole("columnheader")).toHaveCount(8);
+        await expect(table.locator('th[scope="colgroup"][colspan="3"]')).toHaveText("Cloud AI (13)");
+        await expect(table.locator('th[scope="colgroup"][colspan="2"]')).toHaveText("Local AI (2)");
+        await expect(table.locator(".studyapp-feature-beta")).toHaveCount(1);
         for (const provider of ["Custom GPT / Plugin", "Sign in with ChatGPT", "Ollama", "LM Studio"]) {
           await expect(table.getByRole("columnheader", { name: new RegExp(provider.replace("/", "\\/"), "u") })).toBeVisible();
         }
         const directProviders = frame.getByRole("region", { name: language === "en" ? "Cloud API connections (11)" : "Συνδέσεις cloud API (11)" });
         await expect(directProviders.getByRole("listitem")).toHaveCount(11);
+        await expect(directProviders.locator(".studyapp-feature-beta")).toHaveCount(11);
         for (const provider of ["OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "RunPod API"]) {
           await expect(directProviders.getByText(provider, { exact: false }).first()).toBeVisible();
         }
