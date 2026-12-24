@@ -6,7 +6,6 @@ on:
       source_sha:
         type: string
         required: true
-  pull_request:
   workflow_dispatch:
 
 permissions:

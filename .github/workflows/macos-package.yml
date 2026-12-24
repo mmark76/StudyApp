@@ -6,24 +6,6 @@ on:
       source_sha:
         type: string
         required: true
-  pull_request:
-    paths:
-      - '.github/workflows/macos-package.yml'
-      - 'packaging/macos/**'
-      - 'scripts/prepare-studyapp-macos-package.mjs'
-      - 'scripts/macos-package-check.cjs'
-      - 'scripts/test-studyapp-macos-package.py'
-      - 'scripts/test-studyapp-macos-browser.mjs'
-      - 'local-companion/**'
-      - 'src/**'
-      - 'public/**'
-      - 'package*.json'
-      - 'VERSION'
-      - 'vite.config.ts'
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**/*.md'
   workflow_dispatch:
 
 permissions:
