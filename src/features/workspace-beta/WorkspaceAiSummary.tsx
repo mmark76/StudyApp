@@ -19,6 +19,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   actionRef?: Ref<WorkspaceAiSummaryAction>;
 }) {
   const { text, language } = useLanguage();
+  const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<{ value: SummaryDraft; label: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [pdfConsent, setPdfConsent] = useState(false);
@@ -48,7 +49,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
 
   const supported = file && isLocalStudyFileName(file.name);
   const directPdf = provider === "chatgpt" && Boolean(file?.name.toLowerCase().endsWith(".pdf"));
-  const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
+  const ready = Boolean(supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !supported || !ready || active.current || saveActive.current) return;
@@ -133,7 +134,10 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       }
       // This confirmation occurs after local extraction and before any source leaves the computer.
       const characters = job.chunks.reduce((count, item) => count + item.text.length, 0).toLocaleString(language === "el" ? "el-GR" : "en-GB");
-      if (!window.confirm(text(
+      if (!window.confirm(directApi ? text(
+        `Send all extracted text from “${file.name}” to OpenAI API? ${job.coverage.length} pages or sections, ${job.chunks.length} chunks, ${characters} characters, title and locations. Intermediate summaries may also be sent. Charges may apply. No original file or chat history is sent.`,
+        `Να σταλεί όλο το εξαγόμενο κείμενο από «${file.name}» στο OpenAI API; ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} τμήματα, ${characters} χαρακτήρες, τίτλος και θέσεις. Μπορεί να σταλούν ενδιάμεσες περιλήψεις και να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+      ) : text(
         `Send all extracted readable text from “${file.name}” to your connected ChatGPT account for this summary? Scope: ${job.coverage.length} pages or sections, ${job.chunks.length} initial chunks, ${characters} text characters, the filename and source locations. Intermediate summaries may be sent back for combining. The original file is not uploaded; nothing is saved unless you choose Save.`,
         `Να σταλεί όλο το αναγνώσιμο κείμενο που εξήχθη από «${file.name}» στον συνδεδεμένο λογαριασμό ChatGPT για αυτή την περίληψη; Περιλαμβάνει ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} αρχικά τμήματα, ${characters} χαρακτήρες κειμένου, το όνομα του αρχείου και τις θέσεις πηγών. Ενδιάμεσες περιλήψεις μπορεί να σταλούν ξανά για σύνθεση. Το πρωτότυπο αρχείο δεν αποστέλλεται· τίποτα δεν αποθηκεύεται χωρίς να επιλέξεις Αποθήκευση.`))) {
         setCancelled(true);
@@ -142,7 +146,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       }
       controller.signal.throwIfAborted();
       const generated = await generateCompleteSummary(job, async (phase, parts) =>
-        (await summarizeCompleteDocumentParts(phase, parts, model, controller.signal)).answer,
+        (await summarizeCompleteDocumentParts(phase, parts, model, controller.signal, directApi)).answer,
         report, limits, controller.signal);
       if (active.current === controller) setDraft({
         label: text(`All ${job.coverage.length} readable pages or sections were processed. Review the draft against the source.`,
