@@ -124,6 +124,17 @@ class MirrorEligibility(unittest.TestCase):
         self.assertEqual(gate.classify_release_run(release_fixture("workflow_dispatch"),
                                                   published_jobs(with_gate=False), SHA, RELEASE_ID), "publish")
 
+    def test_exact_native_release_jobs_are_required_when_present(self):
+        jobs = published_jobs()
+        names = ("linux-package / Build and verify Linux portable runtime",
+                 "macos-package / Verify native macOS package (arm64)",
+                 "macos-package / Verify native macOS package (x64)")
+        jobs["jobs"].extend(job(name, "Verify native archive") for name in names)
+        self.assertEqual(gate.classify_release_run(release_fixture(), jobs, SHA, RELEASE_ID), "publish")
+        jobs["jobs"].pop()
+        with self.assertRaises(ValueError):
+            gate.classify_release_run(release_fixture(), jobs, SHA, RELEASE_ID)
+
     def test_auto_noop_skips_without_assets(self):
         jobs = skipped_jobs()
         self.assertEqual(gate.classify_release_run(release_fixture(), jobs, SHA, RELEASE_ID), "skip")
@@ -186,6 +197,12 @@ class PagesEligibility(unittest.TestCase):
         jobs["jobs"][0]["conclusion"] = "skipped"
         jobs["jobs"][0]["steps"] = []
         self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "skip")
+
+    def test_new_runtime_mirror_step_names_refresh_pages(self):
+        run, jobs = self.fixture()
+        jobs["jobs"][0]["steps"][0]["name"] = "Resolve the exact successful private runtime release"
+        jobs["jobs"][0]["steps"][1]["name"] = "Publish only verified runtime assets to the empty distribution repository"
+        self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "publish")
 
     def test_unverified_or_failed_mirror_cannot_refresh_pages(self):
         run, jobs = self.fixture(conclusion="failure")

@@ -57,7 +57,7 @@ class BrowserSessionTests(unittest.TestCase):
             thread = threading.Thread(target=local_server.serve_forever)
             thread.start()
             try:
-                with patch.object(server, "PORT", port), patch.object(server, "CONNECTION", connection):
+                with patch.object(server, "PORT", port), patch.object(server, "CONNECTION", connection), patch.object(server, "windows_features_supported", return_value=True):
                     def stop(origin):
                         with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as request:
                             request.request("POST", "/api/local-session", body='{"state":"stop-server"}',

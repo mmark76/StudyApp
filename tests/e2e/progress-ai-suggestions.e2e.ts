@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 test.use({ channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined, serviceWorkers: "block" });
 
@@ -52,6 +53,7 @@ async function openProgress(page: Page) {
 
 test("Local Progress sends only the displayed totals after confirmation and saves a separate note", async ({ page }) => {
   const calls: unknown[] = [];
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
   await page.route("**/api/chatgpt-plan/progress-suggestions", (route) => {
     calls.push(route.request().postDataJSON());
     return route.fulfill({ json: { answer: suggestions } });
@@ -124,3 +126,6 @@ test("Progress Ollama uses only the local runner and no sources or tools", async
   expect(local).toBe(1);
   expect(remote).toBe(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

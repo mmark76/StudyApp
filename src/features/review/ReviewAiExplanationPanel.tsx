@@ -1,21 +1,26 @@
+import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import {
-  askLocalModel, openAiApiRequest, type ChatGptPlanAnswer, explainChatGptPlanReviewCard, getChatGptPlanConnection, getChatGptPlanModels,
+  askLocalModel, directApiRequest, isDirectApiProvider, directApiDisplayName, directApiModelPreference, directApiProviders, directApiProviderNames, type DirectApiProvider, type ChatGptPlanAnswer, explainChatGptPlanReviewCard, getChatGptPlanConnection, getChatGptPlanModels,
   getLocalModels, type ChatGptPlanModel,
 } from "../../infrastructure/local-companion/localCompanionClient";
 import type { Flashcard } from "../../shared/types/models";
 import { cleanExplanation, getReviewExplanation, reviewCardRevision, reviewCardText, saveReviewExplanation } from "./reviewAiExplanation";
 
-type Provider = "" | "ollama" | "chatgpt" | "openai-api";
+type Provider = "" | "ollama" | "chatgpt" | DirectApiProvider;
 
 export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("review");
+  const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<Provider>("");
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
   const [model, setModel] = useState("");
   const [revision, setRevision] = useState("");
   const [saved, setSaved] = useState("");
+  const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,11 +46,11 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   }, [card, text]);
 
   useEffect(() => {
-    if (!provider) return;
+    if (!provider || ((provider === "chatgpt" || isDirectApiProvider(provider)) && !windowsCloudSupported)) return;
     const controller = new AbortController();
     async function load() {
-      const savedApiModel = provider === "openai-api" ? window.localStorage.getItem("studyapp.openai-api.model") : null;
-      if (provider === "openai-api" && !savedApiModel) throw new Error("OpenAI API model not selected");
+      const savedApiModel = isDirectApiProvider(provider) ? window.localStorage.getItem(directApiModelPreference(provider)) : null;
+      if (isDirectApiProvider(provider) && !savedApiModel) throw new Error(`${apiName} model not selected`);
       const available = savedApiModel ? [{ slug: savedApiModel, displayName: savedApiModel }] : provider === "chatgpt"
         ? await getChatGptPlanConnection().then((connection) => {
           if (!connection.connected || !connection.planUsageAuthorized) throw new Error("ChatGPT is not connected");
@@ -58,12 +63,12 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
       setModel(available[0].slug);
     }
     void load().catch(() => {
-      if (!controller.signal.aborted) setError(provider === "openai-api" ? text("Select an OpenAI API model in the Talk Bar first.", "Επίλεξε πρώτα μοντέλο OpenAI API στην Talk Bar.") : provider === "chatgpt"
+      if (!controller.signal.aborted) setError(isDirectApiProvider(provider) ? text(`Select an ${apiName} model in the Talk Bar first.`, `Επίλεξε πρώτα μοντέλο ${apiName} στην Talk Bar.`) : provider === "chatgpt"
         ? text("Connect ChatGPT in Workspace and select it again here.", "Σύνδεσε το ChatGPT στον χώρο εργασίας και επίλεξέ το ξανά εδώ.")
         : text("Start Ollama and select it again here.", "Εκκίνησε το Ollama και επίλεξέ το ξανά εδώ."));
     });
     return () => controller.abort();
-  }, [provider, text]);
+  }, [provider, text, windowsCloudSupported]);
 
   function selectProvider(value: Provider) {
     request.current?.abort();
@@ -74,11 +79,12 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     setError("");
     setNotice("");
     setDraft("");
-    setProvider(value);
+    setProvider(value === "ollama" || (windowsCloudSupported && (value === "chatgpt" || isDirectApiProvider(value))) ? value : "");
   }
 
   async function generate() {
-    if (request.current || !provider || !model || !revision || saved || saveActive.current) return;
+    if (request.current || !provider || !model || !revision || saved || saveActive.current
+        || ((provider === "chatgpt" || isDirectApiProvider(provider)) && !windowsCloudSupported)) return;
     setError("");
     setNotice("");
     setDraft("");
@@ -87,9 +93,9 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     setPending(true);
     try {
       const selected = reviewCardText(card);
-      if (provider === "openai-api" && !window.confirm(text(
-        "Send only this card’s question and answer to OpenAI API? Charges may apply. No files or other cards are sent.",
-        "Να σταλούν μόνο η ερώτηση και η απάντηση αυτής της κάρτας στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνονται αρχεία ή άλλες κάρτες."))) return;
+      if (isDirectApiProvider(provider) && !window.confirm(text(
+        `Send only this card’s question and answer to ${apiName}? Charges may apply. No files or other cards are sent.`,
+        `Να σταλούν μόνο η ερώτηση και η απάντηση αυτής της κάρτας στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνονται αρχεία ή άλλες κάρτες.`))) return;
       if (provider === "chatgpt" && !window.confirm(text(
         "Send only this card’s question and answer to your connected ChatGPT account for an explanation? Nothing from other cards, files, or your progress is sent.",
         "Να σταλούν μόνο η ερώτηση και η απάντηση αυτής της κάρτας στο συνδεδεμένο ChatGPT για εξήγηση; Δεν στέλνονται άλλες κάρτες, αρχεία ή στοιχεία προόδου.",
@@ -97,8 +103,10 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
         setNotice(text("Cancelled. No card text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο της κάρτας."));
         return;
       }
-      const result = provider === "openai-api"
-        ? await openAiApiRequest<ChatGptPlanAnswer>("explain-review-card", { card: selected, language, model, confirmExternalRequest: true }, controller.signal)
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
+      const result = isDirectApiProvider(provider)
+        ? await directApiRequest<ChatGptPlanAnswer>(provider, "explain-review-card", { card: selected, language, model, confirmExternalRequest: true }, controller.signal)
         : provider === "chatgpt"
         ? await explainChatGptPlanReviewCard(selected, language, model, controller.signal)
         : await askLocalModel("ollama", { model, agent: false, passages: [], message:
@@ -121,6 +129,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     setSaving(true);
     try {
       const created = await saveReviewExplanation(card.id, revision, draft);
+      if (created) await output.copy(text("Review explanation", "Εξήγηση επανάληψης") + ": " + card.question.slice(0, 200), draft);
       setSaved(created ? draft : (await getReviewExplanation(card.id, revision)) ?? "");
       setDraft("");
     } catch {
@@ -137,8 +146,8 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
         <select value={provider} disabled={saving} onChange={(event) => selectProvider(event.currentTarget.value as Provider)}>
           <option value="">{text("Choose a provider (optional)", "Επίλεξε πάροχο (προαιρετικό)")}</option>
           <option value="ollama">{text("Ollama (local)", "Ollama (τοπικά)")}</option>
-          <option value="chatgpt">ChatGPT</option>
-          <option value="openai-api">OpenAI API</option>
+          {windowsCloudSupported && <option value="chatgpt">ChatGPT</option>}
+          {windowsCloudSupported && directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
         </select>
       </label>
       {models.length > 0 && <label>{text("Model for this review", "Μοντέλο για αυτή την επανάληψη")}
@@ -154,6 +163,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     {pending && <p role="status">{text("Creating explanation…", "Δημιουργία εξήγησης…")}</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {draft && <>
       <h3>{text("Draft explanation", "Πρόχειρη εξήγηση")}</h3>
       <p>{draft}</p>

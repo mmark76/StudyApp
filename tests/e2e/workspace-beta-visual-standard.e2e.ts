@@ -9,7 +9,7 @@ test("Workspace options use text labels with supporting descriptions", async ({ 
   await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
   await openAiOptions(page);
   const aiRows = page.locator(".workspace-beta-ai-option");
-  await expect(aiRows).toHaveCount(3);
+  await expect(aiRows).toHaveCount(13);
   const hierarchy = await aiRows.first().evaluate((element) => ({
     title: parseFloat(getComputedStyle(element.querySelector("strong")!).fontSize),
     description: parseFloat(getComputedStyle(element.querySelector("p")!).fontSize),

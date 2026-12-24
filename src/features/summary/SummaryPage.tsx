@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useSearchParams } from "react-router-dom";
+import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { getChatGptPlanModels, isStudyAppLocalEdition, summarizeCompleteDocumentParts, type ChatGptPlanModel } from "../../infrastructure/local-companion/localCompanionClient";
@@ -33,6 +34,7 @@ function openWorkspaceSetup(event: MouseEvent<HTMLAnchorElement>): void {
 
 export function SummaryPage() {
   const { language, text } = useLanguage();
+  const output = useStudyOutput("summaries");
   const [searchParams] = useSearchParams();
   const workspaceBeta = searchParams.get("workspace") === "beta" && !isWorkspaceSetupFrame();
   const { importedUnits, hasStoredContentError } = useStudyContent();
@@ -179,6 +181,8 @@ export function SummaryPage() {
     setError("");
     setStatus("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const generated = await generateCompleteSummary(prepared, async (phase, parts) =>
         (await summarizeCompleteDocumentParts(phase, parts, selectedModel, controller.signal)).answer,
       setProgress, DEFAULT_SUMMARY_LIMITS, controller.signal);
@@ -208,7 +212,8 @@ export function SummaryPage() {
     setBusy(true);
     setError("");
     try {
-      await saveSummary(currentDraft);
+      const saved = await saveSummary(currentDraft);
+      await output.copy(saved.title, formatSummary(currentDraft));
       lastSavedRef.current = signature;
       setStatus(text("Saved locally in Library → Summaries.", "Αποθηκεύτηκε τοπικά στη Βιβλιοθήκη → Περιλήψεις."));
     } catch (cause) {
@@ -311,6 +316,7 @@ export function SummaryPage() {
         <button className="button secondary" type="button" disabled={busy} onClick={downloadDraft}>{text("Download draft (.txt)", "Λήψη προχείρου (.txt)")}</button></div>
       {progress ? <p role="status">{progress.phase === "extract" ? text("Reading", "Ανάγνωση") : progress.phase === "summarize" ? text("Summarizing", "Σύνοψη") : text("Combining", "Σύνθεση")}: {progress.completed} / {progress.total}</p> : null}
       {status ? <p role="status">{status}</p> : null}{error ? <p role="alert">{error}</p> : null}
+      {output.notice}
     </section>
     {savedSummaries}
   </main>;

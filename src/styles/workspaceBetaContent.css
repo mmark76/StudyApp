@@ -525,11 +525,11 @@
   border: 1px solid #e2e1dc;
   border-radius: 0.42rem;
   box-shadow: none;
-  overflow-x: hidden;
+  overflow-x: auto;
 }
 
 .workspace-panel-embed-main .assistant-comparison-table {
-  min-width: 1080px;
+  min-width: 980px;
   width: 100%;
   table-layout: fixed;
 }

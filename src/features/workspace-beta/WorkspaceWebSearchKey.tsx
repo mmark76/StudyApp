@@ -95,8 +95,8 @@ export function WorkspaceWebSearchKey({ provider, ready, serverOnline, onVerifie
     event?.preventDefault();
     if (working.current || disabled) return;
     if (action === "remove" && !window.confirm(text(
-      `Remove the saved ${name} API key from this computer? If a Windows environment key is set, it will be used instead. This does not revoke the key at ${name}.`,
-      `Να αφαιρεθεί το αποθηκευμένο κλειδί ${name} από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον Windows, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο ${name}.`,
+      `Remove the saved ${name} API key from this computer? If an environment key is set, it will be used instead. This does not revoke the key at ${name}.`,
+      `Να αφαιρεθεί το αποθηκευμένο κλειδί ${name} από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο ${name}.`,
     ))) return;
     // No controlled React state, storage, hidden form value, or output of the
     // raw key. Clear the password input before awaiting the local request.
@@ -144,11 +144,11 @@ export function WorkspaceWebSearchKey({ provider, ready, serverOnline, onVerifie
     </div>
     {open && <form className="studyapp-talk-web-key-form" onSubmit={(event) => void change("save", event)} autoComplete="off">
       <small>{text(`One ${name} web-search key works with both Ollama and LM Studio.`, `Ένα κλειδί αναζήτησης ${name} λειτουργεί με Ollama και LM Studio.`)}</small>
-      <small>{text(`The key is protected for your Windows user and stays on this computer until used to search the web with ${name}’s online service.`,
-        `Το κλειδί προστατεύεται για τον χρήστη Windows και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία ${name}.`)}</small>
+      <small>{text(`The key is protected for your desktop user and stays on this computer until used to search the web with ${name}’s online service.`,
+        `Το κλειδί προστατεύεται για τον χρήστη αυτού του υπολογιστή και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία ${name}.`)}</small>
       {status?.stored && !status.configured && <small role="status">{text("The saved key is unavailable. Replace or remove it.", "Το αποθηκευμένο κλειδί δεν είναι διαθέσιμο. Αντικατάστησε ή αφαίρεσέ το.")}</small>}
       {status?.stored && status.configured && <small>{text("Saved key active. Paste a new key to replace it.", "Το αποθηκευμένο κλειδί είναι ενεργό. Επικόλλησε νέο κλειδί για αντικατάσταση.")}</small>}
-      {!status?.stored && status?.environment && <small>{text("Windows environment key active. Saving here overrides it.", "Ενεργό κλειδί περιβάλλοντος Windows. Η αποθήκευση εδώ έχει προτεραιότητα.")}</small>}
+      {!status?.stored && status?.environment && <small>{text("Environment key active. Saving here overrides it.", "Ενεργό κλειδί περιβάλλοντος. Η αποθήκευση εδώ έχει προτεραιότητα.")}</small>}
       <label>{text(`${name} web-search API key`, `Κλειδί API αναζήτησης ${name}`)}
         <input ref={input} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false}
           maxLength={MAX_OLLAMA_WEB_KEY_LENGTH} disabled={disabled || busy || status?.canStore === false} />
@@ -160,9 +160,9 @@ export function WorkspaceWebSearchKey({ provider, ready, serverOnline, onVerifie
         {status?.stored && <button className="button secondary" type="button" disabled={disabled || busy || status.canStore === false}
           onClick={() => void change("remove")}>{text("Remove saved key", "Αφαίρεση αποθηκευμένου κλειδιού")}</button>}
       </div>
-      {status?.canStore === false && <small>{text("Saving the key requires Windows Local.", "Η αποθήκευση απαιτεί το Windows Local.")}</small>}
-      <small>{text(`A saved key takes precedence over ${links.env}. Removing it restores the Windows environment key if one exists.`,
-        `Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του ${links.env}. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.`)}</small>
+      {status?.canStore === false && <small>{text("Saving the key requires an available desktop keyring (Windows DPAPI, Linux Secret Service or macOS Keychain).", "Η αποθήκευση απαιτεί διαθέσιμο keyring (Windows DPAPI, Linux Secret Service ή macOS Keychain).")}</small>}
+      <small>{text(`A saved key takes precedence over ${links.env}. Removing it restores the Environment key if one exists.`,
+        `Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του ${links.env}. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος, αν υπάρχει.`)}</small>
     </form>}
     {checkResult && <small role={checkResult.verified ? "status" : "alert"}>{checkResult.verified
       ? text("Connection verified by a test search.", "Η σύνδεση επιβεβαιώθηκε με δοκιμαστική αναζήτηση.")

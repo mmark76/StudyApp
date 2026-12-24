@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askChatGptPlan, askOpenAiApi, openAiApiRequest, streamLocalTalk, getChatGptPlanModels, getLocalModels, LocalCompanionError,
+import { askChatGptPlan, askDirectApi, directApiRequest, directApiProviders, directApiRecord, directApiProviderNames, isDirectApiProvider, directApiModelPreference, type DirectApiProvider, streamLocalTalk, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource, type WebSearchProvider, webSearchProviders, webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
@@ -9,7 +9,7 @@ import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
 
-export type StudyProvider = LocalRunner | "chatgpt" | "openai-api";
+export type StudyProvider = LocalRunner | "chatgpt" | DirectApiProvider;
 type Stage = "read" | "index" | "web" | "answer";
 type Turn = {
   question: string;
@@ -23,27 +23,36 @@ type Turn = {
   archiveId?: string;
 };
 
-export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "openai-api": "OpenAI API", "lm-studio": "LM Studio" };
+export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", ...directApiProviderNames, "lm-studio": "LM Studio" };
 
-export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null) {
+export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null, directApiSupported = false) {
   const { text } = useLanguage();
   const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
-  const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
-  const [apiConfigured, setApiConfigured] = useState<boolean | null>(null);
-  const [apiModels, setApiModels] = useState<ChatGptPlanModel[]>([]);
-  const activeApiModels = provider === "openai-api" ? apiModels : null;
+  const provider = (selectedProvider === "chatgpt" && !chatReady) || (isDirectApiProvider(selectedProvider) && !directApiSupported) ? "ollama" : selectedProvider;
+  const [apiConfiguration, setApiConfiguration] = useState<Record<DirectApiProvider, boolean | null>>(() => directApiRecord(() => null));
+  const [apiModelLists, setApiModelLists] = useState<Record<DirectApiProvider, ChatGptPlanModel[]>>(() => directApiRecord(() => []));
+  const apiConfigured = isDirectApiProvider(provider) ? apiConfiguration[provider] : null;
+  const activeApiModels = isDirectApiProvider(provider) ? apiModelLists[provider] : null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !directApiSupported) {
+      setApiConfiguration(directApiRecord(() => false));
+      setApiModelLists(directApiRecord(() => []));
+      return;
+    }
+    setApiConfiguration(directApiRecord(() => null));
     const controller = new AbortController();
-    void openAiApiRequest<{ configured: boolean }>("status", {}, controller.signal)
+    for (const api of directApiProviders) void directApiRequest<{ configured: boolean }>(api, "status", {}, controller.signal)
       .then(({ configured }) => {
-        if (controller.signal.aborted) return;
-        setApiConfigured(configured);
-        const previous = configured ? window.localStorage.getItem("studyapp.openai-api.model") : null;
-        if (previous) setApiModels((current) => current.length ? current : [{ slug: previous, displayName: previous }]);
+        if (controller.signal.aborted || typeof configured !== "boolean") return;
+        setApiConfiguration((current) => ({ ...current, [api]: configured }));
+        // Keep legacy OpenAI preference semantics; new providers require an
+        // explicit model check on each new session before becoming selectable.
+        const previous = api === "openai-api" && configured ? window.localStorage.getItem(directApiModelPreference(api)) : null;
+        if (previous) setApiModelLists((current) => current[api].length ? current :
+          { ...current, [api]: [{ slug: previous, displayName: previous }] });
       }).catch(() => {});
     return () => controller.abort();
-  }, [enabled]);
+  }, [enabled, directApiSupported]);
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
   const [model, setModel] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -59,13 +68,13 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   // Retain local key configuration when switching the Talk Bar to ChatGPT.
   // Status checks remain local; no online verification is performed.
   const [webKeyConfigured, setWebKeyConfigured] = useState<boolean | null>(null);
-  const webReady = provider !== "chatgpt" && provider !== "openai-api" && webKeyConfigured === true;
+  const webReady = provider !== "chatgpt" && !isDirectApiProvider(provider) && webKeyConfigured === true;
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const [provisional, setProvisional] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
-  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "openai-api": [], "lm-studio": [] });
+  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>(() => ({ ollama: [], chatgpt: [], ...directApiRecord<Turn[]>(() => []), "lm-studio": [] }));
   const [chatContextDecision, setChatContextDecision] = useState<{ connectionId: string; allowed: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   // Dedicated Summary input: it never flows into the general ChatGPT composer.
@@ -95,7 +104,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const cache: PdfIndexRef = useRef(null);
   const scope = `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}`;
   activeScope.current = scope;
-  const archive = useChatHistoryArchive(enabled && provider !== "openai-api", provider === "openai-api" ? "ollama" : provider, connectionId);
+  const archive = useChatHistoryArchive(enabled && !isDirectApiProvider(provider), isDirectApiProvider(provider) ? "ollama" : provider, connectionId);
   const [resumeScope, setResumeScope] = useState("");
   const [historyNotice, setHistoryNotice] = useState("");
   const resumeKey = archive ? scope + ":" + archive.generation : "";
@@ -137,7 +146,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
 
   function select(next: StudyProvider) {
-    if (next === "openai-api" && (!apiConfigured || !apiModels.length)) return;
+    if (isDirectApiProvider(next) && (!directApiSupported || !apiConfiguration[next] || !apiModelLists[next].length)) return;
     if (next === provider || (next === "chatgpt" && !chatReady)) return;
     cancel();
     setError("");
@@ -149,6 +158,10 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     cache.current = null;
     setWeb(false);
   }
+
+  useEffect(() => {
+    if (!directApiSupported) setProvider(current => isDirectApiProvider(current) ? "ollama" : current);
+  }, [directApiSupported]);
 
   useEffect(() => {
     if (!chatReady) setProvider((current) => current === "chatgpt" ? "ollama" : current);
@@ -166,8 +179,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setModels([]);
     setModel("");
     if (!enabled) { setWebKeyConfigured(null); return; }
-    if (provider === "openai-api") {
-      const previous = window.localStorage.getItem("studyapp.openai-api.model");
+    if (isDirectApiProvider(provider)) {
+      const previous = window.localStorage.getItem(directApiModelPreference(provider));
       setModels(activeApiModels ?? []);
       setModel(activeApiModels?.some((item) => item.slug === previous) ? previous ?? "" : "");
       setLoading(false);
@@ -236,13 +249,15 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setChatContextDecision({ connectionId, allowed: agreed });
   }
 
-  const sourceBlocked = provider === "openai-api" ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
+  const sourceBlocked = isDirectApiProvider(provider) ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
     if (request.current || loading || sourceBlocked || !model || !question) return;
-    if (provider === "openai-api" && !window.confirm(text(
-      "Send only this message to OpenAI API? Charges may apply. No files or previous messages will be sent.",
-      "Να σταλεί μόνο αυτό το μήνυμα στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα."))) return;
-    const webQuery = provider !== "openai-api" && provider !== "chatgpt" && web ? question : undefined;
+    if (isDirectApiProvider(provider) && !window.confirm(provider === "runpod-api" ? text(
+      "Send only this message to your configured RunPod endpoint? This may wake billable workers. No files or previous messages will be sent.",
+      "Να σταλεί μόνο αυτό το μήνυμα στο ρυθμισμένο RunPod endpoint σου; Μπορεί να ενεργοποιηθούν χρεώσιμοι workers. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα.") : text(
+      `Send only this message to ${providerNames[provider]}? Charges may apply. No files or previous messages will be sent.`,
+      `Να σταλεί μόνο αυτό το μήνυμα στο ${providerNames[provider]}; Ενδέχεται να υπάρξει χρέωση. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα.`))) return;
+    const webQuery = !isDirectApiProvider(provider) && provider !== "chatgpt" && web ? question : undefined;
     if (webQuery && (webQuery.length > 300 || !window.confirm(text(
       `Send this exact query to ${webSearchProviderNames[webProvider]}’s online search service?\n\n${webQuery}\n\nSelected files and conversation history are not sent to the search service. The answer uses your selected local model.`,
       `Αποστολή αυτού ακριβώς του ερωτήματος στη διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]};\n\n${webQuery}\n\nΤα επιλεγμένα αρχεία και το ιστορικό συνομιλίας δεν αποστέλλονται στην υπηρεσία αναζήτησης. Η απάντηση χρησιμοποιεί το επιλεγμένο τοπικό μοντέλο.`,
@@ -258,7 +273,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       // Snapshot storage preference at send time, even while the initial archive is loading.
       // A settings change invalidates this generation on the companion.
       let generationAtSend = archive?.generation;
-      if (provider !== "openai-api" && !generationAtSend && (provider === "chatgpt" || (!files.length && !web))) {
+      if (!isDirectApiProvider(provider) && !generationAtSend && (provider === "chatgpt" || (!files.length && !web))) {
         try {
           const settings = await getChatHistorySettings(AbortSignal.any([controller.signal, AbortSignal.timeout(1000)]));
           if (settings.enabled) generationAtSend = settings.generation;
@@ -280,8 +295,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           text("ChatGPT returned no answer.", "Το ChatGPT δεν επέστρεψε απάντηση."));
         turn = { question, answer: result.answer, sources: [], sampled: false, structured: false,
           contextEligible: true, connectionId: connectionId ?? undefined };
-      } else if (provider === "openai-api") {
-        const result = await askOpenAiApi(question, model, controller.signal);
+      } else if (isDirectApiProvider(provider)) {
+        const result = await askDirectApi(provider, question, model, controller.signal);
         turn = { question, answer: result.answer, sources: [], sampled: false, structured: false, contextEligible: false };
       } else {
         const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
@@ -314,7 +329,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (request.current !== controller || activeScope.current !== scope) return;
       const ordinary = turn.contextEligible && !turn.structured && !turn.sources.length
         && typeof turn.answer === "string" && Boolean(turn.answer.trim());
-      if (provider !== "openai-api" && archiveId && generationAtSend && ordinary) {
+      if (!isDirectApiProvider(provider) && archiveId && generationAtSend && ordinary) {
         turn = { ...turn, archiveId };
         void appendChatHistory(provider, connectionId, { id: archiveId, question: turn.question, answer: turn.answer }, generationAtSend)
           .then((result) => {
@@ -333,7 +348,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (failure instanceof LocalCompanionError && failure.code === "model_unavailable") {
         setError(text("Selected model is no longer available. Choose a model and try again.",
           "Το επιλεγμένο μοντέλο δεν είναι πλέον διαθέσιμο. Διάλεξε μοντέλο και δοκίμασε ξανά."));
-        if (provider !== "openai-api") setRefresh((value) => value + 1);
+        if (!isDirectApiProvider(provider)) setRefresh((value) => value + 1);
       } else {
         setError(failure instanceof Error ? failure.message : text("Could not complete the request.", "Το αίτημα δεν ολοκληρώθηκε."));
       }
@@ -348,13 +363,23 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   return {
     provider, select, composer, models, model, setModel: (value: string) => {
-      if (provider === "openai-api") window.localStorage.setItem("studyapp.openai-api.model", value);
+      if (isDirectApiProvider(provider)) window.localStorage.setItem(directApiModelPreference(provider), value);
       setModel(value);
     }, loading, error, pending, provisional, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    apiConfigured, apiModels, setApiModels: (items: ChatGptPlanModel[]) => { if (provider === "openai-api") cancel(); setApiModels(items); },
-    setApiConfigured: (configured: boolean) => { cancel(); window.localStorage.removeItem("studyapp.openai-api.model"); setApiConfigured(configured); setHistory((previous) => ({ ...previous, "openai-api": [] })); },
+    directApiSupported, apiConfigured, apiConfiguration, apiModelLists,
+    setApiModels: (api: DirectApiProvider, items: ChatGptPlanModel[]) => {
+      if (provider === api) cancel();
+      setApiModelLists(current => ({ ...current, [api]: items }));
+      if (!items.length) window.localStorage.removeItem(directApiModelPreference(api));
+    },
+    setApiConfigured: (api: DirectApiProvider, configured: boolean) => {
+      if (provider === api) cancel();
+      window.localStorage.removeItem(directApiModelPreference(api));
+      setApiConfiguration(current => ({ ...current, [api]: configured }));
+      setHistory(previous => ({ ...previous, [api]: [] }));
+    },
     chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, webProvider, selectWebProvider, updateWebReady,
   };
 }
