@@ -25,6 +25,7 @@ import studyapp_lm_study
 import studyapp_ollama
 import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
+from openai_direct import OpenAiDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -42,6 +43,7 @@ CALLBACK_PATH = "/auth/callback"
 CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
+OPENAI_API = OpenAiDirect()
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
@@ -208,6 +210,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
+            if path.startswith("/api/openai-api/"):
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                action = path.removeprefix("/api/openai-api/")
+                self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):
