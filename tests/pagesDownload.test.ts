@@ -32,6 +32,10 @@ describe("StudyApp download-only site", () => {
     expect(greek).toContain("Χρησιμοποιείς ήδη το StudyApp; Απαιτείται μία ενημέρωση");
     expect(greek).toContain("Μην αντικαταστήσεις ή διαγράψεις τον υπάρχοντα φάκελο.");
     expect(greek).toContain(`href="${browser_download_url}"`);
+    for (const html of [english, greek]) {
+      expect(html).toContain(`href="${setupUrl}.sha256" aria-label="Windows Setup SHA-256">SHA-256</a>`);
+      expect(html).toContain(`href="${browser_download_url}.sha256" aria-label="Windows ZIP SHA-256">SHA-256</a>`);
+    }
     expect(greek).not.toContain("__STUDYAPP_");
     expect(() => renderDownloadPage(template, release, "unknown")).toThrow();
   });

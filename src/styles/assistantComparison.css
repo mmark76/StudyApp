@@ -53,17 +53,32 @@
 .assistant-comparison-table thead th {
   background: var(--blue-100);
   color: var(--slate-700);
-  width: 17.2%;
 }
 
-.assistant-comparison-table thead th:first-child {
-  width: 14%;
+.assistant-comparison-parameter-column {
+  width: 16%;
+}
+
+.assistant-comparison-option-columns {
+  width: 21%;
+}
+
+.assistant-comparison-category-row th[scope="colgroup"] {
+  text-align: center;
+  font-size: 0.8rem;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--slate-300);
+}
+
+.assistant-comparison-table thead tr:last-child th:nth-child(4),
+.assistant-comparison-table tbody td:nth-child(5) {
+  border-inline-start: 1px solid var(--slate-300);
 }
 
 .assistant-comparison-table tbody th {
   color: var(--slate-700);
   font-weight: 700;
-  width: 14%;
+  width: 16%;
 }
 
 .assistant-comparison-table tbody tr:last-child th,

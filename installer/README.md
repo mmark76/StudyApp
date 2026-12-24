@@ -21,8 +21,12 @@ is a distribution boundary, not a way to make running code secret.
 - Python 3 for Windows with the py launcher is needed to start the application;
   the normal launcher prepares its environment. Optional Ollama and LM Studio
   remain separate applications. Neither Node.js nor Git is needed by users.
-- Start StudyApp with the existing batch file, or explicitly opt in to starting
-  it after successful installation. Keep the existing guarded stop file.
+- Setup creates **StudyApp** on the current Windows user's Desktop, pointing to
+  the existing installed start batch file. Open that shortcut to start StudyApp,
+  or explicitly opt in to starting it after installation. If the shortcut is
+  missing, choose the installation's parent in Setup and use **Create shortcut
+  for existing StudyApp** without reinstalling. An unrelated shortcut of the same
+  name is not replaced; the batch file remains available. Keep the guarded stop file.
 - Setup refuses an existing App folder, even if it is incomplete. It does not
   upgrade, overwrite or uninstall it. A new stage is extracted only from the
   embedded verified archive and moved into place without overwriting existing
@@ -44,7 +48,9 @@ for an installer obtained from an unverified source.
 `Verify-Installer.ps1` runs the compiled EXE in verification mode, constructs
 both language versions of the normal UI, installs into a temporary directory
 with a space in its name, checks every installed file byte-for-byte, verifies
-release metadata, verifies refusal to replace existing App and preservation
+release metadata, verifies the actual Windows desktop shortcut target and working directory in a
+fixture Desktop, recovery without reinstalling, collision preservation, refusal
+ to replace existing App and preservation
 of sibling history/data. It tests blocked junction paths, traversal, case
 duplicates and incomplete archives. No browser, local AI or ChatGPT account
 is contacted by these tests. Interaction with a real user's Windows setup

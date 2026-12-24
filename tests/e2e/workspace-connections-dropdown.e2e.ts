@@ -39,10 +39,20 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     const panel = header.getByRole("region", { name: "Connection status and controls" });
     await expect(panel).toBeVisible();
     const previousKeyChecks = keyStatusCalls;
-    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "ChatGPT · Connected", "Web search · Key configured"]) {
+    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "Sign in with ChatGPT · Connected", "Web search · Key configured"]) {
       await expect(panel.getByRole("button", { name, exact: true })).toBeVisible();
     }
     await expect(panel.getByRole("button", { name: /^OpenAI API ·/ })).toBeVisible();
+    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "Sign in with ChatGPT · Connected"]) {
+      await expect(panel.getByRole("button", { name, exact: true }).locator(".studyapp-feature-beta")).toHaveCount(0);
+    }
+    await expect(panel.getByRole("button", { name: /^Web search ·/ }).locator(".studyapp-feature-beta")).toHaveText("BETA");
+    await expect(panel.getByRole("button", { name: /^OpenAI API ·/ }).locator(".studyapp-feature-beta")).toHaveText("BETA");
+    await expect(panel.getByRole("button", { name: /^OpenAI API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Usage charges");
+    await expect(panel.getByRole("button", { name: /^Gemini API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Region / billing");
+    await expect(panel.getByRole("button", { name: /^Qwen API ·/ }).locator(".studyapp-connection-cost")).toHaveText("Trial quota");
+    await expect(panel.getByRole("button", { name: /^Ollama ·/ }).locator(".studyapp-connection-cost")).toHaveText("No API fee");
+    await expect(panel.getByRole("button", { name: /^Web search ·/ }).locator(".studyapp-connection-cost")).toHaveText("Plan dependent");
     await expect(panel.getByRole("button", { name: "LM Studio · Unavailable", exact: true }).locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.x).toBeGreaterThanOrEqual(0);
@@ -59,6 +69,8 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
 
     const talk = page.locator(".workspace-beta-talk-bar");
     const checkbox = talk.getByRole("checkbox", { name: "Search web" });
+    await expect(talk.locator(".studyapp-talk-web-toggle .studyapp-feature-beta")).toHaveText("BETA");
+    await expect(talk.getByLabel("AI provider").locator('option[value="openai-api"]')).toHaveText("OpenAI API · BETA");
     const composer = talk.getByRole("textbox", { name: "Talk Bar" });
     const query = talk.getByRole("searchbox");
     await expect(checkbox).toBeEnabled();

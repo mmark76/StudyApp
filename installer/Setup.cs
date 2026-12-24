@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -180,6 +181,113 @@ internal static class Setup
         return target;
     }
 
+    private static void RequireNormalFile(string path)
+    {
+        FileAttributes? attrs = Attributes(path);
+        if (!attrs.HasValue || (attrs.Value & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new IOException("Setup requires a normal file: " + path);
+    }
+
+    private static string ExistingApp(string parent)
+    {
+        if (String.IsNullOrWhiteSpace(parent) || !Regex.IsMatch(parent, @"\A(?:[A-Za-z]:[\\/]|\\\\)"))
+            throw new IOException(Text("Choose an existing absolute parent folder.", "Επίλεξε έναν υπάρχοντα απόλυτο φάκελο."));
+        string root = Path.Combine(Path.GetFullPath(parent), "StudyApp");
+        string target = Path.Combine(root, "App");
+        RequireNormalDirectory(root);
+        RequireNormalDirectory(target);
+        foreach (string file in new [] { Launcher, "RELEASE.txt", "dist/index.html", "local-companion/launch_managed.py" })
+            RequireNormalFile(Path.Combine(target, file));
+        RequireNormalDirectory(Path.Combine(target, "dist"));
+        RequireNormalDirectory(Path.Combine(target, "local-companion"));
+        string metadata = File.ReadAllText(Path.Combine(target, "RELEASE.txt"));
+        if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
+            !Regex.IsMatch(metadata, @"(?m)^version=(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\r?$"))
+            throw new IOException(Text("The selected folder is not a recognized StudyApp installation.", "Ο φάκελος δεν είναι αναγνωρισμένη εγκατάσταση StudyApp."));
+        return target;
+    }
+
+    // Use the built-in Windows Shell shortcut mechanism, not a copied launcher
+    // or a new installation. The installed launcher stays at its stable path.
+    private static object ComCall(object instance, string name, BindingFlags flags, params object[] args)
+    {
+        return instance.GetType().InvokeMember(name, flags, null, instance, args);
+    }
+
+    private static void ReleaseCom(object instance)
+    {
+        if (instance != null && Marshal.IsComObject(instance)) Marshal.FinalReleaseComObject(instance);
+    }
+
+    private static bool SameShortcut(object shell, string path, string launcher, string target)
+    {
+        RequireNormalFile(path);
+        object shortcut = null;
+        try
+        {
+            shortcut = ComCall(shell, "CreateShortcut", BindingFlags.InvokeMethod, path);
+            return String.Equals((string)ComCall(shortcut, "TargetPath", BindingFlags.GetProperty), launcher, StringComparison.OrdinalIgnoreCase)
+                && String.Equals((string)ComCall(shortcut, "WorkingDirectory", BindingFlags.GetProperty), target, StringComparison.OrdinalIgnoreCase)
+                && String.IsNullOrEmpty((string)ComCall(shortcut, "Arguments", BindingFlags.GetProperty));
+        }
+        finally { ReleaseCom(shortcut); }
+    }
+
+    private static void CreateDesktopShortcut(string target, string desktop)
+    {
+        if (String.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
+            throw new IOException(Text("The Windows desktop folder is unavailable.", "Ο φάκελος επιφάνειας εργασίας δεν είναι διαθέσιμος."));
+        string launcher = Path.Combine(target, Launcher);
+        RequireNormalFile(launcher);
+        string destination = Path.Combine(desktop, "StudyApp.lnk");
+        string stage = Path.Combine(desktop, ".studyapp-shortcut-" + Guid.NewGuid().ToString("N"));
+        string temp = Path.Combine(stage, "StudyApp.lnk");
+        object shell = null;
+        object shortcut = null;
+        bool createdTemp = false;
+        try
+        {
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) throw new IOException("Windows Shell shortcuts are unavailable.");
+            shell = Activator.CreateInstance(shellType);
+            if (Attributes(destination).HasValue)
+            {
+                if (SameShortcut(shell, destination, launcher, target)) return;
+                throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
+            }
+            if (Attributes(stage).HasValue) throw new IOException("Shortcut staging directory exists.");
+            Directory.CreateDirectory(stage);
+            RequireNormalDirectory(stage);
+            createdTemp = true;
+            shortcut = ComCall(shell, "CreateShortcut", BindingFlags.InvokeMethod, temp);
+            ComCall(shortcut, "TargetPath", BindingFlags.SetProperty, launcher);
+            ComCall(shortcut, "WorkingDirectory", BindingFlags.SetProperty, target);
+            ComCall(shortcut, "Description", BindingFlags.SetProperty, "StudyApp Local");
+            ComCall(shortcut, "Save", BindingFlags.InvokeMethod);
+            ReleaseCom(shortcut);
+            shortcut = null;
+            if (!SameShortcut(shell, temp, launcher, target))
+                throw new IOException("Windows did not save the requested shortcut.");
+            File.Move(temp, destination); // Never replace a competing desktop file.
+        }
+        finally
+        {
+            ReleaseCom(shortcut);
+            ReleaseCom(shell);
+            if (createdTemp)
+            {
+                RequireNormalDirectory(stage);
+                if (File.Exists(temp)) File.Delete(temp);
+                Directory.Delete(stage, false);
+            }
+        }
+    }
+
+    private static string DesktopFolder()
+    {
+        return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    }
+
     private static void ShowError(string message)
     {
         MessageBox.Show(message, Text("StudyApp Setup", "Εγκατάσταση StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -194,14 +302,14 @@ internal static class Setup
             form.FormBorderStyle = FormBorderStyle.FixedDialog;
             form.MaximizeBox = false;
             form.MinimizeBox = false;
-            form.ClientSize = new Size(620, 420);
+            form.ClientSize = new Size(620, 460);
             form.AutoScaleMode = AutoScaleMode.Font;
             form.Font = new Font("Segoe UI", 9);
             Label title = new Label { Text = Text("Install StudyApp for Windows", "Εγκατάσταση StudyApp για Windows"), Font = new Font("Segoe UI", 15, FontStyle.Bold) };
             title.SetBounds(24, 20, 572, 36);
             form.Controls.Add(title);
-            Label description = new Label { Text = Text("Choose the parent folder. Setup creates StudyApp\\App and leaves other files and existing installations untouched.",
-                "Επίλεξε τον γονικό φάκελο. Η εγκατάσταση δημιουργεί StudyApp\\App χωρίς να πειράζει άλλα αρχεία ή υπάρχουσες εγκαταστάσεις.") };
+            Label description = new Label { Text = Text("Choose the parent folder. Setup creates StudyApp\\App and a desktop shortcut, without replacing existing files.",
+                "Επίλεξε τον γονικό φάκελο. Η εγκατάσταση δημιουργεί StudyApp\\App και συντόμευση στην επιφάνεια εργασίας, χωρίς αντικατάσταση αρχείων.") };
             description.SetBounds(24, 65, 572, 50);
             form.Controls.Add(description);
             TextBox path = new TextBox { Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
@@ -239,15 +347,37 @@ internal static class Setup
             launch.SetBounds(24, 312, 572, 30);
             form.Controls.Add(launch);
             Button install = new Button { Text = Text("Install", "Εγκατάσταση") };
-            install.SetBounds(346, 365, 118, 34);
+            install.SetBounds(346, 405, 118, 34);
             Button cancel = new Button { Text = Text("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel };
-            cancel.SetBounds(472, 365, 124, 34);
+            cancel.SetBounds(472, 405, 124, 34);
+            Button existingShortcut = new Button { Text = Text("Create shortcut for existing StudyApp", "Συντόμευση υπάρχοντος StudyApp") };
+            existingShortcut.SetBounds(24, 350, 572, 34);
+            existingShortcut.Click += delegate {
+                try
+                {
+                    CreateDesktopShortcut(ExistingApp(path.Text.Trim()), DesktopFolder());
+                    MessageBox.Show(form, Text("StudyApp shortcut is ready on your desktop.", "Η συντόμευση StudyApp είναι έτοιμη στην επιφάνεια εργασίας."),
+                        Text("StudyApp", "StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex) { ShowError(ex.Message); }
+            };
+            form.Controls.Add(existingShortcut);
             install.Click += delegate {
                 install.Enabled = false;
                 string result;
                 try { result = Install(path.Text.Trim()); }
                 catch (Exception ex) { ShowError(ex.Message); install.Enabled = true; return; }
-                MessageBox.Show(form, Text("Installed in:\n", "Εγκαταστάθηκε στον φάκελο:\n") + result + Text("\n\nOpen Start StudyApp Local.bat to start.", "\n\nΆνοιξε το Start StudyApp Local.bat για εκκίνηση."),
+                string shortcutMessage;
+                try
+                {
+                    CreateDesktopShortcut(result, DesktopFolder());
+                    shortcutMessage = Text("\n\nOpen StudyApp on your desktop to start.", "\n\nΆνοιξε το StudyApp από την επιφάνεια εργασίας.");
+                }
+                catch (Exception ex)
+                {
+                    shortcutMessage = Text("\n\nDesktop shortcut was not created. Open Start StudyApp Local.bat to start.\n", "\n\nΔεν δημιουργήθηκε συντόμευση. Άνοιξε το Start StudyApp Local.bat για εκκίνηση.\n") + ex.Message;
+                }
+                MessageBox.Show(form, Text("Installed in:\n", "Εγκαταστάθηκε στον φάκελο:\n") + result + shortcutMessage,
                     Text("Installation complete", "Ολοκλήρωση εγκατάστασης"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 if (launch.Checked)
                 {
@@ -262,7 +392,7 @@ internal static class Setup
             form.AcceptButton = install;
             form.CancelButton = cancel;
             if (verify)
-                return form.Controls.Count == 10 && form.AcceptButton == install && form.CancelButton == cancel && !launch.Checked ? 0 : 1;
+                return form.Controls.Count == 11 && form.AcceptButton == install && form.CancelButton == cancel && !launch.Checked && form.Controls.Contains(existingShortcut) ? 0 : 1;
             return form.ShowDialog() == DialogResult.OK ? 0 : 2;
         }
     }
@@ -276,6 +406,14 @@ internal static class Setup
             if (args.Length == 2 && args[0] == "--verify-dir")
             {
                 Install(args[1]); return 0;
+            }
+            if (args.Length == 3 && args[0] == "--verify-install-shortcut")
+            {
+                CreateDesktopShortcut(Install(args[1]), args[2]); return 0;
+            }
+            if (args.Length == 3 && args[0] == "--verify-shortcut")
+            {
+                CreateDesktopShortcut(ExistingApp(args[1]), args[2]); return 0;
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

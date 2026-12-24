@@ -45,6 +45,7 @@ test("quick Learning Goals reuses a selected file and sends ChatGPT excerpts onl
   const quiz = toolDialog.getByRole("region", { name: "AI learning goals", exact: true });
   await expect(quiz.getByText("Learning goals source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create learning goals with AI" });
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Send 1 readable excerpts");
     expect(dialog.message()).toContain("biology.txt");

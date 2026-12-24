@@ -44,6 +44,7 @@ test("quick Key Points reuses a selected file and sends ChatGPT excerpts only on
   const keyPoints = toolDialog.getByRole("region", { name: "AI key points", exact: true });
   await expect(keyPoints.getByText("Key points source: geometry.txt")).toBeVisible();
   const create = keyPoints.getByRole("button", { name: "Create key points with AI" });
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Send 1 readable excerpts");
     expect(dialog.message()).toContain("geometry.txt");

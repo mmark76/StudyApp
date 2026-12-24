@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
@@ -50,6 +51,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("study-roadmaps");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
@@ -173,8 +175,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       {aiAvailable && <>
       <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
-      <button className="button secondary" type="button" disabled={!ready || pending || writing}
-        onClick={() => void generate()}>{text("Create a Study Roadmap", "Φτιάξε χάρτη μελέτης")}</button>
+      <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || pending || writing}
+        onClick={() => void generate()}>{text("Create a Study Roadmap", "Φτιάξε χάρτη μελέτης")}<FeatureBetaBadge /></button>
       <p>{text("Uses up to three readable excerpts, not a full scan. ChatGPT sends them only if you confirm.",
         "Χρησιμοποιεί έως τρία αναγνώσιμα αποσπάσματα, όχι πλήρη σάρωση. Το ChatGPT τα λαμβάνει μόνο αν επιβεβαιώσεις.")}</p>
       </>}
@@ -182,8 +184,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     {mode === "ai" && <>
       <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
-      {!pending && !draft && <button className="button secondary" type="button" disabled={!ready || writing}
-        onClick={() => void generate()}>{text("Retry roadmap", "Επανάληψη δημιουργίας χάρτη")}</button>}
+      {!pending && !draft && <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || writing}
+        onClick={() => void generate()}>{text("Retry roadmap", "Επανάληψη δημιουργίας χάρτη")}<FeatureBetaBadge /></button>}
       {pending && <button className="button secondary" type="button" onClick={() => {
         active.current?.abort(); active.current = null; setPending(false);
         setMessage(text("Cancelled. No draft was saved.", "Ακυρώθηκε. Δεν αποθηκεύτηκε προσχέδιο."));

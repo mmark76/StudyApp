@@ -44,6 +44,7 @@ test("quick Quiz reuses a selected file and sends ChatGPT excerpts only on confi
   const quiz = toolDialog.getByRole("region", { name: "AI quiz", exact: true });
   await expect(quiz.getByText("Quiz source: biology.txt")).toBeVisible();
   const create = quiz.getByRole("button", { name: "Create quiz with AI" });
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Send 1 readable excerpts");
     expect(dialog.message()).toContain("biology.txt");

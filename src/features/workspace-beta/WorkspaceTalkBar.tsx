@@ -4,6 +4,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { providerNames, type LocalStudyTalk, type StudyProvider } from "./useLocalStudyTalk";
 import { webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 import "./workspaceTalkHelp.css";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 
 export type TalkDestination = "library" | "progress" | "flashcards" | "review" | "quiz" | "add-material";
 
@@ -34,6 +35,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   showAnswers?: () => void;
 }) {
   const { text } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const [command, setCommand] = useState("");
   const [unknown, setUnknown] = useState(false);
   const [height, setHeight] = useState(minimumHeight);
@@ -145,7 +147,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               rows={1}
               value={draft}
             />
-            {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} value={provider} onChange={(event) => {
+            {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} aria-description={isDirectApiProvider(provider) ? betaDescription : undefined} value={provider} onChange={(event) => {
               const next = event.currentTarget.value;
               if (next === "ollama" || next === "chatgpt" || isDirectApiProvider(next) || next === "lm-studio") {
                 talk.select(next);
@@ -154,7 +156,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             }}>
               <option value="ollama">Ollama</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
-              {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]}</option>)}
+              {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]} · BETA</option>)}
               <option value="lm-studio">LM Studio</option>
             </select>}
             <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : text("Run command", "Εκτέλεση εντολής")}
@@ -174,10 +176,10 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
             {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
-              <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
+              <input type="checkbox" aria-description={betaDescription} aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
-              {text("Search web", "Αναζήτηση στον ιστό")}
+              {text("Search web", "Αναζήτηση στον ιστό")}<FeatureBetaBadge />
             </label>}
             {provider !== "chatgpt" && !isDirectApiProvider(provider) && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
