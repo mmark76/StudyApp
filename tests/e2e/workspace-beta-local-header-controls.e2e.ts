@@ -245,5 +245,15 @@ test("selected unavailable local providers offer direct header recovery without 
   await expect(page.getByRole("button", { name: "Ollama · No models" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(quick).toHaveCount(0);
+  models = null;
+  await page.getByLabel("AI provider").selectOption("lm-studio");
+  await openConnections(page);
+  await page.getByRole("button", { name: /^LM Studio ·/ }).click();
+  await page.getByRole("region", { name: "LM Studio", exact: true }).getByRole("button", { name: "Check connection" }).click();
+  await expect(page.getByRole("button", { name: "LM Studio · Unavailable" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(quick).toHaveText("LM Studio start help");
+  await quick.click();
+  await expect(page.getByRole("region", { name: "LM Studio", exact: true })).toContainText("start the server on port 1234");
   expect(actions).toEqual(["start"]);
 });
