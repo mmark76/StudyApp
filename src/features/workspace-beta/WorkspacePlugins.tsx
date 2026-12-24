@@ -104,10 +104,10 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     const state = !serverConfirmed ? text("Unconfirmed", "Ανεπιβεβαίωτο")
       : status.state === "checking" ? text("Checking…", "Έλεγχος…")
       : status.state === "available" ? text("Available", "Διαθέσιμο")
-      : status.state === "empty" ? text("No models", "Χωρίς μοντέλα")
       : text("Unavailable", "Μη διαθέσιμο");
     return <PluginDisclosure {...disclosure(id)} label={label} status={state} active={serverConfirmed && status.state === "available"}>
       <span className="workspace-plugin-kind">{text("External application", "Εξωτερική εφαρμογή")}</span>
+      {serverConfirmed && status.state === "empty" && <p>{text("No models", "Χωρίς μοντέλα")}</p>}
       <p>{id === "ollama" ? text("Start Ollama locally with cloud inference off; install a chat model.", "Εκκίνησε το Ollama τοπικά χωρίς cloud και εγκατάστησε μοντέλο συνομιλίας.")
         : text("Start the local server and load a chat model. Disconnect LM Link for fully local processing.", "Εκκίνησε τον τοπικό server και φόρτωσε μοντέλο συνομιλίας. Αποσύνδεσε το LM Link για τοπική επεξεργασία.")}</p>
       <div className="workspace-plugin-actions">
@@ -118,18 +118,22 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     </PluginDisclosure>;
   }
 
-  const writerStatus = !windowsFeatures ? text("Windows only", "Μόνο Windows") : !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
-    : busy === "checking" ? text("Checking installer…", "Έλεγχος εγκαταστάτη…")
-    : busy === "installing" ? text("Verifying installer…", "Επαλήθευση εγκαταστάτη…")
+  const writerAvailable = windowsFeatures && writerEnabled && serverConfirmed && folderState === "valid" && !busy;
+  const writerStatus = !windowsFeatures ? text("Unavailable", "Μη διαθέσιμο") : !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
+    : busy || (savedFolder && folderState === "checking" && serverConfirmed) ? text("Checking…", "Έλεγχος…")
+    : writerAvailable ? text("Available", "Διαθέσιμο")
+    : !savedFolder ? text("Unavailable", "Μη διαθέσιμο")
+    : text("Unconfirmed", "Ανεπιβεβαίωτο");
+  const writerFolderDetail = !savedFolder ? text("Not configured", "Χωρίς ρύθμιση")
+    : !serverConfirmed ? text("Folder unconfirmed", "Ανεπιβεβαίωτος φάκελος")
     : folderState === "valid" ? text("Folder verified", "Επαληθευμένος φάκελος")
-    : !savedFolder ? text("Not configured", "Χωρίς ρύθμιση")
     : folderState === "checking" ? text("Checking folder…", "Έλεγχος φακέλου…")
     : text("Folder unconfirmed", "Ανεπιβεβαίωτος φάκελος");
 
   return <section className="workspace-plugins" aria-label={text("Optional plugins", "Προαιρετικά πρόσθετα")}>
     <p>{text("Choose only what you need. Nothing is installed automatically.", "Επίλεξε μόνο ό,τι χρειάζεσαι. Τίποτα δεν εγκαθίσταται αυτόματα.")}</p>
     <p role="status">{preferenceMessage}</p>
-    <PluginDisclosure {...disclosure("writer")} label="Writer & Translator" status={writerStatus} active={windowsFeatures && writerEnabled && folderState === "valid" && !busy}>
+    <PluginDisclosure {...disclosure("writer")} label="Writer & Translator" status={writerStatus} active={writerAvailable}>
       {!windowsFeatures ? <p>{text("Writer is currently available only on Windows.", "Ο Writer είναι προς το παρόν διαθέσιμος μόνο στα Windows.")}</p> : <>
       <span className="workspace-plugin-kind">{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")}</span>
       <p>{text("Write and translate locally. Disable hides the shortcut and keeps your installation and files.", "Σύνταξη και μετάφραση τοπικά. Η απενεργοποίηση κρύβει τη συντόμευση και διατηρεί την εγκατάσταση και τα αρχεία.")}</p>
@@ -142,6 +146,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
       {release && <p>{text("Official release and checksum verified. The unsigned installer opens normally; installation is not automatic.", "Η επίσημη έκδοση και το checksum επαληθεύτηκαν. Ο μη υπογεγραμμένος εγκαταστάτης ανοίγει κανονικά· η εγκατάσταση δεν γίνεται αυτόματα.")}</p>}
       <p role="status">{busy === "checking" ? text("Checking official releases and checksum…", "Έλεγχος επίσημων εκδόσεων και checksum…")
         : busy === "installing" ? text("Downloading and verifying the installer…", "Λήψη και επαλήθευση εγκαταστάτη…") : message}</p>
+      {writerEnabled && <p>{writerFolderDetail}</p>}
       {writerEnabled && <div className="workspace-plugin-folder">
         <label htmlFor="writer-plugin-folder">{text("Trusted Writer folder", "Έμπιστος φάκελος Writer")}</label>
         <input id="writer-plugin-folder" value={folder} onChange={(event) => setFolder(event.target.value)} />
@@ -150,7 +155,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
       <p>{text("Remove via Writer’s uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Αφαίρεση μέσω απεγκατάστασης Writer (αν υπάρχει) ή ρυθμίσεων Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
       </>}
     </PluginDisclosure>
-    <PluginDisclosure {...disclosure("pdf-split")} label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")} status={pdfEnabled ? text("Enabled", "Ενεργοποιημένο") : text("Disabled", "Απενεργοποιημένο")} active={pdfEnabled}>
+    <PluginDisclosure {...disclosure("pdf-split")} label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")} status={pdfEnabled ? text("Available", "Διαθέσιμο") : text("Disabled", "Απενεργοποιημένο")} active={pdfEnabled}>
       <span className="workspace-plugin-kind">{text("Bundled plugin", "Ενσωματωμένο πρόσθετο")}</span>
       <p>{text("Split PDFs locally, without installation. Disable keeps existing PDFs and split files.", "Χωρισμός PDF τοπικά, χωρίς εγκατάσταση. Η απενεργοποίηση διατηρεί τα PDF και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
