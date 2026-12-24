@@ -65,7 +65,7 @@ test("AI Studio and tool controls remain contained at desktop width", async ({ p
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/workspace-beta");
   await openAiOptions(page);
-  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(5);
+  await expect(page.locator(".workspace-beta-ai-option")).toHaveCount(12);
   await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openTools(page);
   await expect(page.locator(".workspace-beta-tools-grid > button")).toHaveCount(11);

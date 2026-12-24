@@ -4,7 +4,7 @@ import { webTest, openAiOptions } from "./workspace-dashboard";
 for (const [edition, test] of [["local", localTest], ["web", webTest]] as const) {
   for (const language of ["en", "el"] as const) {
     for (const width of [1440, 390]) {
-      test(`AI options compare seven real providers: ${edition} ${language} ${width}`, async ({ page }) => {
+      test(`AI options compare fourteen AI options by connection type: ${edition} ${language} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript(({ language, width }) => {
           localStorage.setItem("studyapp.language.v1", language);
@@ -18,12 +18,17 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
         const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
         const table = frame.getByRole("table", { name: language === "en" ? "Comparison of StudyApp AI options" : "Σύγκριση επιλογών AI του StudyApp" });
         await expect(table).toBeVisible();
-        await expect(table.getByRole("columnheader")).toHaveCount(8);
-        for (const provider of ["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Ollama", "LM Studio"]) {
+        await expect(table.getByRole("columnheader")).toHaveCount(6);
+        for (const provider of ["Custom GPT / Plugin", "Sign in with ChatGPT", "Ollama", "LM Studio"]) {
           await expect(table.getByRole("columnheader", { name: new RegExp(provider.replace("/", "\\/"), "u") })).toBeVisible();
         }
+        const directProviders = frame.getByRole("region", { name: language === "en" ? "Direct cloud API providers (10)" : "Απευθείας πάροχοι cloud API (10)" });
+        await expect(directProviders.getByRole("listitem")).toHaveCount(10);
+        for (const provider of ["OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API"]) {
+          await expect(directProviders.getByText(provider, { exact: false }).first()).toBeVisible();
+        }
         await expect(table.getByText(language === "en" ? "Coming soon" : "Σύντομα", { exact: true })).toHaveCount(0);
-        await expect(table.getByText(language === "en" ? "Windows Local only" : "Μόνο Windows Local", { exact: true })).toHaveCount(edition === "web" ? 6 : 0);
+        await expect(table.getByText(language === "en" ? "Windows Local only" : "Μόνο Windows Local", { exact: true })).toHaveCount(edition === "web" ? 4 : 0);
         await expect(table.getByText(language === "en" ? /not the original PDF/u : /όχι το πρωτότυπο PDF/u).first()).toBeVisible();
         await expect(table.getByText(language === "en" ? /billed separately from ChatGPT Plus/u : /χωριστά από το ChatGPT Plus/u)).toBeVisible();
         const scroller = frame.getByRole("region", { name: language === "en" ? "Scrollable comparison table" : "Πίνακας σύγκρισης με κύλιση" });

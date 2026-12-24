@@ -675,11 +675,32 @@ export async function streamLocalTalk(
   }
 }
 
-export const directApiProviders = ["openai-api", "claude-api", "gemini-api"] as const;
+// Fixed provider IDs and official setup links. No caller-supplied cloud endpoint.
+export const directApiProviders = ["openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api", "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api"] as const;
 export type DirectApiProvider = typeof directApiProviders[number];
-export const directApiProviderNames: Record<DirectApiProvider, string> = {
-  "openai-api": "OpenAI API", "claude-api": "Claude API", "gemini-api": "Gemini API",
+type ProviderMetadata = {
+  label: string;
+  company: string;
+  keys: string;
+  pricing: string;
+  discovery: "account" | "catalog";
 };
+export const directApiProviderMetadata: Readonly<Record<DirectApiProvider, ProviderMetadata>> = {
+  "openai-api": { label: "OpenAI API", company: "OpenAI", keys: "https://platform.openai.com/api-keys", pricing: "https://openai.com/api/pricing/", discovery: "account" },
+  "claude-api": { label: "Claude API", company: "Anthropic", keys: "https://platform.claude.com/settings/keys", pricing: "https://platform.claude.com/docs/en/about-claude/pricing", discovery: "account" },
+  "gemini-api": { label: "Gemini API", company: "Google", keys: "https://aistudio.google.com/apikey", pricing: "https://ai.google.dev/gemini-api/docs/pricing", discovery: "account" },
+  "grok-api": { label: "Grok API", company: "xAI", keys: "https://docs.grok.com/developers/quickstart", pricing: "https://docs.grok.com/developers/models", discovery: "account" },
+  "deepseek-api": { label: "DeepSeek API", company: "DeepSeek", keys: "https://platform.deepseek.com/api_keys", pricing: "https://api-docs.deepseek.com/quick_start/pricing/", discovery: "account" },
+  "qwen-api": { label: "Qwen API", company: "Alibaba Cloud", keys: "https://www.alibabacloud.com/help/en/model-studio/get-api-key", pricing: "https://www.alibabacloud.com/help/en/model-studio/model-pricing", discovery: "catalog" },
+  "kimi-api": { label: "Kimi API", company: "Moonshot AI", keys: "https://platform.kimi.ai/docs/get-your-api-key", pricing: "https://platform.kimi.ai/docs/pricing/chat", discovery: "catalog" },
+  "mistral-api": { label: "Mistral API", company: "Mistral AI", keys: "https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key", pricing: "https://docs.mistral.ai/inference/pricing", discovery: "account" },
+  "minimax-api": { label: "MiniMax API", company: "MiniMax", keys: "https://platform.minimax.io/docs/api-reference/text-openai-api", pricing: "https://platform.minimax.io/docs/api-reference/api-overview", discovery: "catalog" },
+  "glm-api": { label: "GLM API", company: "Z.ai", keys: "https://docs.z.ai/guides/overview/quick-start", pricing: "https://docs.z.ai/guides/llm/glm-5.4", discovery: "catalog" },
+};
+export function directApiRecord<T>(factory: (provider: DirectApiProvider) => T): Record<DirectApiProvider, T> {
+  return Object.fromEntries(directApiProviders.map(provider => [provider, factory(provider)])) as Record<DirectApiProvider, T>;
+}
+export const directApiProviderNames = directApiRecord(provider => directApiProviderMetadata[provider].label);
 export function isDirectApiProvider(value: unknown): value is DirectApiProvider {
   return typeof value === "string" && directApiProviders.includes(value as DirectApiProvider);
 }

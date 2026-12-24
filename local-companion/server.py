@@ -29,6 +29,7 @@ from local_model import LocalModelError, embeddings, lm_studio_reply
 from openai_direct import OpenAiDirect
 from claude_direct import ClaudeDirect
 from gemini_direct import GeminiDirect
+from compatible_cloud_direct import CompatibleCloudDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -49,6 +50,19 @@ CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 OPENAI_API = OpenAiDirect()
 CLAUDE_API = ClaudeDirect()
 GEMINI_API = GeminiDirect()
+# Fixed allowlist. Each adapter owns its own protected current-user key and endpoint.
+DIRECT_APIS = {
+    "openai-api": (OPENAI_API, "OpenAI API"),
+    "claude-api": (CLAUDE_API, "Claude API"),
+    "gemini-api": (GEMINI_API, "Gemini API"),
+    **{f"{provider}-api": (CompatibleCloudDirect(provider), label)
+       for provider, label in (
+           ("grok", "Grok API"), ("deepseek", "DeepSeek API"), ("qwen", "Qwen API"),
+           ("kimi", "Kimi API"), ("mistral", "Mistral API"),
+           ("minimax", "MiniMax API"), ("glm", "GLM API")
+       )},
+}
+DIRECT_API_PREFIXES = tuple(f"/api/{provider}/" for provider in DIRECT_APIS)
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
@@ -232,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     local_stream.serve(self, run_id, path.split("/")[3], body)
                 return
-            if path.startswith(("/api/openai-api/", "/api/claude-api/", "/api/gemini-api/")):
+            if path.startswith(DIRECT_API_PREFIXES):
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"
                         or self.headers.get_content_type() != "application/json"):
@@ -240,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 provider = path.split("/")[2]
                 action = path.removeprefix(f"/api/{provider}/")
-                adapter, label = {"openai-api": (OPENAI_API, "OpenAI API"), "claude-api": (CLAUDE_API, "Claude API"), "gemini-api": (GEMINI_API, "Gemini API")}[provider]
+                adapter, label = DIRECT_APIS[provider]
                 if action in {"save", "remove"} and os.name != "nt":
                     self._json({"error": f"{label} key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
                     return

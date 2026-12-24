@@ -9,7 +9,7 @@ test("AI connection choices expose only the approved available modes", async ({ 
 
   const options = page.locator(".workspace-beta-ai-options");
   const cards = options.locator(".workspace-beta-ai-option");
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(12);
   const cardHeights = await cards.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
   expect(Math.min(...cardHeights)).toBeGreaterThanOrEqual(44);
   expect(Math.max(...cardHeights)).toBeLessThan(110);

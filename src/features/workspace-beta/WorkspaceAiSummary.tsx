@@ -157,7 +157,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       });
     } catch (failure) {
       if (active.current !== controller || controller.signal.aborted) return;
-      const chatGptError = local ? undefined : structuredChatGptError(failure, text);
+      const chatGptError = provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined;
       if (!extracted) {
         setError(text("The selected file could not be read or exceeds the supported processing limits. No draft was saved.",
           "Το επιλεγμένο αρχείο δεν διαβάστηκε ή υπερβαίνει τα όρια επεξεργασίας. Δεν αποθηκεύτηκε πρόχειρο."));
@@ -167,6 +167,9 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       } else if (directPdf && failure instanceof LocalCompanionError && failure.code === "pdf-summary-format") {
         setError(text("ChatGPT returned an invalid summary format. No draft was saved.",
           "Το ChatGPT επέστρεψε περίληψη σε μη έγκυρη μορφή. Δεν αποθηκεύτηκε πρόχειρο."));
+      } else if (directApi && failure instanceof LocalCompanionError && failure.code === "model_unavailable") {
+        setError(text(`The selected ${apiName} model is unavailable. Choose another model and try again. No draft was saved.`,
+          `Το επιλεγμένο μοντέλο ${apiName} δεν είναι διαθέσιμο. Διάλεξε άλλο μοντέλο και δοκίμασε ξανά. Δεν αποθηκεύτηκε πρόχειρο.`));
       } else if (chatGptError) {
         setError(`${chatGptError} ${text("No draft was saved.", "Δεν αποθηκεύτηκε πρόχειρο.")}`);
       } else if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
