@@ -676,7 +676,7 @@ export async function streamLocalTalk(
 }
 
 // Fixed provider IDs and official setup links. No caller-supplied cloud endpoint.
-export const directApiProviders = ["openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api", "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api"] as const;
+export const directApiProviders = ["openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api", "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api", "runpod-api"] as const;
 export type DirectApiProvider = typeof directApiProviders[number];
 type ProviderMetadata = {
   label: string;
@@ -696,6 +696,7 @@ export const directApiProviderMetadata: Readonly<Record<DirectApiProvider, Provi
   "mistral-api": { label: "Mistral API", company: "Mistral AI", keys: "https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key", pricing: "https://docs.mistral.ai/inference/pricing", discovery: "account" },
   "minimax-api": { label: "MiniMax API", company: "MiniMax", keys: "https://platform.minimax.io/docs/api-reference/text-openai-api", pricing: "https://platform.minimax.io/docs/api-reference/api-overview", discovery: "catalog" },
   "glm-api": { label: "GLM API", company: "Z.ai", keys: "https://docs.z.ai/guides/overview/quick-start", pricing: "https://docs.z.ai/guides/llm/glm-5.4", discovery: "catalog" },
+  "runpod-api": { label: "RunPod API", company: "RunPod", keys: "https://docs.runpod.io/get-started/credentials", pricing: "https://docs.runpod.io/serverless/pricing", discovery: "account" },
 };
 export function directApiRecord<T>(factory: (provider: DirectApiProvider) => T): Record<DirectApiProvider, T> {
   return Object.fromEntries(directApiProviders.map(provider => [provider, factory(provider)])) as Record<DirectApiProvider, T>;

@@ -243,7 +243,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const sourceBlocked = isDirectApiProvider(provider) ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
     if (request.current || loading || sourceBlocked || !model || !question) return;
-    if (isDirectApiProvider(provider) && !window.confirm(text(
+    if (isDirectApiProvider(provider) && !window.confirm(provider === "runpod-api" ? text(
+      "Send only this message to your configured RunPod endpoint? This may wake billable workers. No files or previous messages will be sent.",
+      "Να σταλεί μόνο αυτό το μήνυμα στο ρυθμισμένο RunPod endpoint σου; Μπορεί να ενεργοποιηθούν χρεώσιμοι workers. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα.") : text(
       `Send only this message to ${providerNames[provider]}? Charges may apply. No files or previous messages will be sent.`,
       `Να σταλεί μόνο αυτό το μήνυμα στο ${providerNames[provider]}; Ενδέχεται να υπάρξει χρέωση. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα.`))) return;
     const webQuery = !isDirectApiProvider(provider) && provider !== "chatgpt" && web ? question : undefined;

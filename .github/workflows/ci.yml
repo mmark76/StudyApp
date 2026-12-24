@@ -30,6 +30,7 @@ jobs:
       - run: py -3 -m unittest discover -s local-companion -p test_ollama_web_key.py
       - run: py -3 -m unittest discover -s local-companion -p test_managed_ollama.py
       - run: py -3 -m unittest discover -s local-companion -p test_compatible_cloud_direct.py
+      - run: py -3 -m unittest discover -s local-companion -p test_runpod_direct.py
 
   checks:
     name: Typecheck, test, and build
@@ -80,6 +81,7 @@ jobs:
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/openai_direct.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/compatible_cloud_direct.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/compatible_cloud_vault.py"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/runpod_direct.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/chat_history.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/legacy_cleanup.py"

@@ -38,7 +38,7 @@ class DirectApiRoutingTests(unittest.TestCase):
 
     def test_exact_allowlisted_route_isolation(self):
         providers = ("openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api",
-                     "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api")
+                     "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api", "runpod-api")
         self.assertEqual(set(server.DIRECT_APIS), set(providers))
         adapters = {provider: Mock() for provider in providers}
         for provider, adapter in adapters.items():
@@ -46,11 +46,18 @@ class DirectApiRoutingTests(unittest.TestCase):
         endpoints = {provider: (adapter, provider) for provider, adapter in adapters.items()}
         with patch.object(server, "DIRECT_APIS", endpoints):
             for provider in providers:
+                if provider == "runpod-api" and server.os.name != "nt":
+                    self.assertEqual(self.post("/api/runpod-api/status", {}), (200, {"answer": "Synthetic runpod-api"}))
+                    self.assertEqual(self.post("/api/runpod-api/ask", {"confirmExternalRequest": True, "model": "synthetic-model", "question": "Synthetic"})[0], 403)
+                    continue
                 body = {"confirmExternalRequest": True, "model": "synthetic-model", "question": "Synthetic"}
                 self.assertEqual(self.post(f"/api/{provider}/ask", body),
                                  (200, {"answer": "Synthetic " + provider}))
             for provider, adapter in adapters.items():
-                adapter.handle.assert_called_once_with("ask", body)
+                if provider == "runpod-api" and server.os.name != "nt":
+                    adapter.handle.assert_called_once_with("status", {})
+                else:
+                    adapter.handle.assert_called_once_with("ask", body)
 
     def test_cross_origin_and_non_json_cannot_reach_cloud_adapters(self):
         for provider in server.DIRECT_APIS:
