@@ -56,11 +56,11 @@
 }
 
 .assistant-comparison-parameter-column {
-  width: 14%;
+  width: 16%;
 }
 
 .assistant-comparison-option-columns {
-  width: 17.2%;
+  width: 21%;
 }
 
 .assistant-comparison-category-row th[scope="colgroup"] {
@@ -78,7 +78,7 @@
 .assistant-comparison-table tbody th {
   color: var(--slate-700);
   font-weight: 700;
-  width: 14%;
+  width: 16%;
 }
 
 .assistant-comparison-table tbody tr:last-child th,

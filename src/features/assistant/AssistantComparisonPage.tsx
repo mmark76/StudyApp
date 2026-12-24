@@ -7,7 +7,7 @@ import { isStudyAppLocalEdition, directApiProviders, directApiProviderMetadata, 
 type LocalizedCopy = { en: string; el: string };
 type ComparisonRow = {
   label: LocalizedCopy;
-  cells: readonly [LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy];
+  cells: readonly [LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy];
 };
 
 export const AI_OPTION_COLUMNS = [
@@ -18,7 +18,7 @@ export const AI_OPTION_COLUMNS = [
 
 // Ten model-provider APIs plus the optional user-owned RunPod endpoint
 // share the cloud tool/consent boundary. Keep a compact category table.
-export const AI_COMPARISON_GROUPS = ["Custom GPT / Plugin", "Sign in with ChatGPT", "Cloud API connections (11)", "Ollama", "LM Studio"] as const;
+export const AI_COMPARISON_GROUPS = ["Custom GPT / Plugin", "Sign in with ChatGPT", "Cloud API connections (11)", "Ollama / LM Studio"] as const;
 
 export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
   {
@@ -28,7 +28,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
       { en: "Selected provider’s cloud via Windows Local; direct official API", el: "Cloud επιλεγμένου παρόχου μέσω Windows Local· απευθείας επίσημο API" },
       { en: "On your computer (StudyApp Local desktop)", el: "Στον υπολογιστή σου (StudyApp Local για υπολογιστές)" },
-      { en: "On your computer (StudyApp Local desktop)", el: "Στον υπολογιστή σου (StudyApp Local για υπολογιστές)" },
     ],
   },
   {
@@ -37,8 +36,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Your ChatGPT account; feature access depends on plan", el: "Δικός σου λογαριασμός ChatGPT· πρόσβαση ανάλογα με το πλάνο" },
       { en: "Eligible ChatGPT account and plan or credits", el: "Επιλέξιμος λογαριασμός ChatGPT και πλάνο ή credits" },
       { en: "Your own separate provider API key and account; RunPod also requires your existing Serverless endpoint", el: "Δικό σου ανεξάρτητο κλειδί API και λογαριασμός παρόχου· το RunPod απαιτεί επίσης δικό σου υφιστάμενο Serverless endpoint" },
-      { en: "Installed Ollama and a suitable local model", el: "Εγκατεστημένο Ollama και κατάλληλο τοπικό μοντέλο" },
-      { en: "Installed LM Studio and a loaded local model/server", el: "Εγκατεστημένο LM Studio και φορτωμένο τοπικό μοντέλο/server" },
+      { en: "Ollama: Installed Ollama and a suitable local model. LM Studio: Installed LM Studio and a loaded local model/server.", el: "Ollama: Εγκατεστημένο Ollama και κατάλληλο τοπικό μοντέλο. LM Studio: Εγκατεστημένο LM Studio και φορτωμένο τοπικό μοντέλο/server." },
     ],
   },
   {
@@ -48,7 +46,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "In-app questions; recent chat context only with approval", el: "Ερωτήσεις στην εφαρμογή· πρόσφατο ιστορικό μόνο με έγκριση" },
       { en: "In-app questions; approve each message; no files or previous messages", el: "Ερωτήσεις στην εφαρμογή· έγκριση κάθε μηνύματος· χωρίς αρχεία ή προηγούμενα μηνύματα" },
       { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
-      { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
     ],
   },
   {
@@ -57,8 +54,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Choose and upload material yourself in ChatGPT", el: "Επιλέγεις και ανεβάζεις το υλικό στο ChatGPT" },
       { en: "Original PDF after explicit approval; other supported files: extracted readable text", el: "Πρωτότυπο PDF μετά από ρητή έγκριση· άλλα υποστηριζόμενα αρχεία: εξαγόμενο αναγνώσιμο κείμενο" },
       { en: "All extracted readable text in batches after approval; not the original PDF", el: "Όλο το εξαγόμενο αναγνώσιμο κείμενο σε ομάδες μετά από έγκριση· όχι το πρωτότυπο PDF" },
-      { en: "All readable extracted text processed locally in batches", el: "Όλο το αναγνώσιμο εξαγόμενο κείμενο σε τοπικές ομάδες επεξεργασίας" },
-      { en: "Dedicated Summary tool not supported; ask questions on selected excerpts", el: "Δεν υποστηρίζεται το ειδικό εργαλείο περίληψης· ερωτήσεις σε επιλεγμένα αποσπάσματα" },
+      { en: "Ollama: All readable extracted text processed locally in batches. LM Studio: Dedicated Summary tool not supported; ask questions on selected excerpts.", el: "Ollama: Όλο το αναγνώσιμο εξαγόμενο κείμενο σε τοπικές ομάδες επεξεργασίας. LM Studio: Δεν υποστηρίζεται το ειδικό εργαλείο περίληψης· ερωτήσεις σε επιλεγμένα αποσπάσματα." },
     ],
   },
   {
@@ -67,8 +63,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Generate results in ChatGPT and import supported formats manually", el: "Δημιουργία στο ChatGPT και χειροκίνητη εισαγωγή υποστηριζόμενων μορφών" },
       { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
       { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
-      { en: "In-app goals, points, terms, quizzes and roadmaps use samples; Flashcards use readable text in batches", el: "Στόχοι, σημεία, όροι, κουίζ και χάρτες με δείγματα· Flashcards με αναγνώσιμο κείμενο σε ομάδες" },
-      { en: "Talk Bar / selected-file questions; not all dedicated AI tools supported", el: "Talk Bar / ερωτήσεις για επιλεγμένα αρχεία· δεν υποστηρίζονται όλα τα ειδικά εργαλεία AI" },
+      { en: "Ollama: In-app goals, points, terms, quizzes and roadmaps use samples; Flashcards use readable text in batches. LM Studio: Talk Bar / selected-file questions; not all dedicated AI tools supported.", el: "Ollama: Στόχοι, σημεία, όροι, κουίζ και χάρτες με δείγματα· Flashcards με αναγνώσιμο κείμενο σε ομάδες. LM Studio: Talk Bar / ερωτήσεις για επιλεγμένα αρχεία· δεν υποστηρίζονται όλα τα ειδικά εργαλεία AI." },
     ],
   },
   {
@@ -77,7 +72,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "StudyApp sends no material when opening the assistant; you decide what to share", el: "Το StudyApp δεν στέλνει υλικό στο άνοιγμα του βοηθού· εσύ επιλέγεις τι μοιράζεσαι" },
       { en: "Explicit approval for sending source material; no automatic full Library access", el: "Ρητή έγκριση για αποστολή υλικού· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
       { en: "Explicit approval for each cloud request or generation; no automatic full Library access", el: "Ρητή έγκριση κάθε αιτήματος ή δημιουργίας στο cloud· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
-      { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
       { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
     ],
   },
@@ -88,7 +82,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
       { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
       { en: "Optional separate search provider/key; only the exact approved query is sent", el: "Προαιρετικός ξεχωριστός πάροχος/κλειδί· αποστέλλεται μόνο το ακριβές εγκεκριμένο ερώτημα" },
-      { en: "Same optional online search as Ollama; only the exact approved query is sent", el: "Ίδια προαιρετική διαδικτυακή αναζήτηση με το Ollama· μόνο το ακριβές εγκεκριμένο ερώτημα" },
     ],
   },
   {
@@ -98,7 +91,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Eligible plan usage, model and file/tool limits", el: "Χρήση επιλέξιμου πλάνου, όρια μοντέλου και αρχείων/εργαλείων" },
       { en: "API rate/usage limits, model and file/tool limits", el: "Όρια ρυθμού/χρήσης API, μοντέλου και αρχείων/εργαλείων" },
       { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
-      { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
     ],
   },
   {
@@ -107,7 +99,6 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "According to your ChatGPT plan", el: "Σύμφωνα με το πλάνο ChatGPT σου" },
       { en: "According to your eligible plan or available credits", el: "Σύμφωνα με το επιλέξιμο πλάνο ή τα διαθέσιμα credits σου" },
       { en: "Provider account rates and limits; OpenAI API usage billed separately from ChatGPT Plus", el: "Χρεώσεις και όρια λογαριασμού παρόχου· η χρήση OpenAI API χρεώνεται χωριστά από το ChatGPT Plus" },
-      { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
       { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
     ],
   },
@@ -140,19 +131,19 @@ export function AssistantComparisonPage() {
         <table className="assistant-comparison-table" aria-label={text("Comparison of StudyApp AI options", "Σύγκριση επιλογών AI του StudyApp")}>
           <colgroup><col className="assistant-comparison-parameter-column" /></colgroup>
           <colgroup span={3} className="assistant-comparison-option-columns" />
-          <colgroup span={2} className="assistant-comparison-option-columns" />
+          <colgroup span={1} className="assistant-comparison-option-columns" />
           <thead>
             <tr className="assistant-comparison-category-row">
               <th scope="col" rowSpan={2}>{text("Parameter", "Παράμετρος")}</th>
               <th scope="colgroup" colSpan={3}>Cloud AI (13)</th>
-              <th scope="colgroup" colSpan={2}>Local AI (2)</th>
+              <th scope="colgroup" colSpan={1}>Local AI (2)</th>
             </tr>
             <tr>
               {AI_COMPARISON_GROUPS.map((column, index) => (
                 <th scope="col" key={column}>
                   <span className="assistant-comparison-status available">{index === 0 || (index >= 3 && localEdition) || ((index === 1 || index === 2) && windowsCloudSupported)
                     ? text("Available", "Διαθέσιμο") : index >= 3 ? text("StudyApp Local only", "Μόνο StudyApp Local") : text("Windows Local only", "Μόνο Windows Local")}</span>
-                  <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : `${index > 2 ? index + directApiProviders.length : index + 1}. ${column}`}{index === 2 && <> <FeatureBetaBadge /></>}</strong>
+                  <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : index === 3 ? `14–15. ${column}` : `${index + 1}. ${column}`}{index === 2 && <> <FeatureBetaBadge /></>}</strong>
                   <span className="assistant-comparison-location">{index === 0
                     ? text("External · Web and Local", "Εξωτερικό · Web και Local")
                     : index >= 3 ? text("StudyApp Local · Windows, Linux, macOS", "StudyApp Local · Windows, Linux, macOS") : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
