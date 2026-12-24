@@ -219,6 +219,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama processes all readable text on this computer in batches. Large documents may take a long time.", "Το Ollama επεξεργάζεται όλο το αναγνώσιμο κείμενο σε ομάδες στον υπολογιστή σου. Τα μεγάλα έγγραφα μπορεί να χρειαστούν αρκετό χρόνο.")
+        : directApi ? text("OpenAI API receives all extracted readable text in batches only after confirmation, not the original PDF or image-only text. API charges may apply.", "Το OpenAI API λαμβάνει σε ομάδες όλο το εξαγόμενο αναγνώσιμο κείμενο μόνο μετά από επιβεβαίωση, όχι το αρχικό PDF ή κείμενο μόνο σε εικόνες. Ενδέχεται να υπάρξει χρέωση.")
         : directPdf ? text("ChatGPT receives the original PDF only after you agree.", "Το ChatGPT λαμβάνει το πρωτότυπο PDF μόνο αφού συμφωνήσεις.")
         : text("ChatGPT receives all extracted readable text from this file only after you confirm.", "Το ChatGPT λαμβάνει όλο το αναγνώσιμο κείμενο από αυτό το αρχείο μόνο αφού επιβεβαιώσεις.")}</p>
     </>}
