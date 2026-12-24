@@ -16,7 +16,8 @@ export const directApiCosts: Readonly<Record<DirectApiProvider, ConnectionCost>>
   "kimi-api": "usage-charges",
   "mistral-api": "usage-charges",
   "minimax-api": "usage-charges",
-  "glm-api": "free-tier",
+  // Only the currently offered GLM 5.x catalog is classified here.
+  "glm-api": "usage-charges",
   "runpod-api": "usage-charges",
 };
 

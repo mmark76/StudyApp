@@ -31,9 +31,9 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
         const directProviders = frame.getByRole("region", { name: language === "en" ? "Cloud API connections (11)" : "Συνδέσεις cloud API (11)" });
         await expect(directProviders.getByRole("listitem")).toHaveCount(11);
         await expect(directProviders.locator(".studyapp-feature-beta")).toHaveCount(11);
-        await expect(directProviders.locator('[data-cost-kind="free-tier"]')).toHaveCount(2);
+        await expect(directProviders.locator('[data-cost-kind="free-tier"]')).toHaveCount(1);
         await expect(directProviders.locator('[data-cost-kind="initial-quota"]')).toHaveCount(1);
-        await expect(directProviders.locator('[data-cost-kind="usage-charges"]')).toHaveCount(8);
+        await expect(directProviders.locator('[data-cost-kind="usage-charges"]')).toHaveCount(9);
         for (const provider of ["OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "RunPod API"]) {
           await expect(directProviders.getByText(provider, { exact: false }).first()).toBeVisible();
         }
