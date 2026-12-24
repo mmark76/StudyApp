@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
 import {
   applyPwaUpdate,
   dismissPwaUpdate,
@@ -102,6 +103,8 @@ export function PwaUpdateToast() {
     getPwaUpdateState,
     getPwaUpdateState,
   );
+
+  if (isStudyAppLocalEdition()) return null;
 
   return (
     <PwaUpdateNotification
