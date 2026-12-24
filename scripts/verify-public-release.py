@@ -13,7 +13,7 @@ TAG = re.compile(r"v(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9
 SHA = re.compile(r"[0-9a-f]{40}")
 ROOT = "StudyApp-Local-Windows"
 COMPANION = {
-    "README.md", "browser_session.py", "credential_vault.py", "openai_connection.py",
+    "README.md", "browser_session.py", "credential_vault.py", "openai_connection.py", "openai_direct.py",
     "requirements-chatgpt-plan.txt", "server.py", "writer_plugin.py", "local_update.py",
     "launch_managed.py", "local_model.py", "studyapp_ollama.py", "studyapp_lm_study.py",
     "install-studyapp-local-launcher.ps1", "setup-chatgpt-connection.ps1",
