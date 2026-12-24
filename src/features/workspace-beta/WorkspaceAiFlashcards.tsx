@@ -5,7 +5,7 @@ import { savePracticeFlashcardBatch } from "../content-import/practiceContentRep
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, MAX_LOCAL_FLASHCARD_BATCHES, type AiFlashcardDraft } from "./localAiFlashcards";
-import { generateLocalCompleteFlashcards, LocalFlashcardCoverageError, type FlashcardCoverage, type FlashcardProgress } from "./localCompleteFlashcards";
+import { generateLocalCompleteFlashcards, LocalFlashcardBatchError, LocalFlashcardCoverageError, type FlashcardCoverage, type FlashcardProgress } from "./localCompleteFlashcards";
 
 const CARDS_PER_PAGE = 25;
 
@@ -62,8 +62,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     setError("");
     try {
       if (provider === "ollama") {
-        const result = await generateLocalCompleteFlashcards(file, async passages => {
-          const { answer } = await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language),
+        const result = await generateLocalCompleteFlashcards(file, async (passages, retry) => {
+          const { answer } = await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language, retry),
             agent: false, passages, pdfOverview: "sampled" }, controller.signal);
           return answer;
         }, next => { if (request.current === controller) setProgress(next); }, controller.signal);
@@ -89,7 +89,18 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
           `Το αρχείο χρειάζεται περισσότερες από ${MAX_LOCAL_FLASHCARD_BATCHES} τοπικές ομάδες. Χώρισε το έγγραφο και δοκίμασε ξανά. Δεν αποθηκεύτηκε τίποτα.`)
           : failure.reason === "incomplete" ? text("Some pages or sections had no readable text or failed extraction. No cards were generated or saved.",
             "Ορισμένες σελίδες ή ενότητες δεν είχαν αναγνώσιμο κείμενο ή δεν εξήχθησαν. Δεν δημιουργήθηκαν ούτε αποθηκεύτηκαν κάρτες.")
-          : text("The model found no supported cards in the processed material. Nothing was saved.", "Το μοντέλο δεν βρήκε τεκμηριωμένες κάρτες στο υλικό. Δεν αποθηκεύτηκε τίποτα."));
+          : text(`All ${failure.batches} batches returned no supported cards. Elapsed: ${Math.floor(failure.elapsedSeconds / 60)}:${String(failure.elapsedSeconds % 60).padStart(2, "0")}. Nothing was saved.`, `Και οι ${failure.batches} ομάδες δεν επέστρεψαν τεκμηριωμένες κάρτες. Χρόνος: ${Math.floor(failure.elapsedSeconds / 60)}:${String(failure.elapsedSeconds % 60).padStart(2, "0")}. Δεν αποθηκεύτηκε τίποτα.`));
+      } else if (provider === "ollama" && failure instanceof LocalFlashcardBatchError) {
+        const duration = `${Math.floor(failure.elapsedSeconds / 60)}:${String(failure.elapsedSeconds % 60).padStart(2, "0")}`;
+        const details = {
+          timeout: text("The local model did not finish this request within 15 minutes. Try a faster model.", "Το τοπικό μοντέλο δεν ολοκλήρωσε το αίτημα σε 15 λεπτά. Δοκίμασε ταχύτερο μοντέλο."),
+          format: text("The model did not return valid card JSON after two attempts. Try another local model.", "Το μοντέλο δεν επέστρεψε έγκυρο JSON καρτών μετά από δύο προσπάθειες. Δοκίμασε άλλο τοπικό μοντέλο."),
+          unsupported: text("Evidence quotes did not match the cited text after validation and retry. Try another local model.", "Τα τεκμήρια δεν αντιστοιχούσαν στο κείμενο μετά τον έλεγχο και τη νέα προσπάθεια. Δοκίμασε άλλο τοπικό μοντέλο."),
+          request: text("The local model request failed. Check that Ollama and the selected model are running.", "Το αίτημα του τοπικού μοντέλου απέτυχε. Έλεγξε ότι λειτουργούν το Ollama και το επιλεγμένο μοντέλο."),
+          extraction: text("Readable text could not be extracted from the selected file.", "Δεν ήταν δυνατή η εξαγωγή αναγνώσιμου κειμένου από το επιλεγμένο αρχείο."),
+        };
+        const position = failure.batch ? text(`Batch ${failure.batch}/${failure.total} failed (${failure.batch - 1} completed).`, `Απέτυχε η ομάδα ${failure.batch}/${failure.total} (${failure.batch - 1} ολοκληρώθηκαν).`) : text("File extraction failed.", "Απέτυχε η εξαγωγή του αρχείου.");
+        setError([position, text(`Elapsed: ${duration}.`, `Χρόνος: ${duration}.`), details[failure.reason], text("No cards were saved.", "Δεν αποθηκεύτηκαν κάρτες.")].join(" "));
       } else setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported cards. Check that the selected file has readable text and the selected AI is available, then try again. No cards were saved.",
         "Δεν δημιουργήθηκαν κάρτες τεκμηριωμένες από το υλικό. Έλεγξε αν το αρχείο έχει αναγνώσιμο κείμενο και αν το επιλεγμένο AI είναι διαθέσιμο και δοκίμασε ξανά. Δεν αποθηκεύτηκαν κάρτες."));
@@ -122,12 +133,13 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     <p>{text("Flashcard source", "Πηγή καρτών")}: {file.name}</p>
     <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
-      : provider === "ollama" ? text(`Ollama reads the complete file locally in up to ${MAX_LOCAL_FLASHCARD_BATCHES} batches, with up to 15 minutes per batch. Large files can take a long time. Nothing is saved until review.`,
-        `Το Ollama διαβάζει ολόκληρο το αρχείο τοπικά σε έως ${MAX_LOCAL_FLASHCARD_BATCHES} ομάδες, με έως 15 λεπτά ανά ομάδα. Τα μεγάλα αρχεία μπορεί να χρειαστούν πολύ χρόνο. Τίποτα δεν αποθηκεύεται πριν τον έλεγχο.`)
+      : provider === "ollama" ? text(`Ollama reads the complete file locally in up to ${MAX_LOCAL_FLASHCARD_BATCHES} batches, with up to 15 minutes per request and one corrective retry for invalid output. Large files can take a long time. Nothing is saved until review.`,
+        `Το Ollama διαβάζει ολόκληρο το αρχείο τοπικά σε έως ${MAX_LOCAL_FLASHCARD_BATCHES} ομάδες, με έως 15 λεπτά ανά αίτημα και μία διορθωτική προσπάθεια για μη έγκυρη απάντηση. Τα μεγάλα αρχεία μπορεί να χρειαστούν πολύ χρόνο. Τίποτα δεν αποθηκεύεται πριν τον έλεγχο.`)
       : directApi ? text("OpenAI API receives up to five readable excerpts and the file title only after confirmation. API charges may apply.", "Το OpenAI API λαμβάνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο μόνο μετά από επιβεβαίωση. Ενδέχεται να υπάρξει χρέωση.")
       : text("After confirmation, sends up to five readable excerpts and the title to your connected ChatGPT account. Nothing is saved until you choose Save.", "Μετά την επιβεβαίωση, στέλνει έως πέντε αναγνώσιμα αποσπάσματα και τον τίτλο στον λογαριασμό ChatGPT. Δεν αποθηκεύεται τίποτα πριν επιλέξεις Αποθήκευση.")}</p>
     {pending && <>
       <p role="status">{provider === "ollama" && progress?.phase === "extract" ? text("Reading the selected file locally…", "Ανάγνωση του αρχείου τοπικά…")
+        : provider === "ollama" && progress?.phase === "batch" && progress.retrying ? text(`Retrying batch ${progress.completed + 1}/${progress.total}: checking card format and evidence again (${progress.completed} completed).`, `Νέα προσπάθεια ομάδας ${progress.completed + 1}/${progress.total}: έλεγχος μορφής και τεκμηρίων (${progress.completed} ολοκληρώθηκαν).`)
         : provider === "ollama" && progress?.phase === "batch" ? text(`Local batches: ${progress.completed}/${progress.total} completed (${progress.total - progress.completed} remaining).`,
           `Τοπικές ομάδες: ${progress.completed}/${progress.total} ολοκληρώθηκαν (${progress.total - progress.completed} απομένουν).`)
         : text("Creating draft cards…", "Δημιουργία πρόχειρων καρτών…")}</p>

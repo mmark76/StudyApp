@@ -47,6 +47,28 @@ describe("local AI flashcards", () => {
     expect(result.coverage).toMatchObject({ chunks: 6, batches: 2, emptyBatches: 1 });
   });
 
+  it("does not start a corrective attempt after cancel and exposes only safe failure categories", async () => {
+    const source = new File([text], "synthetic.txt", { type: "text/plain" });
+    const abort = new AbortController();
+    const request = vi.fn(async () => "not valid JSON, with private text");
+    await expect(generateLocalCompleteFlashcards(source, request, progress => {
+      if (progress.retrying) abort.abort();
+    }, abort.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockClear();
+    await expect(generateLocalCompleteFlashcards(source, request, () => undefined, new AbortController().signal))
+      .rejects.toMatchObject({ reason: "format", batch: 1, total: 1 });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports all valid empty batches distinctly from malformed output", async () => {
+    const source = new File(["x".repeat(5000) + text], "front-matter.txt", { type: "text/plain" });
+    const request = vi.fn(async () => "[]");
+    await expect(generateLocalCompleteFlashcards(source, request, () => undefined, new AbortController().signal))
+      .rejects.toMatchObject({ reason: "no-cards", batches: 2 });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("saves each approved batch in a distinct chapter without replacing existing cards", async () => {
     const db = new StudyDatabase(`local-ai-flashcards-${Date.now()}`);
     try {
