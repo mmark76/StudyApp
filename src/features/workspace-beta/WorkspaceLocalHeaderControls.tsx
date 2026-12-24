@@ -151,8 +151,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, windowsFeatures = t
     : status?.connected ? text("Approval needed", "Χρειάζεται έγκριση")
     : confirmed && status.connectionState === "disconnected" ? text("Disconnected", "Αποσυνδεδεμένο") : text("Unavailable", "Μη διαθέσιμο");
 
-  const chatLabel = localEdition && windowsFeatures && status?.chatGptSupported !== false && !status?.connected && !pending
-    ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT") : "ChatGPT";
+  const chatLabel = text("Sign in with ChatGPT", "Σύνδεση με ChatGPT");
 
   const webStatus = !serverOnline ? text("Unavailable", "Μη διαθέσιμο")
     : webKeyConfigured === null ? text("Not checked", "Δεν ελέγχθηκε")

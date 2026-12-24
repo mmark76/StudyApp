@@ -39,11 +39,11 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     const panel = header.getByRole("region", { name: "Connection status and controls" });
     await expect(panel).toBeVisible();
     const previousKeyChecks = keyStatusCalls;
-    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "ChatGPT · Connected", "Web search · Key configured"]) {
+    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "Sign in with ChatGPT · Connected", "Web search · Key configured"]) {
       await expect(panel.getByRole("button", { name, exact: true })).toBeVisible();
     }
     await expect(panel.getByRole("button", { name: /^OpenAI API ·/ })).toBeVisible();
-    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "ChatGPT · Connected"]) {
+    for (const name of ["Local Server · On", "Ollama · Available", "LM Studio · Unavailable", "Sign in with ChatGPT · Connected"]) {
       await expect(panel.getByRole("button", { name, exact: true }).locator(".studyapp-feature-beta")).toHaveCount(0);
     }
     await expect(panel.getByRole("button", { name: /^Web search ·/ }).locator(".studyapp-feature-beta")).toHaveText("BETA");

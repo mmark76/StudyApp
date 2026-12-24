@@ -20,7 +20,7 @@ test("Web presents guidance instead of invoking the retired protocol and cannot 
   await openConnections(page);
   const local = page.getByRole("button", { name: "Local Server · Unconfirmed" });
   await expect(local).toBeVisible();
-  await expect(page.getByRole("button", { name: "ChatGPT · Unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with ChatGPT · Unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Ollama ·/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^LM Studio ·/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "OpenAI API · Windows Local only", exact: true })).toBeDisabled();
@@ -82,7 +82,7 @@ test("Local header uses the existing separate Prepare, Connect and Disconnect ac
   await chat.getByRole("button", { name: "Prepare connection" }).click();
   await chat.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(chat.getByRole("status")).toHaveText("ChatGPT connected");
-  await expect(page.getByRole("button", { name: "ChatGPT · Connected", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with ChatGPT · Connected", exact: true })).toBeVisible();
   await local.click();
   await expect(server.getByRole("button", { name: "Stop server", exact: true })).toBeDisabled();
   await openLocalChatMenu(page);
