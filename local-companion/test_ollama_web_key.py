@@ -244,6 +244,17 @@ class ApiTests(unittest.TestCase):
         self.handler._ollama_web_key("/api/local-model/unknown/web-key/status")
         self.assertEqual(self.handler._json.call_args.args[1], HTTPStatus.FORBIDDEN)
 
+    def test_connection_check_requires_consent_and_no_other_content(self):
+        with patch.object(ollama, "verify_web_search", return_value={"verified": True}) as verify:
+            for body in ({}, {"confirmed": False}, {"confirmed": 1}, {"confirmed": True, "query": "private"}):
+                self.assertEqual(self.call("check", body).args[1], HTTPStatus.BAD_REQUEST)
+            verify.assert_not_called()
+            self.assertEqual(self.call("check", {"confirmed": True}).args[0], {"verified": True})
+            verify.assert_called_once_with("ollama")
+            self.handler.headers.replace_header("Sec-Fetch-Site", "cross-site")
+            self.assertEqual(self.call("check", {"confirmed": True}).args[1], HTTPStatus.FORBIDDEN)
+            verify.assert_called_once()
+
     def test_fixed_error_never_echoes_a_key(self):
         ollama.save_web_key.side_effect = CredentialVaultError(KEY)
         result = self.call("save", {"key":KEY})
@@ -286,6 +297,26 @@ class OllamaWebSearchDiagnosticsTest(unittest.TestCase):
                 self.assertIn(f"HTTP {status}", str(caught.exception))
                 self.assertNotIn(KEY, str(caught.exception))
         self.response.read.assert_not_called()
+
+    def test_check_all_four_providers_uses_only_fixed_query_and_safe_result(self):
+        for provider, host in (("ollama", "ollama.com"), ("tavily", "api.tavily.com"),
+                               ("exa", "api.exa.ai"), ("brave", "api.search.brave.com")):
+            with self.subTest(provider=provider):
+                self.connect.reset_mock()
+                self.response.status = 200
+                self.response.read.return_value = b'{"grounding":{"generic":[]}}' if provider == "brave" else b'{"results":[]}'
+                self.assertEqual(ollama.verify_web_search(provider), {"verified": True})
+                self.connect.assert_called_once_with(host, timeout=12)
+                payload = json.loads(self.connection.request.call_args.args[2])
+                self.assertEqual(payload.get("q", payload.get("query")), ollama.WEB_SEARCH_CHECK_QUERY)
+                for status, reason in ((401, "auth"), (402, "payment"), (429, "limit"), (503, "unavailable")):
+                    self.response.status = status
+                    self.response.read.reset_mock()
+                    self.assertEqual(ollama.verify_web_search(provider), {"verified": False, "reason": reason, "httpStatus": status})
+                    self.response.read.assert_not_called()
+                self.response.status = 200
+                self.response.read.return_value = KEY.encode()
+                self.assertEqual(ollama.verify_web_search(provider), {"verified": False, "reason": "invalid"})
 
     def test_timeout_and_network_failure_do_not_echo_transport_details(self):
         for failure, expected in ((TimeoutError(KEY), "timed out"), (OSError(KEY), "Could not connect")):

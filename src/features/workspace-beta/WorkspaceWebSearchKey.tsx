@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { getWebKeyStatus, MAX_OLLAMA_WEB_KEY_LENGTH, removeWebKey, saveWebKey, webSearchProviderNames,
-  type OllamaWebKeyStatus, type WebSearchProvider } from "../../infrastructure/local-companion/localCompanionClient";
+import { checkWebSearchConnection, WEB_SEARCH_CHECK_QUERY, getWebKeyStatus, MAX_OLLAMA_WEB_KEY_LENGTH, removeWebKey, saveWebKey, webSearchProviderNames,
+  type OllamaWebKeyStatus, type WebSearchProvider, type WebSearchCheckResult } from "../../infrastructure/local-companion/localCompanionClient";
 
 const providerLinks = {
   ollama: { keys: "https://ollama.com/settings/keys", pricing: "https://ollama.com/pricing", env: "OLLAMA_API_KEY" },
@@ -10,9 +10,11 @@ const providerLinks = {
   brave: { keys: "https://api-dashboard.search.brave.com/", pricing: "https://api-dashboard.search.brave.com/documentation/pricing", env: "BRAVE_SEARCH_API_KEY" },
 } as const;
 
-export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = true, disabled = false }: {
+export function WorkspaceWebSearchKey({ provider, ready, serverOnline, onVerified, onStatus, visible = true, disabled = false }: {
   provider: WebSearchProvider;
   ready: boolean;
+  serverOnline: boolean;
+  onVerified: (verified: boolean) => void;
   visible?: boolean;
   disabled?: boolean;
   onStatus: (provider: WebSearchProvider, configured: boolean, resetSearch?: boolean) => void;
@@ -23,6 +25,9 @@ export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = tru
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<OllamaWebKeyStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<WebSearchCheckResult | null>(null);
+  const checkRequest = useRef<AbortController | null>(null);
   const [notice, setNotice] = useState<"saved" | "removed" | "unavailable" | "error" | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
@@ -53,6 +58,39 @@ export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = tru
     }
   }, [visible]);
 
+  useEffect(() => {
+    if (!serverOnline || !ready) {
+      checkRequest.current?.abort();
+      checkRequest.current = null;
+      setChecking(false);
+      setCheckResult(null);
+    }
+    return () => { checkRequest.current?.abort(); checkRequest.current = null; };
+  }, [provider, serverOnline, ready]);
+
+  async function verify() {
+    if (!serverOnline || !ready || disabled || working.current || checkRequest.current) return;
+    if (!window.confirm(text(
+      `Send one test query (“${WEB_SEARCH_CHECK_QUERY}”) to ${name} to verify the configured key? This may consume one search or credits. No files or history are sent.`,
+      `Να σταλεί ένα δοκιμαστικό ερώτημα («${WEB_SEARCH_CHECK_QUERY}») στο ${name} για επαλήθευση του κλειδιού; Μπορεί να καταναλώσει μία αναζήτηση ή πιστώσεις. Δεν αποστέλλονται αρχεία ή ιστορικό.`,
+    ))) return;
+    const controller = new AbortController();
+    checkRequest.current = controller;
+    setChecking(true);
+    setCheckResult(null);
+    onVerified(false);
+    try {
+      const result = await checkWebSearchConnection(provider, controller.signal);
+      if (checkRequest.current !== controller || controller.signal.aborted) return;
+      setCheckResult(result);
+      onVerified(result.verified);
+    } catch {
+      if (checkRequest.current === controller && !controller.signal.aborted) setCheckResult({ verified: false, reason: "unavailable" });
+    } finally {
+      if (checkRequest.current === controller) { checkRequest.current = null; setChecking(false); }
+    }
+  }
+
   async function change(action: "save" | "remove", event?: FormEvent) {
     event?.preventDefault();
     if (working.current || disabled) return;
@@ -65,6 +103,8 @@ export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = tru
     const key = input.current?.value.trim() ?? "";
     if (input.current) input.current.value = "";
     if (action === "save" && !key) { setNotice("error"); return; }
+    checkRequest.current?.abort(); checkRequest.current = null;
+    setChecking(false); setCheckResult(null); onVerified(false);
     working.current = true;
     revision.current += 1;
     setBusy(true);
@@ -90,6 +130,8 @@ export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = tru
 
   return <div className="studyapp-talk-web-key">
     <div className="studyapp-talk-web-key-actions">
+      <button className="button secondary" type="button" disabled={!serverOnline || !ready || disabled || busy || checking}
+        onClick={() => void verify()}>{checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
       <button className="workspace-beta-nav-link" type="button" aria-expanded={open} ref={settingsButton} disabled={disabled}
         onClick={() => { setOpen(!open); setNotice(null); }}>
         {open ? text("Close key settings", "Κλείσιμο ρυθμίσεων κλειδιού")
@@ -122,6 +164,19 @@ export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = tru
       <small>{text(`A saved key takes precedence over ${links.env}. Removing it restores the Windows environment key if one exists.`,
         `Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του ${links.env}. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.`)}</small>
     </form>}
+    {checkResult && <small role={checkResult.verified ? "status" : "alert"}>{checkResult.verified
+      ? text("Connection verified by a test search.", "Η σύνδεση επιβεβαιώθηκε με δοκιμαστική αναζήτηση.")
+      : ({
+        "key-required": text("A usable API key is required.", "Απαιτείται έγκυρο κλειδί API."),
+        auth: text("Access denied. Check key and permissions.", "Η πρόσβαση απορρίφθηκε. Έλεγξε το κλειδί και τα δικαιώματα."),
+        payment: text("Account access or payment required.", "Απαιτείται πρόσβαση λογαριασμού ή πληρωμή."),
+        limit: text("Request or account limit reached.", "Το όριο αιτημάτων ή λογαριασμού εξαντλήθηκε."),
+        timeout: text("The search timed out.", "Η αναζήτηση υπερέβη το χρονικό όριο."),
+        network: text("Could not reach the search service.", "Δεν ήταν δυνατή η σύνδεση στην υπηρεσία αναζήτησης."),
+        invalid: text("Invalid search service response.", "Μη έγκυρη απάντηση της υπηρεσίας αναζήτησης."),
+        rejected: text("The search request was rejected.", "Το αίτημα αναζήτησης απορρίφθηκε."),
+        unavailable: text("Could not verify the connection. Try again.", "Δεν επιβεβαιώθηκε η σύνδεση. Δοκίμασε ξανά."),
+      }[checkResult.reason]) + (checkResult.httpStatus ? ` (HTTP ${checkResult.httpStatus})` : "")}</small>}
     {!open && !notice && status?.stored && status.configured && <small>{text("Saved key active.", "Το αποθηκευμένο κλειδί είναι ενεργό.")}</small>}
     {notice && <small role="status">{notice === "saved"
       ? text("Key saved locally. Search web is available; no online request was made.", "Το κλειδί αποθηκεύτηκε τοπικά. Η αναζήτηση ιστού είναι διαθέσιμη· δεν έγινε διαδικτυακό αίτημα.")
