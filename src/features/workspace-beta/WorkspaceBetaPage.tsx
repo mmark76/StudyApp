@@ -29,6 +29,7 @@ import { WorkspaceStudyRoadmap } from "./WorkspaceStudyRoadmap";
 import { WorkspacePriorities } from "./WorkspacePriorities";
 import { WorkspaceTalkBar, type TalkDestination } from "./WorkspaceTalkBar";
 import { WorkspaceLocalStudyTools, WorkspacePdfSearch, WorkspaceStudyConversation } from "./WorkspaceLocalStudy";
+import { OpenAiApiSettings } from "./OpenAiApiSettings";
 import { useLocalStudyTalk } from "./useLocalStudyTalk";
 import "./workspaceLocalStudy.css";
 import { WorkspaceAiKeyPoints } from "./WorkspaceAiKeyPoints";
@@ -683,7 +684,7 @@ export function WorkspaceBetaPage() {
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
     const aiProps = { file: toolSource, provider: talk.provider, model: talk.model,
-      connected: Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
+      connected: talk.provider === "openai-api" ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
     const usesStudySource = selectedTool && ["learning-goals", "summary", "key-points", "important-terms", "quiz", "flashcards"].includes(selectedTool.id);
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -931,6 +932,7 @@ export function WorkspaceBetaPage() {
             {aiOptionsVisible ? <div id="workspace-beta-ai-options" className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
               <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό στο ChatGPT. Το StudyApp δεν στέλνει το υλικό σου.")}</p></a>
               <button className="workspace-beta-ai-option" type="button" onClick={() => selectWorkspaceView("local")}><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{localEdition ? text("Connect to use the Talk Bar.", "Συνδέσου για να χρησιμοποιήσεις την Talk Bar.") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
+              {localEdition && <OpenAiApiSettings configured={talk.apiConfigured} onStatus={talk.setApiConfigured} onModels={talk.setApiModels} />}
               <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Coming soon", "Σύντομα")}</p></button>
               <button className="workspace-beta-nav-link" type="button" onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)}>{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
             </div> : workspaceView === "local" ? (localEdition
@@ -978,7 +980,7 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
                         provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "ollama" && Boolean(talk.model)}
+                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "openai-api" ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
                         openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}
