@@ -76,6 +76,7 @@ test("Ollama full-document Flashcards cancel stops further batches and retry cov
   expect(capabilityChecks).toBe(0);
   expect(prepared).toEqual([]);
   expect(written).toEqual([]);
+  await expect(dialog.getByRole("button", { name: "Create flashcards with AI" }).locator(".studyapp-feature-beta")).toHaveText("BETA");
   await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
   try {
     await expect(dialog.getByRole("status")).toContainText("1/3 completed (2 remaining)");

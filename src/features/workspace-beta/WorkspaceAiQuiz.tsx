@@ -2,6 +2,7 @@ import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/
 import { useEffect, useRef, useState } from "react";
 import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { askLocalModel, generateChatGptPlanQuiz, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseQuizDraft, quizPrompt, sampleQuizExcerpts, type GeneratedQuiz } from "../quiz/generatedQuiz";
 import { saveGeneratedQuiz } from "../quiz/generatedQuizRepository";
@@ -14,6 +15,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   connectionId?: string | null; openQuiz: () => void;
 }) {
   const { text, language } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("quizzes");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
@@ -93,8 +95,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
       <p>{text("Quiz source", "Πηγή κουίζ")}: {file.name}</p>
-      <button type="button" className="button secondary" disabled={!ready || pending || saving}
-        onClick={() => void generate()}>{text("Create quiz with AI", "Δημιούργησε κουίζ με AI")}</button>
+      <button type="button" className="button secondary" aria-description={betaDescription} disabled={!ready || pending || saving}
+        onClick={() => void generate()}>{text("Create quiz with AI", "Δημιούργησε κουίζ με AI")}<FeatureBetaBadge /></button>
       <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
         : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
         : provider === "ollama" ? text("Ollama uses up to three sampled excerpts on this computer.", "Το Ollama χρησιμοποιεί έως τρία αποσπάσματα σε αυτόν τον υπολογιστή.")

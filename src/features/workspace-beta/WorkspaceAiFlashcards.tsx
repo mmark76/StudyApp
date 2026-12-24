@@ -2,6 +2,7 @@ import { isDirectApiProvider, directApiDisplayName, type DirectApiProvider } fro
 import { useEffect, useRef, useState } from "react";
 import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
 import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
@@ -13,6 +14,7 @@ const CARDS_PER_PAGE = 25;
 
 export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | DirectApiProvider; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("flashcards");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
@@ -134,9 +136,9 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
   }
 
   return <section aria-label={text("AI flashcards", "Κάρτες με AI")}>
-    <button className="button secondary" type="button" disabled={!ready || pending || saving || file.size > MAX_STUDY_PDF_BYTES}
+    <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || pending || saving || file.size > MAX_STUDY_PDF_BYTES}
       onClick={() => void generate()}>{provider === "ollama" && (cancelled || error) && !draft
-        ? text("Retry flashcards", "Νέα προσπάθεια καρτών") : text("Create flashcards with AI", "Δημιούργησε κάρτες με AI")}</button>
+        ? text("Retry flashcards", "Νέα προσπάθεια καρτών") : text("Create flashcards with AI", "Δημιούργησε κάρτες με AI")}<FeatureBetaBadge /></button>
     <p>{text("Flashcard source", "Πηγή καρτών")}: {file.name}</p>
     <p>{!ready ? text("Choose an Ollama model or connected ChatGPT in the Talk Bar.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο ChatGPT στη γραμμή συνομιλίας.")
       : file.size > MAX_STUDY_PDF_BYTES ? text("This file exceeds the 50 MB limit.", "Το αρχείο υπερβαίνει το όριο των 50 MB.")
