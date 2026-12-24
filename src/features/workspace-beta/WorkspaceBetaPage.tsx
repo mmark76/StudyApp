@@ -95,7 +95,7 @@ const workspaceSourcePopupRoutes = new Set<WorkspaceSourcePopupRoute>([
   "/progress",
 ]);
 const phaseOneMinimumPanelWidths: PhaseOnePanelWidths = [180, 260, 180];
-const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [21, 50.25, 28.75];
+const defaultPhaseOnePanelWeights: PhaseOnePanelWidths = [20, 60, 20];
 const defaultPhaseOnePanelWeightsWithSourcesCollapsed: PhaseOnePanelWidths = [0, 4, 3];
 const phaseOneDividerWidth = 10;
 const keyboardResizeStep = 32;
@@ -709,7 +709,7 @@ export function WorkspaceBetaPage() {
           dividerWidth,
           `minmax(${phaseOneMinimumPanelWidths[1]}px, 1fr)`,
           dividerWidth,
-          `calc(${availableWidth} * ${phaseOneWeights[2] / 100})`,
+          `max(${phaseOneMinimumPanelWidths[2]}px, calc(${availableWidth} * ${phaseOneWeights[2] / 100}))`,
         ]
       : [
           sourcesPanelExpanded ? panelTrack(0) : "3rem",
