@@ -297,6 +297,11 @@
 }
 
 @media (max-width: 640px) {
+  /* Keep the composer available below the popup as providers are added. */
+  .studyapp-connections-panel:not([hidden]) {
+    max-block-size: min(32dvh, 17rem);
+  }
+
   .studyapp-connections-trigger-state {
     display: none;
   }
