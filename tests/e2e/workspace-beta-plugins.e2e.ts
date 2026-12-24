@@ -312,7 +312,7 @@ test("Split PDF uploads a real two-page PDF and downloads the selected one-page 
   await frame.getByLabel("From page", { exact: true }).fill("2");
   await frame.getByLabel("To page", { exact: true }).fill("2");
   await frame.getByLabel("Name", { exact: true }).fill("Second page");
-  await frame.getByLabel("Type", { exact: true }).selectOption("chapter");
+  await frame.locator("fieldset").first().locator("select").selectOption("chapter");
   await frame.getByRole("button", { name: "Split PDF", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Download new PDFs" })).toBeVisible();
   const pending = page.waitForEvent("download");
