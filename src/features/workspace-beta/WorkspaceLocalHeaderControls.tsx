@@ -9,6 +9,7 @@ import { type LocalRunner, stopStudyAppLocal } from "../../infrastructure/local-
 
 interface Props {
   localEdition: boolean;
+  apiSettings?: ReactNode;
   connection: ReturnType<typeof useLocalChatGptConnection>;
   onRemoved: (revocationUnconfirmed: boolean) => void;
   onOpenChat?: () => void;
@@ -22,7 +23,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [expanded, setExpanded] = useState(false);
@@ -157,6 +158,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
     </>)}
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
+    {localEdition && apiSettings}
     {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
