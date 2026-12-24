@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { getOllamaWebKeyStatus, MAX_OLLAMA_WEB_KEY_LENGTH, removeOllamaWebKey, saveOllamaWebKey,
-  type OllamaWebKeyStatus } from "../../infrastructure/local-companion/localCompanionClient";
+import { getWebKeyStatus, MAX_OLLAMA_WEB_KEY_LENGTH, removeWebKey, saveWebKey, webSearchProviderNames,
+  type OllamaWebKeyStatus, type WebSearchProvider } from "../../infrastructure/local-companion/localCompanionClient";
 
-export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
+const providerLinks = {
+  ollama: { keys: "https://ollama.com/settings/keys", pricing: "https://ollama.com/pricing", env: "OLLAMA_API_KEY" },
+  tavily: { keys: "https://app.tavily.com/", pricing: "https://www.tavily.com/pricing", env: "TAVILY_API_KEY" },
+  exa: { keys: "https://dashboard.exa.ai/", pricing: "https://exa.ai/pricing/", env: "EXA_API_KEY" },
+  brave: { keys: "https://api-dashboard.search.brave.com/", pricing: "https://api-dashboard.search.brave.com/documentation/pricing", env: "BRAVE_SEARCH_API_KEY" },
+} as const;
+
+export function WorkspaceWebSearchKey({ provider, ready, onStatus, visible = true, disabled = false }: {
+  provider: WebSearchProvider;
   ready: boolean;
   visible?: boolean;
-  onStatus: (configured: boolean, resetSearch?: boolean) => void;
+  disabled?: boolean;
+  onStatus: (provider: WebSearchProvider, configured: boolean, resetSearch?: boolean) => void;
 }) {
   const { text } = useLanguage();
+  const name = webSearchProviderNames[provider];
+  const links = providerLinks[provider];
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<OllamaWebKeyStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,14 +35,14 @@ export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
     const controller = new AbortController();
     const currentRevision = revision.current;
     // Local status only; never verifies the key with the web service.
-    void getOllamaWebKeyStatus(controller.signal).then(result => {
+    void getWebKeyStatus(provider, controller.signal).then(result => {
       if (!controller.signal.aborted && currentRevision === revision.current) {
         setStatus(result);
-        onStatus(result.configured);
+        onStatus(provider, result.configured);
       }
     }).catch(() => { /* An older companion can still report readiness with its model list. */ });
     return () => { mounted.current = false; controller.abort(); };
-  }, [onStatus]);
+  }, [onStatus, provider]);
 
   useEffect(() => {
     if (!visible) {
@@ -44,10 +55,10 @@ export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
 
   async function change(action: "save" | "remove", event?: FormEvent) {
     event?.preventDefault();
-    if (working.current) return;
+    if (working.current || disabled) return;
     if (action === "remove" && !window.confirm(text(
-      "Remove the saved Ollama API key from this computer? If a Windows environment key is set, it will be used instead. This does not revoke the key at Ollama.",
-      "Να αφαιρεθεί το αποθηκευμένο κλειδί Ollama από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον Windows, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο Ollama.",
+      `Remove the saved ${name} API key from this computer? If a Windows environment key is set, it will be used instead. This does not revoke the key at ${name}.`,
+      `Να αφαιρεθεί το αποθηκευμένο κλειδί ${name} από αυτόν τον υπολογιστή; Αν έχει οριστεί κλειδί στο περιβάλλον Windows, θα χρησιμοποιηθεί εκείνο. Δεν γίνεται ανάκληση του κλειδιού στο ${name}.`,
     ))) return;
     // No controlled React state, storage, hidden form value, or output of the
     // raw key. Clear the password input before awaiting the local request.
@@ -59,10 +70,10 @@ export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
     setBusy(true);
     setNotice(null);
     try {
-      const result = action === "save" ? await saveOllamaWebKey(key) : await removeOllamaWebKey();
+      const result = action === "save" ? await saveWebKey(provider, key) : await removeWebKey(provider);
       if (!mounted.current) return;
       setStatus(result);
-      onStatus(result.configured, true);
+      onStatus(provider, result.configured, true);
       const saved = action === "save" && result.configured && result.stored;
       setNotice(action === "save" ? (saved ? "saved" : "unavailable") : "removed");
       if (saved) {
@@ -79,36 +90,37 @@ export function WorkspaceWebSearchKey({ ready, onStatus, visible = true }: {
 
   return <div className="studyapp-talk-web-key">
     <div className="studyapp-talk-web-key-actions">
-      <button className="workspace-beta-nav-link" type="button" aria-expanded={open} ref={settingsButton}
+      <button className="workspace-beta-nav-link" type="button" aria-expanded={open} ref={settingsButton} disabled={disabled}
         onClick={() => { setOpen(!open); setNotice(null); }}>
         {open ? text("Close key settings", "Κλείσιμο ρυθμίσεων κλειδιού")
           : text("API Keys", "Κλειδιά API")}
       </button>
-      {(!ready || open) && <a href="https://ollama.com/settings/keys" target="_blank" rel="noopener noreferrer">
-        {text("Set up Ollama Web Search", "Ρύθμιση αναζήτησης ιστού Ollama")}
+      {(!ready || open) && <a href={links.keys} target="_blank" rel="noopener noreferrer">
+        {text(`Set up ${name} Web Search`, `Ρύθμιση αναζήτησης ιστού ${name}`)}
       </a>}
+      <a href={links.pricing} target="_blank" rel="noopener noreferrer">{text(`${name} pricing`, `Τιμές ${name}`)}</a>
     </div>
     {open && <form className="studyapp-talk-web-key-form" onSubmit={(event) => void change("save", event)} autoComplete="off">
-      <small>{text("One Ollama web-search key works with both Ollama and LM Studio.", "Ένα κλειδί αναζήτησης Ollama λειτουργεί με Ollama και LM Studio.")}</small>
-      <small>{text("The key is protected for your Windows user and stays on this computer until used to search the web with Ollama’s online service.",
-        "Το κλειδί προστατεύεται για τον χρήστη Windows και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία Ollama.")}</small>
+      <small>{text(`One ${name} web-search key works with both Ollama and LM Studio.`, `Ένα κλειδί αναζήτησης ${name} λειτουργεί με Ollama και LM Studio.`)}</small>
+      <small>{text(`The key is protected for your Windows user and stays on this computer until used to search the web with ${name}’s online service.`,
+        `Το κλειδί προστατεύεται για τον χρήστη Windows και παραμένει στον υπολογιστή μέχρι να χρησιμοποιηθεί για αναζήτηση στη διαδικτυακή υπηρεσία ${name}.`)}</small>
       {status?.stored && !status.configured && <small role="status">{text("The saved key is unavailable. Replace or remove it.", "Το αποθηκευμένο κλειδί δεν είναι διαθέσιμο. Αντικατάστησε ή αφαίρεσέ το.")}</small>}
       {status?.stored && status.configured && <small>{text("Saved key active. Paste a new key to replace it.", "Το αποθηκευμένο κλειδί είναι ενεργό. Επικόλλησε νέο κλειδί για αντικατάσταση.")}</small>}
       {!status?.stored && status?.environment && <small>{text("Windows environment key active. Saving here overrides it.", "Ενεργό κλειδί περιβάλλοντος Windows. Η αποθήκευση εδώ έχει προτεραιότητα.")}</small>}
-      <label>{text("Ollama web-search API key", "Κλειδί API αναζήτησης Ollama")}
+      <label>{text(`${name} web-search API key`, `Κλειδί API αναζήτησης ${name}`)}
         <input ref={input} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false}
-          maxLength={MAX_OLLAMA_WEB_KEY_LENGTH} disabled={busy || status?.canStore === false} />
+          maxLength={MAX_OLLAMA_WEB_KEY_LENGTH} disabled={disabled || busy || status?.canStore === false} />
       </label>
       <div className="studyapp-talk-web-key-actions">
-        <button className="button secondary" type="submit" disabled={busy || status?.canStore === false}>
+        <button className="button secondary" type="submit" disabled={disabled || busy || status?.canStore === false}>
           {text("Save key", "Αποθήκευση κλειδιού")}
         </button>
-        {status?.stored && <button className="button secondary" type="button" disabled={busy || status.canStore === false}
+        {status?.stored && <button className="button secondary" type="button" disabled={disabled || busy || status.canStore === false}
           onClick={() => void change("remove")}>{text("Remove saved key", "Αφαίρεση αποθηκευμένου κλειδιού")}</button>}
       </div>
       {status?.canStore === false && <small>{text("Saving the key requires Windows Local.", "Η αποθήκευση απαιτεί το Windows Local.")}</small>}
-      <small>{text("A saved key takes precedence over OLLAMA_API_KEY. Removing it restores the Windows environment key if one exists.",
-        "Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του OLLAMA_API_KEY. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.")}</small>
+      <small>{text(`A saved key takes precedence over ${links.env}. Removing it restores the Windows environment key if one exists.`,
+        `Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του ${links.env}. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος Windows, αν υπάρχει.`)}</small>
     </form>}
     {!open && !notice && status?.stored && status.configured && <small>{text("Saved key active.", "Το αποθηκευμένο κλειδί είναι ενεργό.")}</small>}
     {notice && <small role="status">{notice === "saved"

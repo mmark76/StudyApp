@@ -16,17 +16,7 @@ The Windows Local Talk Bar defaults to Ollama and also offers LM Studio and
 connected ChatGPT. For local models, StudyApp sends the question and selected
 source data as one user message. The reply is held in the active Workspace
 session. There is no saved index or automatic file scan. Ordinary Talk Bar requests do not activate the legacy bounded study session planner. Selecting
-Search web uses the same Talk Bar message as the online query when the user
-submits it and explicitly confirms that exact query. The web service receives
-that confirmed query and the user's API key for authentication, not their study
-files or conversation history. If the selected readable files yield no matching excerpts, a confirmed web search proceeds without those excerpts and labels the answer accordingly. Local-only questions still require relevant excerpts; extraction and indexing errors remain explicit. In Windows Local, API Keys accepts a
-password-style input once and stores it in a separate current-user DPAPI record.
-The input is cleared after submission; no raw saved key is returned, stored in
-browser storage, included in prompts or logged. A saved key takes precedence
-over the valid legacy environment key; removing it restores that fallback.
-An unreadable saved record blocks fallback until explicitly replaced or removed.
-Setup/status/remove are same-origin loopback operations and do not make a
-web-search request. Ordinary local chat can replay up to four recent complete
+Search web uses the same Talk Bar message as the online query when the user explicitly confirms that query and the selected provider (Ollama, Tavily, Exa or Brave). Only that query and that provider's authentication credential go to its fixed HTTPS endpoint. Selected files and conversation history remain local. If readable selected files have no matching excerpts, confirmed web search proceeds without them and labels the answer; local-only questions still require relevant excerpts, and extraction/indexing failures stay explicit. In Windows Local, each independently managed provider key is stored in a fixed current-user DPAPI record; the original Ollama record and fallback remain compatible. The masked input is cleared after submission, and neither saved key nor upstream error body is returned, stored in the browser, included in prompts or logged. A saved record takes precedence over that provider's environment fallback; a damaged record blocks only that fallback until replaced or removed. Status/save/remove are local-only; selection does not verify connectivity, spend credits or perform a query. Provider terms/usage limits apply; no automatic fallback. Three bounded validated source excerpts are returned at most, with attribution preserved; web turns are not persisted to chat-history archives. Ordinary local chat can replay up to four recent complete
 question-and-answer pairs (6,000 characters total) within the same provider.
 File, web and study-agent turns are not replayed. The ChatGPT Talk Bar always
 sends the typed question and may include the same bounded context only after

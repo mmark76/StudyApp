@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
-  type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
+  type ChatGptPlanModel, type LocalRunner, type LocalStudySource, type WebSearchProvider, webSearchProviders, webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
 import { recentTalkContext } from "./talkConversationContext";
@@ -33,10 +33,18 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [model, setModel] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [webReady, setWebReady] = useState(false);
+  const [webProvider, setWebProvider] = useState<WebSearchProvider>(() => {
+    try {
+      const stored = localStorage.getItem("studyapp-web-search-provider") as WebSearchProvider | null;
+      if (enabled && stored && webSearchProviders.includes(stored)) return stored;
+    } catch { /* Local preference unavailable; use Ollama. */ }
+    return "ollama";
+  });
+  const webProviderRef = useRef(webProvider);
   // Retain local key configuration when switching the Talk Bar to ChatGPT.
-  // No extra key status request or online verification is performed.
+  // Status checks remain local; no online verification is performed.
   const [webKeyConfigured, setWebKeyConfigured] = useState<boolean | null>(null);
+  const webReady = provider !== "chatgpt" && webKeyConfigured === true;
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -48,14 +56,23 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [summaryFile, setSummaryFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
   const [web, setWeb] = useState(false);
-  const updateWebReady = useCallback((configured: boolean, resetSearch = false) => {
+  const updateWebReady = useCallback((searchProvider: WebSearchProvider, configured: boolean, resetSearch = false) => {
+    if (searchProvider !== webProviderRef.current) return;
     webStatusRevision.current += 1;
-    setWebReady(configured);
     setWebKeyConfigured(configured);
     if (!configured || resetSearch) {
       setWeb(false);
     }
   }, []);
+  function selectWebProvider(next: WebSearchProvider) {
+    if (request.current || next === webProviderRef.current || !webSearchProviders.includes(next)) return;
+    webProviderRef.current = next;
+    webStatusRevision.current += 1;
+    setWebProvider(next);
+    setWebKeyConfigured(null);
+    setWeb(false);
+    try { localStorage.setItem("studyapp-web-search-provider", next); } catch { /* Non-secret preference only. */ }
+  }
   const composer = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
   const activeScope = useRef("");
@@ -129,7 +146,6 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     setModels([]);
     setModel("");
-    if (!enabled || provider === "chatgpt") setWebReady(false);
     if (!enabled) { setWebKeyConfigured(null); return; }
     setLoading(true);
     const revision = webStatusRevision.current;
@@ -142,9 +158,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     void result.then(({ items, webReady }) => {
       if (controller.signal.aborted) return;
       setModels(items);
-      if (revision === webStatusRevision.current) {
-        setWebReady(webReady);
-        if (provider !== "chatgpt") setWebKeyConfigured(webReady);
+      if (revision === webStatusRevision.current && webProviderRef.current === "ollama" && provider !== "chatgpt") {
+        setWebKeyConfigured(webReady);
         if (!webReady) setWeb(false);
       }
       if (provider === "chatgpt") setModel(items[0]?.slug ?? "");
@@ -200,8 +215,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     if (request.current || loading || sourceBlocked || !model || !question) return;
     const webQuery = provider !== "chatgpt" && web ? question : undefined;
     if (webQuery && (webQuery.length > 300 || !window.confirm(text(
-      `Send this exact query to Ollama’s online search service?\n\n${webQuery}\n\nSelected files and conversation history are not sent to the search service. The answer uses your selected local model.`,
-      `Αποστολή αυτού ακριβώς του ερωτήματος στη διαδικτυακή υπηρεσία αναζήτησης Ollama;\n\n${webQuery}\n\nΤα επιλεγμένα αρχεία και το ιστορικό συνομιλίας δεν αποστέλλονται στην υπηρεσία αναζήτησης. Η απάντηση χρησιμοποιεί το επιλεγμένο τοπικό μοντέλο.`,
+      `Send this exact query to ${webSearchProviderNames[webProvider]}’s online search service?\n\n${webQuery}\n\nSelected files and conversation history are not sent to the search service. The answer uses your selected local model.`,
+      `Αποστολή αυτού ακριβώς του ερωτήματος στη διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]};\n\n${webQuery}\n\nΤα επιλεγμένα αρχεία και το ιστορικό συνομιλίας δεν αποστέλλονται στην υπηρεσία αναζήτησης. Η απάντηση χρησιμοποιεί το επιλεγμένο τοπικό μοντέλο.`,
     )))) return;
     const controller = new AbortController();
     request.current = controller;
@@ -253,7 +268,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         const result = await askLocalModel(provider, {
           model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
           ...(previous.length ? { conversationHistory: previous } : {}),
-          ...(webQuery ? { webQuery, confirmWeb: true } : {}),
+          ...(webQuery ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
         }, controller.signal);
         turn = { question, ...result, sampled: pdf.overview === "sampled",
           webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
@@ -296,7 +311,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady,
+    chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, webProvider, selectWebProvider, updateWebReady,
   };
 }
 
