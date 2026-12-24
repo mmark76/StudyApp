@@ -31,6 +31,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
   const [apiConfigured, setApiConfigured] = useState<boolean | null>(null);
   const [apiModels, setApiModels] = useState<ChatGptPlanModel[]>([]);
+  const activeApiModels = provider === "openai-api" ? apiModels : null;
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
@@ -143,8 +144,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     if (!enabled) { setWebKeyConfigured(null); return; }
     if (provider === "openai-api") {
       const previous = window.localStorage.getItem("studyapp.openai-api.model");
-      setModels(apiModels);
-      setModel(apiModels.some((item) => item.slug === previous) ? previous ?? "" : "");
+      setModels(activeApiModels ?? []);
+      setModel(activeApiModels?.some((item) => item.slug === previous) ? previous ?? "" : "");
       setLoading(false);
       return;
     }
@@ -173,7 +174,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         : text(`Check that ${providerNames[provider]} is connected.`, `Έλεγξε τη σύνδεση του ${providerNames[provider]}.`));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, provider, refresh, scope, text, apiModels]);
+  }, [enabled, provider, refresh, scope, text, activeApiModels]);
 
   function clearFiles() {
     cache.current = null;
@@ -323,7 +324,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
     apiConfigured, apiModels, setApiModels: (items: ChatGptPlanModel[]) => { if (provider === "openai-api") cancel(); setApiModels(items); },
-    setApiConfigured: (configured: boolean) => { cancel(); setApiConfigured(configured); setHistory((previous) => ({ ...previous, "openai-api": [] })); },
+    setApiConfigured: (configured: boolean) => { cancel(); window.localStorage.removeItem("studyapp.openai-api.model"); setApiConfigured(configured); setHistory((previous) => ({ ...previous, "openai-api": [] })); },
     chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady,
   };
 }
