@@ -13,7 +13,7 @@ import {
   type StudyOperationFailureInjector,
 } from "../learn/studyOperationService";
 import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
-import { ReviewAiExplanation } from "./ReviewAiExplanation";
+import { ReviewAiExplanation } from "./ReviewAiExplanationPanel";
 import { buildDueReviewQueue, nextReviewIndex } from "./reviewQueue";
 
 interface ReviewSessionIdentity {
