@@ -14,19 +14,29 @@ The browser cannot execute the installer automatically. Setup refuses any
 existing App folder, and does not change Windows registry, Chat History/Data
 siblings, existing credentials or browser storage. It includes the same
 runtime-only payload as the portable ZIP, not the development repository.
-No additional app, Python, model, or dependency is downloaded during setup.
+Setup extracts the verified package only; no dependency is downloaded by the EXE.
+The optional Start choice or desktop shortcut runs the first-start checks described below.
 
 To use the portable ZIP instead, extract the complete version-matched ZIP.
 Both editions contain `Start StudyApp Local.bat` at the package root. Run that
 file directly. It serves the bundled `dist/` application only at
-`http://127.0.0.1:8767`. Python 3 for Windows including the py launcher is
-required; the launcher creates the local virtual environment and opens the
-Local edition in the default browser. Neither Git nor Node.js is required.
-Ollama and LM Studio are optional. The application offers an explicit connection
+`http://127.0.0.1:8767`. Python 3.10+ for Windows is required; the launcher
+reuses an existing compatible runtime/StudyApp virtual environment and offers
+Python 3.12 from Windows Package Manager only if missing and approved.
+It creates its environment without pip and opens the Local edition in the default browser.
+Neither Git nor Node.js is needed. Ollama and LM Studio are optional. The application offers an explicit connection
 with an eligible ChatGPT account; the refresh token is encrypted with Windows
 DPAPI and can be read only by that Windows user.
 
-The existing in-app updater is unchanged. If it cannot access the private
+The existing in-app updater is unchanged. For an existing managed installation,
+use the verified Setup matching the active release and its **Create / repair
+shortcut for existing StudyApp** action to redirect the recognized desktop
+shortcut to the reviewed stable App-root StudyApp Start.bat without reinstalling.
+It adds that launcher and Easy Start StudyApp.bat only if absent, never overwriting
+different existing files. The original Start StudyApp Local.bat remains intact.
+The repaired launcher chooses the active version's helper and managed server;
+a rollback without Easy Start still launches the core app.
+The installer refuses modified or unrecognized launchers and unrelated links. If it cannot access the private
 release metadata, use the authorized GitHub release and retain the previous
 installation until the replacement is checked. Setup is first-install only:
 it does not replace an existing App folder. There is no automatic uninstaller;
@@ -130,7 +140,14 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 ### Ollama setup
 
 1. Install Ollama and a local conversation model. `qwen3:8b` is an example of a
-   model for chat and tool calling. No models are downloaded by StudyApp.
+   model for chat and tool calling. The first-launch optional Easy Start checks
+   whether Ollama is installed, offers the official Windows installer if missing,
+   and separately offers the small starter model `qwen2.5:0.5b` (~398 MB) only if
+   not already available. It downloads only through a temporary, verified,
+   StudyApp-owned local process on port 11435, and never modifies or stops
+   external Ollama. Decline or cancellation does not prevent StudyApp starting.
+   After the first setup attempt, normal launches do not repeat it; explicitly
+   run `Easy Start StudyApp.bat` inside the Windows App folder to retry.
 2. Open `Start Ollama for StudyApp.bat` and leave its window open. The launcher
    runs Ollama locally on port 11435 with cloud inference disabled for that
    process. It leaves the normal Ollama instance on port 11434 alone. If your

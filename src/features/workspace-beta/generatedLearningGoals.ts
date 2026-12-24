@@ -1,4 +1,5 @@
 import type { LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
+import { resolveCitedExcerpt } from "./citedExcerpt";
 import { studyDatabase, type StudyDatabase } from "../../infrastructure/database/studyDatabase";
 import { units as builtInUnits } from "../../data/units";
 import { createId } from "../../shared/utils/id";
@@ -20,7 +21,7 @@ export function learningGoalsPrompt(language: "el" | "en") {
       : "Write in English. Start each objective with Explain, Compare, Apply, Describe, Calculate, Identify, Evaluate, Distinguish, Illustrate, Derive or Classify.",
     "Describe a concrete task the student can do; do not make factual claims or promises about their outcome. Avoid vague verbs such as know or understand.",
     "Return only a JSON array with objects shaped as {\"objective\":\"...\",\"source\":1,\"quote\":\"...\"}.",
-    "Each objective must cite one supplied excerpt id and an exact quote of 15–220 characters. Objectives must be plain text, at most 240 characters. If there is not enough support for three goals, return [].",
+    "Each objective must cite the numeric id of the very excerpt containing its exact verbatim quote of 15–220 characters. Verify the id and quote match before returning. Objectives must be plain text, at most 240 characters. If there is not enough support for three goals, return [].",
   ].join(" ");
 }
 
@@ -52,10 +53,11 @@ export function parseLearningGoals(raw: string, passages: readonly LocalPdfExcer
     if (typeof source !== "number" || !Number.isInteger(source) || source < 1 || source > passages.length
         || typeof quote !== "string") throw new Error("Invalid objective source.");
     const evidence = normalize(quote);
-    if (evidence.length < 15 || evidence.length > 220 || !normalize(passages[source - 1].text).includes(evidence)) {
-      throw new Error("Objective evidence is not present in the selected material.");
+    const resolved = resolveCitedExcerpt(source, evidence, passages);
+    if (evidence.length < 15 || evidence.length > 220 || resolved === null) {
+      throw new Error("Objective evidence is not present unambiguously in the selected material.");
     }
-    return { objective: objectives[index], source, quote: evidence };
+    return { objective: objectives[index], source: resolved, quote: evidence };
   });
 }
 

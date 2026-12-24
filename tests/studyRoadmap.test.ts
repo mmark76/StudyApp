@@ -26,6 +26,13 @@ describe("Study Roadmaps", () => {
     }
   });
 
+  it("rejects text-only roadmap steps and repairs a uniquely grounded source id", () => {
+    const other = { title: "Memory", page: 2, text: "Long-term memory preserves learned information over time." };
+    const concept = { ...step, title: "Long-term memory", quote: other.text };
+    expect(parseRoadmapResponse(JSON.stringify({ ...response, concepts: [concept] }), [...excerpts, other]).concepts[0]).toMatchObject({ source: 2 });
+    expect(() => parseRoadmapResponse(JSON.stringify({ ...response, concepts: [{ text: concept.title, source: 2, quote: other.text }] }), [...excerpts, other])).toThrow();
+  });
+
   it("stores manual and reviewed AI roadmaps separately without overwriting", async () => {
     const db = new StudyDatabase("study-roadmap-test");
     const sections = { ...emptyManual(), chapters: "Chapter written by the learner.", keywords: "memory", keyPhrases: "working memory" };

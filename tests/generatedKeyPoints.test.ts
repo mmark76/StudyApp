@@ -20,6 +20,14 @@ describe("generated key points", () => {
     expect(sampleKeyPointExcerpts([1, 2, 3, 4, 5])).toEqual([1, 3, 5]);
   });
 
+  it("corrects a wrong existing excerpt id only with a unique verbatim match", () => {
+    const second = { title: "Geometry", page: 2, text: "A rectangle has four angles. A pentagon has five sides." };
+    const corrected = [{ ...goals[0], point: "A rectangle has four angles.", quote: "A rectangle has four angles." }, ...goals.slice(1)];
+    expect(parseKeyPoints(JSON.stringify(corrected), [passage, second])[0]).toEqual({ ...corrected[0], source: 2 });
+    expect(() => parseKeyPoints(JSON.stringify(corrected), [passage, second, { ...second, page: 3 }])).toThrow();
+    expect(() => parseKeyPoints(JSON.stringify(corrected), [passage])).toThrow();
+  });
+
   it("adds a new key points chapter without replacing a manual chapter", async () => {
     const db = new StudyDatabase(`generated-key-points-test-${Date.now()}`);
     const manual = { id: "manual-chapter", number: 31, title: "Manual", objectives: ["Review existing notes."], summary: [], keyTerms: [] };
