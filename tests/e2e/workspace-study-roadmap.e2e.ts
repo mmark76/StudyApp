@@ -52,6 +52,7 @@ test("Local Roadmap uses the same fixed sections manually and with a consented, 
   roadmap = await openRoadmaps(page);
   await expect(roadmap.getByText("Roadmap source: memory.txt")).toBeVisible();
   const generate = roadmap.getByRole("button", { name: "Create a Study Roadmap" });
+  await expect(generate.locator(".studyapp-feature-beta")).toHaveText("BETA");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Send 1 readable excerpt");
     expect(dialog.message()).toContain("memory.txt");

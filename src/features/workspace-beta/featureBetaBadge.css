@@ -1,0 +1,13 @@
+.studyapp-feature-beta {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: .35em;
+  padding: 0 .28em;
+  border: 1px solid currentColor;
+  border-radius: .3em;
+  font-size: .68em;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: .8;
+}

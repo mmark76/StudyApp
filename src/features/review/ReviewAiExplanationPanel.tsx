@@ -2,6 +2,7 @@ import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useEffect, useRef, useState } from "react";
 import { useStudyOutput } from "../workspace-beta/useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { FeatureBetaBadge, useFeatureBetaDescription } from "../workspace-beta/FeatureBetaBadge";
 import {
   askLocalModel, directApiRequest, isDirectApiProvider, directApiDisplayName, directApiModelPreference, directApiProviders, directApiProviderNames, type DirectApiProvider, type ChatGptPlanAnswer, explainChatGptPlanReviewCard, getChatGptPlanConnection, getChatGptPlanModels,
   getLocalModels, type ChatGptPlanModel,
@@ -13,6 +14,7 @@ type Provider = "" | "ollama" | "chatgpt" | DirectApiProvider;
 
 export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   const { text, language } = useLanguage();
+  const betaDescription = useFeatureBetaDescription();
   const output = useStudyOutput("review");
   const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<Provider>("");
@@ -157,8 +159,8 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
           {models.map(({ slug, displayName }) => <option key={slug} value={slug}>{displayName}</option>)}
         </select>
       </label>}
-      <button type="button" className="button secondary" disabled={!revision || !model || pending || saving}
-        onClick={() => void generate()}>{text("Explain this card with AI", "Εξήγησε αυτή την κάρτα με AI")}</button>
+      <button type="button" className="button secondary" aria-description={betaDescription} disabled={!revision || !model || pending || saving}
+        onClick={() => void generate()}>{text("Explain this card with AI", "Εξήγησε αυτή την κάρτα με AI")}<FeatureBetaBadge /></button>
     </>}
     {pending && <p role="status">{text("Creating explanation…", "Δημιουργία εξήγησης…")}</p>}
     {notice && <p role="status">{notice}</p>}

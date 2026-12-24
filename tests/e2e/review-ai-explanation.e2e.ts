@@ -64,6 +64,7 @@ test("Local Review does not send declined card text or change rating state; a sa
   await seed(page);
   const review = await openReview(page);
   const create = review.getByRole("button", { name: "Explain this card with AI" });
+  await expect(create.locator(".studyapp-feature-beta")).toHaveText("BETA");
   await expect(create).toHaveCount(0);
   await expect(review.getByRole("heading", { name: card.question })).toBeVisible();
   await review.getByRole("button", { name: "Show answer" }).click();
