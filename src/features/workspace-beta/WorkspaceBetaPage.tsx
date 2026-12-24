@@ -932,7 +932,7 @@ export function WorkspaceBetaPage() {
             {aiOptionsVisible ? <div id="workspace-beta-ai-options" className="workspace-beta-ai-options" aria-label={text("AI connection options", "Επιλογές σύνδεσης AI")}>
               <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό στο ChatGPT. Το StudyApp δεν στέλνει το υλικό σου.")}</p></a>
               <button className="workspace-beta-ai-option" type="button" onClick={() => selectWorkspaceView("local")}><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{localEdition ? text("Connect to use the Talk Bar.", "Συνδέσου για να χρησιμοποιήσεις την Talk Bar.") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
-              <button className="workspace-beta-ai-option" disabled type="button"><strong>StudyApp AI / API</strong><p>{text("Coming soon", "Σύντομα")}</p></button>
+              <button className="workspace-beta-ai-option" disabled type="button"><strong>OpenAI API</strong><p>{text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
               <button className="workspace-beta-nav-link" type="button" onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)}>{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
             </div> : workspaceView === "local" ? (localEdition
               ? <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />

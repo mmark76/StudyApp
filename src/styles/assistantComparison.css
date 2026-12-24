@@ -1,6 +1,7 @@
 .assistant-comparison-page {
   margin: 0 auto;
-  max-width: 1280px;
+  max-width: 1500px;
+  min-width: 0;
 }
 
 .assistant-comparison-hero {
@@ -26,11 +27,16 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior-inline: contain;
 }
 
 .assistant-comparison-table {
   border-collapse: collapse;
-  min-width: 1280px;
+  min-width: 1080px;
+  table-layout: fixed;
+  font-size: 0.72rem;
   width: 100%;
 }
 
@@ -38,7 +44,8 @@
 .assistant-comparison-table td {
   border-bottom: 1px solid var(--slate-300);
   line-height: 1.5;
-  padding: 1rem;
+  padding: 0.55rem 0.65rem;
+  overflow-wrap: anywhere;
   text-align: left;
   vertical-align: top;
 }
@@ -46,17 +53,17 @@
 .assistant-comparison-table thead th {
   background: var(--blue-100);
   color: var(--slate-700);
-  min-width: 220px;
+  width: 17.2%;
 }
 
 .assistant-comparison-table thead th:first-child {
-  min-width: 190px;
+  width: 14%;
 }
 
 .assistant-comparison-table tbody th {
   color: var(--slate-700);
   font-weight: 700;
-  width: 20%;
+  width: 14%;
 }
 
 .assistant-comparison-table tbody tr:last-child th,
@@ -72,7 +79,7 @@
 .assistant-comparison-location {
   color: var(--slate-600);
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.65rem;
   font-weight: 600;
   margin-top: 0.3rem;
 }
@@ -80,10 +87,10 @@
 .assistant-comparison-status {
   border-radius: 999px;
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 0.25rem 0.55rem;
+  letter-spacing: 0.02em;
+  padding: 0.2rem 0.4rem;
   text-transform: uppercase;
 }
 
@@ -107,6 +114,16 @@
 @media (max-width: 760px) {
   .assistant-comparison-table th,
   .assistant-comparison-table td {
-    padding: 0.85rem;
+    padding: 0.5rem 0.6rem;
   }
+}
+
+.assistant-comparison-scroll-hint {
+  color: var(--slate-600);
+  font-size: 0.65rem;
+  margin: 0;
+}
+.assistant-comparison-table-wrap:focus-visible {
+  outline: 2px solid var(--blue-600);
+  outline-offset: -2px;
 }
