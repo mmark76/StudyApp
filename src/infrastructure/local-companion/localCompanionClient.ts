@@ -272,6 +272,30 @@ async function webKeyRequest(
   return { configured, stored, environment, canStore };
 }
 
+export const WEB_SEARCH_CHECK_QUERY = "What is the capital of France?";
+const webSearchCheckReasons = ["key-required", "auth", "payment", "limit", "timeout", "network", "invalid", "rejected", "unavailable"] as const;
+export type WebSearchCheckResult = { verified: true } | { verified: false; reason: typeof webSearchCheckReasons[number]; httpStatus?: number };
+
+export async function checkWebSearchConnection(provider: WebSearchProvider, signal: AbortSignal): Promise<WebSearchCheckResult> {
+  if (!isStudyAppLocalEdition() || !webSearchProviders.includes(provider)) throw new LocalCompanionError("Open StudyApp Local and choose a web-search provider.");
+  const response = await fetch("/api/local-model/" + provider + "/web-key/check", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmed: true }),
+    cache: "no-store", credentials: "omit", mode: "same-origin", redirect: "error", referrerPolicy: "no-referrer",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  });
+  if (!response.ok) throw new LocalCompanionError("Web search connection check unavailable.");
+  const value: unknown = await response.json();
+  if (value && typeof value === "object") {
+    const { verified, reason, httpStatus } = value as Record<string, unknown>;
+    if (verified === true) return { verified: true };
+    if (verified === false && typeof reason === "string" && webSearchCheckReasons.includes(reason as typeof webSearchCheckReasons[number])) {
+      return { verified: false, reason: reason as typeof webSearchCheckReasons[number],
+        ...(typeof httpStatus === "number" && Number.isInteger(httpStatus) && httpStatus >= 100 && httpStatus <= 599 ? { httpStatus } : {}) };
+    }
+  }
+  throw new LocalCompanionError("Invalid web search connection check.");
+}
+
 export function getWebKeyStatus(provider: WebSearchProvider, signal?: AbortSignal) {
   return webKeyRequest(provider, "status", {}, signal);
 }

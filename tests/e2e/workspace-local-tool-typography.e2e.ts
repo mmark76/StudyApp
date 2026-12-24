@@ -200,8 +200,10 @@ for (const tool of generated) {
     let finishFirst!: () => void;
     const first = new Promise<void>(resolve => { finishFirst = resolve; });
     await page.route("**/api/local-model/ollama/ask", async route => {
-      if (++attempt === 1) {
-        await first;
+      ++attempt;
+      if (attempt === 1) await first;
+      // Flashcards automatically retries invalid output once; fail both attempts to exercise the final alert.
+      if (attempt <= (tool.title === "Flashcards" ? 2 : 1)) {
         return route.fulfill({ json: { answer: "invalid draft" } });
       }
       return route.fulfill({ json: { answer: JSON.stringify(tool.draft) } });

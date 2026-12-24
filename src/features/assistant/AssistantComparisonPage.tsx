@@ -1,358 +1,166 @@
 import { Link } from "react-router-dom";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/localCompanionClient";
 
-type LocalizedCopy = {
-  en: string;
-  el: string;
-};
-
+type LocalizedCopy = { en: string; el: string };
 type ComparisonRow = {
   label: LocalizedCopy;
-  customGpt: LocalizedCopy;
-  studyAppAi: LocalizedCopy;
-  signInWithChatGpt: LocalizedCopy;
+  cells: readonly [LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy];
 };
+
+export const AI_OPTION_COLUMNS = [
+  "Custom GPT / Plugin",
+  "Sign in with ChatGPT",
+  "OpenAI API",
+  "Ollama",
+  "LM Studio",
+] as const;
 
 export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
   {
-    label: { en: "What is used", el: "Τι χρησιμοποιείται" },
-    customGpt: {
-      en: "The StudyApp AI Assistant as Custom GPT or Plugin in ChatGPT",
-      el: "Ο StudyApp AI Assistant ως Custom GPT ή Plugin στο ChatGPT",
-    },
-    studyAppAi: {
-      en: "StudyApp's integrated AI through the OpenAI API",
-      el: "Το ενσωματωμένο AI του StudyApp μέσω OpenAI API",
-    },
-    signInWithChatGpt: {
-      en: "The user's ChatGPT plan in StudyApp Local (Windows only)",
-      el: "Το πλάνο ChatGPT του χρήστη στο StudyApp Local (μόνο Windows)",
-    },
+    label: { en: "Where it runs", el: "Πού λειτουργεί" },
+    cells: [
+      { en: "In ChatGPT (external assistant)", el: "Στο ChatGPT (εξωτερικός βοηθός)" },
+      { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
+      { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
+      { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
+      { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
+    ],
   },
   {
-    label: {
-      en: "AI integration with StudyApp",
-      el: "Βαθμός ενσωμάτωσης AI στο StudyApp",
-    },
-    customGpt: {
-      en: "Basic · ●○○",
-      el: "Βασικός · ●○○",
-    },
-    studyAppAi: {
-      en: "Full · ●●●",
-      el: "Πλήρης · ●●●",
-    },
-    signInWithChatGpt: {
-      en: "Basic · ●○○",
-      el: "Βασικός · ●○○",
-    },
+    label: { en: "Requirements", el: "Απαιτήσεις" },
+    cells: [
+      { en: "Your ChatGPT account; feature access depends on plan", el: "Δικός σου λογαριασμός ChatGPT· πρόσβαση ανάλογα με το πλάνο" },
+      { en: "Eligible ChatGPT account and plan or credits", el: "Επιλέξιμος λογαριασμός ChatGPT και πλάνο ή credits" },
+      { en: "Your own OpenAI API key and API billing", el: "Δικό σου κλειδί OpenAI API και χρέωση API" },
+      { en: "Installed Ollama and a suitable local model", el: "Εγκατεστημένο Ollama και κατάλληλο τοπικό μοντέλο" },
+      { en: "Installed LM Studio and a loaded local model/server", el: "Εγκατεστημένο LM Studio και φορτωμένο τοπικό μοντέλο/server" },
+    ],
   },
   {
-    label: { en: "Account required", el: "Λογαριασμός που απαιτείται" },
-    customGpt: {
-      en: "ChatGPT account — Free or Paid",
-      el: "Λογαριασμός ChatGPT — Free ή Paid",
-    },
-    studyAppAi: {
-      en: "No ChatGPT account required",
-      el: "Δεν απαιτείται λογαριασμός ChatGPT",
-    },
-    signInWithChatGpt: {
-      en: "Eligible ChatGPT account with approved plan usage",
-      el: "Επιλέξιμος λογαριασμός ChatGPT με εγκεκριμένη χρήση πλάνου",
-    },
+    label: { en: "Talk Bar / questions", el: "Talk Bar / ερωτήσεις" },
+    cells: [
+      { en: "Ask in ChatGPT; manually return results", el: "Ερωτήσεις στο ChatGPT· χειροκίνητη επιστροφή αποτελεσμάτων" },
+      { en: "In-app questions; recent chat context only with approval", el: "Ερωτήσεις στην εφαρμογή· πρόσφατο ιστορικό μόνο με έγκριση" },
+      { en: "In-app questions; approve each message; no files or previous messages", el: "Ερωτήσεις στην εφαρμογή· έγκριση κάθε μηνύματος· χωρίς αρχεία ή προηγούμενα μηνύματα" },
+      { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
+      { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
+    ],
   },
   {
-    label: { en: "Usage limits", el: "Όρια χρήσης" },
-    customGpt: {
-      en: "According to the user's ChatGPT plan",
-      el: "Σύμφωνα με τα όρια του πλάνου ChatGPT του χρήστη",
-    },
-    studyAppAi: {
-      en: "According to StudyApp usage limits when the service becomes available",
-      el: "Σύμφωνα με τα όρια χρήσης του StudyApp όταν η υπηρεσία γίνει διαθέσιμη",
-    },
-    signInWithChatGpt: {
-      en: "According to the user's eligible ChatGPT plan and usage limits",
-      el: "Σύμφωνα με το επιλέξιμο πλάνο ChatGPT και τα όρια χρήσης του χρήστη",
-    },
+    label: { en: "Summary", el: "Περίληψη" },
+    cells: [
+      { en: "Choose and upload material yourself in ChatGPT", el: "Επιλέγεις και ανεβάζεις το υλικό στο ChatGPT" },
+      { en: "Original PDF after explicit approval; other supported files: extracted readable text", el: "Πρωτότυπο PDF μετά από ρητή έγκριση· άλλα υποστηριζόμενα αρχεία: εξαγόμενο αναγνώσιμο κείμενο" },
+      { en: "All extracted readable text in batches after approval; not the original PDF", el: "Όλο το εξαγόμενο αναγνώσιμο κείμενο σε ομάδες μετά από έγκριση· όχι το πρωτότυπο PDF" },
+      { en: "All readable extracted text processed locally in batches", el: "Όλο το αναγνώσιμο εξαγόμενο κείμενο σε τοπικές ομάδες επεξεργασίας" },
+      { en: "Dedicated Summary tool not supported; ask questions on selected excerpts", el: "Δεν υποστηρίζεται το ειδικό εργαλείο περίληψης· ερωτήσεις σε επιλεγμένα αποσπάσματα" },
+    ],
   },
   {
-    label: { en: "StudyApp contribution", el: "Συνεισφορά του StudyApp" },
-    customGpt: {
-      en: "Provides study guidance and opens the existing StudyApp assistant link in ChatGPT",
-      el: "Παρέχει καθοδήγηση μελέτης και ανοίγει τον υπάρχοντα σύνδεσμο του βοηθού StudyApp στο ChatGPT",
-    },
-    studyAppAi: {
-      en: "Provides the environment, selected material, tools and learning flow inside StudyApp",
-      el: "Παρέχει το περιβάλλον, το επιλεγμένο υλικό, τα εργαλεία και την πορεία μάθησης μέσα στο StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "Offers direct chat in StudyApp Local; sends only the user's typed question",
-      el: "Προσφέρει συνομιλία στο StudyApp Local· στέλνει μόνο την ερώτηση που πληκτρολογεί ο χρήστης",
-    },
+    label: { en: "Other AI study tools", el: "Άλλα εργαλεία μελέτης AI" },
+    cells: [
+      { en: "Generate results in ChatGPT and import supported formats manually", el: "Δημιουργία στο ChatGPT και χειροκίνητη εισαγωγή υποστηριζόμενων μορφών" },
+      { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
+      { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
+      { en: "In-app goals, points, terms, quizzes and roadmaps use samples; Flashcards use readable text in batches", el: "Στόχοι, σημεία, όροι, κουίζ και χάρτες με δείγματα· Flashcards με αναγνώσιμο κείμενο σε ομάδες" },
+      { en: "Talk Bar / selected-file questions; not all dedicated AI tools supported", el: "Talk Bar / ερωτήσεις για επιλεγμένα αρχεία· δεν υποστηρίζονται όλα τα ειδικά εργαλεία AI" },
+    ],
   },
   {
-    label: { en: "AI instructions / methodology", el: "Οδηγίες / μεθοδολογία AI" },
-    customGpt: {
-      en: "StudyApp guidance and methodology are provided through the assistant in ChatGPT",
-      el: "Οι οδηγίες και η μεθοδολογία του StudyApp παρέχονται μέσω του βοηθού στο ChatGPT",
-    },
-    studyAppAi: {
-      en: "StudyApp can provide guided workflows, prompts and tools",
-      el: "Το StudyApp μπορεί να παρέχει καθοδηγούμενες ροές, prompts και εργαλεία",
-    },
-    signInWithChatGpt: {
-      en: "The user's own prompts; no automatic Library context",
-      el: "Τα prompts του χρήστη· χωρίς αυτόματη χρήση του περιεχομένου της Βιβλιοθήκης",
-    },
+    label: { en: "Privacy / consent", el: "Απόρρητο / συγκατάθεση" },
+    cells: [
+      { en: "StudyApp sends no material when opening the assistant; you decide what to share", el: "Το StudyApp δεν στέλνει υλικό στο άνοιγμα του βοηθού· εσύ επιλέγεις τι μοιράζεσαι" },
+      { en: "Explicit approval for sending source material; no automatic full Library access", el: "Ρητή έγκριση για αποστολή υλικού· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
+      { en: "Explicit approval for each cloud request or generation; no automatic full Library access", el: "Ρητή έγκριση κάθε αιτήματος ή δημιουργίας στο cloud· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
+      { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
+      { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
+    ],
   },
   {
-    label: { en: "User's own prompts", el: "Δικά του prompts ο χρήστης" },
-    customGpt: {
-      en: "Yes — alongside the StudyApp AI Assistant guidance",
-      el: "Ναι — μαζί με την καθοδήγηση του StudyApp AI Assistant",
-    },
-    studyAppAi: {
-      en: "Yes — where the StudyApp workflow offers free or custom input",
-      el: "Ναι — όπου η ροή του StudyApp προσφέρει ελεύθερη ή custom εισαγωγή",
-    },
-    signInWithChatGpt: {
-      en: "Yes — the user types each question inside StudyApp Local",
-      el: "Ναι — ο χρήστης πληκτρολογεί κάθε ερώτηση μέσα στο StudyApp Local",
-    },
+    label: { en: "Online web search", el: "Διαδικτυακή αναζήτηση" },
+    cells: [
+      { en: "In ChatGPT if available for your account", el: "Στο ChatGPT αν διατίθεται στον λογαριασμό σου" },
+      { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
+      { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
+      { en: "Optional separate search provider/key; only the exact approved query is sent", el: "Προαιρετικός ξεχωριστός πάροχος/κλειδί· αποστέλλεται μόνο το ακριβές εγκεκριμένο ερώτημα" },
+      { en: "Same optional online search as Ollama; only the exact approved query is sent", el: "Ίδια προαιρετική διαδικτυακή αναζήτηση με το Ollama· μόνο το ακριβές εγκεκριμένο ερώτημα" },
+    ],
   },
   {
-    label: { en: "Freedom of study method", el: "Ελευθερία μεθόδου μελέτης" },
-    customGpt: {
-      en: "High — the user can combine StudyApp guidance with their own prompts",
-      el: "Υψηλή — ο χρήστης μπορεί να συνδυάζει την καθοδήγηση του StudyApp με δικά του prompts",
-    },
-    studyAppAi: {
-      en: "From guided to flexible, depending on the StudyApp workflow",
-      el: "Από καθοδηγούμενη έως ευέλικτη, ανάλογα με τη ροή του StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "High — free-form study questions in the local chat",
-      el: "Υψηλή — ελεύθερες ερωτήσεις μελέτης στην τοπική συνομιλία",
-    },
-  },
-  {
-    label: { en: "Use of StudyApp material", el: "Χρήση υλικού StudyApp" },
-    customGpt: {
-      en: "The user chooses and shares the material directly in ChatGPT",
-      el: "Ο χρήστης επιλέγει και δίνει το υλικό απευθείας στο ChatGPT",
-    },
-    studyAppAi: {
-      en: "Selected material can be used directly within the StudyApp learning flow",
-      el: "Το επιλεγμένο υλικό μπορεί να χρησιμοποιείται απευθείας μέσα στη ροή μάθησης του StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "No automatic access; the user can paste chosen text into a question",
-      el: "Χωρίς αυτόματη πρόσβαση· ο χρήστης μπορεί να επικολλήσει επιλεγμένο κείμενο στην ερώτηση",
-    },
-  },
-  {
-    label: { en: "StudyApp tools", el: "Εργαλεία StudyApp" },
-    customGpt: {
-      en: "Uses the existing manual return and import flow",
-      el: "Χρησιμοποιεί την υπάρχουσα χειροκίνητη διαδικασία επιστροφής και εισαγωγής",
-    },
-    studyAppAi: {
-      en: "StudyApp tools can be available directly inside the learning flow",
-      el: "Τα εργαλεία του StudyApp μπορούν να είναι διαθέσιμα απευθείας μέσα στη ροή μάθησης",
-    },
-    signInWithChatGpt: {
-      en: "No access to StudyApp data or tools",
-      el: "Χωρίς πρόσβαση σε δεδομένα ή εργαλεία του StudyApp",
-    },
-  },
-  {
-    label: { en: "Flashcards / Quizzes", el: "Flashcards / Quizzes" },
-    customGpt: {
-      en: "Can be created in ChatGPT and imported into StudyApp",
-      el: "Μπορούν να δημιουργούνται στο ChatGPT και να εισάγονται στο StudyApp",
-    },
-    studyAppAi: {
-      en: "Can be generated, reviewed and used directly in StudyApp when available",
-      el: "Μπορούν να δημιουργούνται, να ελέγχονται και να χρησιμοποιούνται απευθείας στο StudyApp όταν γίνουν διαθέσιμα",
-    },
-    signInWithChatGpt: {
-      en: "Can be suggested as chat text; the user imports them manually",
-      el: "Μπορούν να προτείνονται ως κείμενο συνομιλίας· ο χρήστης τα εισάγει χειροκίνητα",
-    },
-  },
-  {
-    label: {
-      en: "Progress / weak areas / study history",
-      el: "Πρόοδος / αδυναμίες / ιστορικό μελέτης",
-    },
-    customGpt: {
-      en: "Can be considered when the user chooses to provide that information",
-      el: "Μπορούν να λαμβάνονται υπόψη όταν ο χρήστης επιλέξει να δώσει αυτές τις πληροφορίες",
-    },
-    studyAppAi: {
-      en: "Can become part of the AI-assisted learning flow inside StudyApp",
-      el: "Μπορούν να αποτελούν μέρος της AI-assisted πορείας μάθησης μέσα στο StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "Not accessed or sent automatically",
-      el: "Δεν διαβάζονται ούτε αποστέλλονται αυτόματα",
-    },
-  },
-  {
-    label: { en: "Actions inside StudyApp", el: "Ενέργειες μέσα στο StudyApp" },
-    customGpt: {
-      en: "The user manually adds or imports the results they choose",
-      el: "Ο χρήστης προσθέτει ή εισάγει χειροκίνητα τα αποτελέσματα που επιλέγει",
-    },
-    studyAppAi: {
-      en: "Actions can take place inside StudyApp with review and confirmation",
-      el: "Οι ενέργειες μπορούν να γίνονται μέσα στο StudyApp με έλεγχο και επιβεβαίωση",
-    },
-    signInWithChatGpt: {
-      en: "No automatic writes; answers remain in the current page session",
-      el: "Χωρίς αυτόματη αποθήκευση· οι απαντήσεις παραμένουν στην τρέχουσα συνεδρία της σελίδας",
-    },
-  },
-  {
-    label: { en: "Connection with StudyApp", el: "Σύνδεση με το StudyApp" },
-    customGpt: {
-      en: "External specialized assistant linked from StudyApp",
-      el: "Εξωτερικός εξειδικευμένος βοηθός στον οποίο παραπέμπει το StudyApp",
-    },
-    studyAppAi: {
-      en: "AI integrated directly inside StudyApp",
-      el: "AI ενσωματωμένο απευθείας μέσα στο StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "In-app chat through the Windows-only local companion",
-      el: "Συνομιλία μέσα στην εφαρμογή μέσω του τοπικού companion για Windows",
-    },
-  },
-  {
-    label: { en: "Main advantage", el: "Κύριο πλεονέκτημα" },
-    customGpt: {
-      en: "StudyApp AI Assistant through Custom GPT or Plugin with ChatGPT flexibility",
-      el: "StudyApp AI Assistant μέσω Custom GPT ή Plugin με την ευελιξία του ChatGPT",
-    },
-    studyAppAi: {
-      en: "AI integrated directly into the StudyApp learning process",
-      el: "AI ενσωματωμένο απευθείας στη διαδικασία μάθησης του StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "In-app ChatGPT plan use without a StudyApp API key",
-      el: "Χρήση του πλάνου ChatGPT μέσα στην εφαρμογή χωρίς API key του StudyApp",
-    },
-  },
-  {
-    label: { en: "Ideal for", el: "Ιδανικό για" },
-    customGpt: {
-      en: "Users who want StudyApp guidance while working in ChatGPT",
-      el: "Χρήστες που θέλουν την καθοδήγηση του StudyApp ενώ εργάζονται στο ChatGPT",
-    },
-    studyAppAi: {
-      en: "Users who want an integrated AI-assisted study experience inside StudyApp",
-      el: "Χρήστες που θέλουν ολοκληρωμένη AI-assisted μελέτη μέσα στο StudyApp",
-    },
-    signInWithChatGpt: {
-      en: "Users who want study chat inside StudyApp Local",
-      el: "Χρήστες που θέλουν συνομιλία μελέτης μέσα στο StudyApp Local",
-    },
+    label: { en: "Limits", el: "Όρια" },
+    cells: [
+      { en: "ChatGPT account, model and plan limits", el: "Όρια λογαριασμού, μοντέλου και πλάνου ChatGPT" },
+      { en: "Eligible plan usage, model and file/tool limits", el: "Χρήση επιλέξιμου πλάνου, όρια μοντέλου και αρχείων/εργαλείων" },
+      { en: "API rate/usage limits, model and file/tool limits", el: "Όρια ρυθμού/χρήσης API, μοντέλου και αρχείων/εργαλείων" },
+      { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
+      { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
+    ],
   },
   {
     label: { en: "Cost for the user", el: "Κόστος για τον χρήστη" },
-    customGpt: {
-      en: "According to the user's ChatGPT plan",
-      el: "Σύμφωνα με το πλάνο ChatGPT του χρήστη",
-    },
-    studyAppAi: {
-      en: "Not active yet — no charges yet",
-      el: "Δεν είναι ακόμη ενεργό — δεν γίνεται χρέωση ακόμη",
-    },
-    signInWithChatGpt: {
-      en: "Uses the user's eligible ChatGPT plan or available credits; no StudyApp charge",
-      el: "Χρήση του επιλέξιμου πλάνου ChatGPT ή διαθέσιμων credits του χρήστη· χωρίς χρέωση StudyApp",
-    },
+    cells: [
+      { en: "According to your ChatGPT plan", el: "Σύμφωνα με το πλάνο ChatGPT σου" },
+      { en: "According to your eligible plan or available credits", el: "Σύμφωνα με το επιλέξιμο πλάνο ή τα διαθέσιμα credits σου" },
+      { en: "OpenAI API usage billed separately from ChatGPT Plus; your API account pays", el: "Χρέωση χρήσης OpenAI API χωριστά από το ChatGPT Plus· πληρώνει ο λογαριασμός API σου" },
+      { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
+      { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
+    ],
   },
-] as const;
+];
 
 export function AssistantComparisonPage() {
   const { text } = useLanguage();
-
+  const localEdition = isStudyAppLocalEdition();
   return (
     <div className="assistant-comparison-page stack-lg">
       <header className="assistant-comparison-hero">
-        <div>
-          <p className="eyebrow">{text("AI options", "Επιλογές AI")}</p>
-          <h2>{text("Compare AI options", "Σύγκριση επιλογών AI")}</h2>
-          <p>
-            {text(
-              "Compare three AI options, including Sign in with ChatGPT for StudyApp Local (Windows only).",
-              "Σύγκρινε τρεις επιλογές AI, μαζί με το Sign in with ChatGPT για το StudyApp Local (μόνο Windows).",
-            )}
-          </p>
-          <div className="button-row">
-            <Link className="button secondary" to="/ai-assistant-guide">
-              {text("Back to AI Assistant", "Πίσω στον Βοηθό AI")}
-            </Link>
-          </div>
+        <p className="eyebrow">{text("AI options", "Επιλογές AI")}</p>
+        <h2>{text("Compare AI options", "Σύγκριση επιλογών AI")}</h2>
+        <p>{text(
+          "Five AI options. The external assistant opens in ChatGPT; the four in-app connections require StudyApp Local for Windows.",
+          "Πέντε επιλογές AI. Ο εξωτερικός βοηθός ανοίγει στο ChatGPT· οι τέσσερις συνδέσεις μέσα στην εφαρμογή απαιτούν StudyApp Local για Windows.",
+        )}</p>
+        <div className="button-row">
+          <Link className="button secondary" to="/ai-assistant-guide">
+            {text("Back to AI Assistant", "Πίσω στον Βοηθό AI")}
+          </Link>
         </div>
       </header>
 
-      <div className="assistant-comparison-table-wrap">
-        <table
-          aria-label={text(
-            "Comparison of StudyApp AI options",
-            "Σύγκριση επιλογών AI του StudyApp",
-          )}
-          className="assistant-comparison-table"
-        >
+      <p className="assistant-comparison-scroll-hint">{text("Scroll sideways to compare all five options.", "Κάνε οριζόντια κύλιση για να συγκρίνεις και τις πέντε επιλογές.")}</p>
+      <div className="assistant-comparison-table-wrap" role="region" tabIndex={0}
+        aria-label={text("Scrollable comparison table", "Πίνακας σύγκρισης με κύλιση")}>
+        <table className="assistant-comparison-table" aria-label={text("Comparison of StudyApp AI options", "Σύγκριση επιλογών AI του StudyApp")}>
           <thead>
             <tr>
               <th scope="col">{text("Parameter", "Παράμετρος")}</th>
-              <th scope="col">
-                <span className="assistant-comparison-status available">
-                  {text("Available", "Διαθέσιμο")}
-                </span>
-                <strong>1. Custom GPT / Plugin</strong>
-              </th>
-              <th scope="col">
-                <span className="assistant-comparison-status available">
-                  {text("Available", "Διαθέσιμο")}
-                </span>
-                <strong>2. Sign in with ChatGPT</strong>
-                <span className="assistant-comparison-location">
-                  {text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}
-                </span>
-              </th>
-              <th scope="col">
-                <span className="assistant-comparison-status soon">
-                  {text("Coming soon", "Σύντομα")}
-                </span>
-                <strong>3. StudyApp AI / API</strong>
-              </th>
+              {AI_OPTION_COLUMNS.map((column, index) => (
+                <th scope="col" key={column}>
+                  <span className="assistant-comparison-status available">{index === 0 || localEdition
+                    ? text("Available", "Διαθέσιμο") : text("Windows Local only", "Μόνο Windows Local")}</span>
+                  <strong>{index + 1}. {column}</strong>
+                  <span className="assistant-comparison-location">{index === 0
+                    ? text("External · Web and Local", "Εξωτερικό · Web και Local")
+                    : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {AI_OPTION_COMPARISON_ROWS.map((row) => (
               <tr key={row.label.en}>
                 <th scope="row">{text(row.label.en, row.label.el)}</th>
-                <td>{text(row.customGpt.en, row.customGpt.el)}</td>
-                <td>{text(row.signInWithChatGpt.en, row.signInWithChatGpt.el)}</td>
-                <td>{text(row.studyAppAi.en, row.studyAppAi.el)}</td>
+                {row.cells.map((cell, index) => <td key={AI_OPTION_COLUMNS[index]}>{text(cell.en, cell.el)}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
-      <p className="assistant-comparison-note">
-        {text(
-          "ChatGPT plan features are determined by OpenAI and may change. Sign in with ChatGPT is available only in StudyApp Local for eligible accounts. StudyApp AI is not active yet.",
-          "Οι δυνατότητες των πλάνων ChatGPT καθορίζονται από την OpenAI και μπορεί να αλλάζουν. Το Sign in with ChatGPT διατίθεται μόνο στο StudyApp Local για επιλέξιμους λογαριασμούς. Το StudyApp AI δεν είναι ακόμη ενεργό.",
-        )}
-      </p>
+      <p className="assistant-comparison-note">{text(
+        "Availability depends on your configuration and model. Review AI results and source references before saving. Local-only inference does not send study material online; optional web search sends only your approved query to the chosen search service (its own key, limits and possible charges apply).",
+        "Η διαθεσιμότητα εξαρτάται από τη διαμόρφωση και το μοντέλο σου. Έλεγξε τα αποτελέσματα AI και τις παραπομπές πριν την αποθήκευση. Η αποκλειστικά τοπική επεξεργασία δεν στέλνει υλικό μελέτης στο διαδίκτυο· η προαιρετική αναζήτηση στέλνει μόνο το εγκεκριμένο ερώτημα στην επιλεγμένη υπηρεσία (ισχύουν δικό της κλειδί, όρια και πιθανές χρεώσεις).",
+      )}</p>
     </div>
   );
 }

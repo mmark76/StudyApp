@@ -43,12 +43,19 @@ export function AssistantGuidePage() {
                 <p>{text("Chat and attach PDF or text files with + (BETA).", "Συνομιλία και προσθήκη PDF ή αρχείων κειμένου με + (BETA).")}</p>
               ) : null}
             </section>
-            <section className="ai-studio-option">
-              <div className="ai-studio-option-heading">
-                <strong>3. StudyApp AI / API</strong>
-                <span className="assistant-comparison-status soon">{text("Coming Soon", "Σύντομα")}</span>
-              </div>
-            </section>
+            {[
+              ["3. OpenAI API", text("Your own OpenAI API key and separate API billing.", "Δικό σου κλειδί OpenAI API και ξεχωριστή χρέωση API.")],
+              ["4. Ollama", text("Optional local models on your computer.", "Προαιρετικά τοπικά μοντέλα στον υπολογιστή σου.")],
+              ["5. LM Studio", text("Optional local model chat and selected-file questions.", "Προαιρετική τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία.")],
+            ].map(([label, detail]) => (
+              <section className="ai-studio-option" key={label}>
+                <div className="ai-studio-option-heading">
+                  <strong>{label}</strong>
+                  <span className="assistant-comparison-status available">{text("Windows Local only", "Μόνο Windows Local")}</span>
+                </div>
+                <p>{detail}</p>
+              </section>
+            ))}
           </div>
         </section>
       </div>
@@ -63,8 +70,8 @@ export function AssistantGuidePage() {
           <h2>{text("AI Assistant", "Βοηθός AI")}</h2>
           <p>
             {text(
-              "Open the StudyApp AI Assistant in ChatGPT or review the options planned for later.",
-              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή δες τις επιλογές που σχεδιάζονται για αργότερα.",
+              "Open the StudyApp AI Assistant in ChatGPT or compare four in-app AI connections for Windows Local.",
+              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε τέσσερις συνδέσεις AI για Windows Local.",
             )}
           </p>
           <div className="button-row">
@@ -87,8 +94,8 @@ export function AssistantGuidePage() {
           <p className="eyebrow">StudyApp Local</p>
           <h3>{text("ChatGPT plan connection", "Σύνδεση με πλάνο ChatGPT")}</h3>
           <p>{text(
-            "In the optional local Windows edition, connect your ChatGPT account and use its eligible subscription or available ChatGPT credits without an API key. Study material stays local until you explicitly enter a question.",
-            "Στην προαιρετική τοπική έκδοση Windows, σύνδεσε τον λογαριασμό ChatGPT και χρησιμοποίησε το επιλέξιμο subscription ή τα διαθέσιμα ChatGPT credits του χωρίς API key. Το υλικό μελέτης μένει τοπικό μέχρι να γράψεις ρητά μια ερώτηση.",
+            "In the optional local Windows edition, connect your ChatGPT account and use its eligible subscription or available ChatGPT credits without an API key. Study material stays local until you explicitly approve sending it.",
+            "Στην προαιρετική τοπική έκδοση Windows, σύνδεσε τον λογαριασμό ChatGPT και χρησιμοποίησε το επιλέξιμο subscription ή τα διαθέσιμα ChatGPT credits του χωρίς API key. Το υλικό μελέτης παραμένει τοπικό μέχρι να εγκρίνεις ρητά την αποστολή του.",
           )}</p>
           <div className="button-row">
             <Link className="button secondary" to="/local-chatgpt-plan">{text("Open local connection", "Άνοιγμα τοπικής σύνδεσης")}</Link>
@@ -114,16 +121,17 @@ export function AssistantGuidePage() {
           </div>
         </article>
 
-        <article className="assistant-guide-card">
-          <p className="eyebrow">{text("Coming soon", "Σύντομα")}</p>
-          <h3>StudyApp AI</h3>
-          <p>
-            {text(
-              "Automatic AI is not active. No charges yet.",
-              "Το αυτόματο AI δεν είναι ενεργό. Δεν γίνεται χρέωση ακόμη.",
-            )}
-          </p>
-        </article>
+        {[
+          ["OpenAI API", text("Your own API key. OpenAI API usage is billed separately from ChatGPT plans. Approve cloud requests before sending.", "Δικό σου κλειδί API. Η χρήση OpenAI API χρεώνεται χωριστά από τα πλάνα ChatGPT. Ενέκρινε τα αιτήματα πριν αποσταλούν στο cloud.")],
+          ["Ollama", text("Local models and dedicated study tools. Optional web search requires separate approval and a provider key.", "Τοπικά μοντέλα και ειδικά εργαλεία μελέτης. Η προαιρετική αναζήτηση ιστού απαιτεί ξεχωριστή έγκριση και κλειδί παρόχου.")],
+          ["LM Studio", text("Local model chat and selected-file questions. Optional approved web search; dedicated AI tools have different support.", "Τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία. Προαιρετική εγκεκριμένη αναζήτηση ιστού· τα ειδικά εργαλεία AI έχουν διαφορετική υποστήριξη.")],
+        ].map(([label, detail]) => (
+          <article className="assistant-guide-card" key={label}>
+            <p className="eyebrow">{text("Windows Local only", "Μόνο Windows Local")}</p>
+            <h3>{label}</h3>
+            <p>{detail}</p>
+          </article>
+        ))}
       </section>
 
       <section className="assistant-guide-note">

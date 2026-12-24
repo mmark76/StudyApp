@@ -19,7 +19,7 @@ test("Workspace BETA sends the available Assistant card directly to the Custom G
   await expect(assistantCard).toContainText("StudyApp does not send your material.");
   await expect(options.getByRole("button", { name: /Sign in with ChatGPT/u })).toContainText("Available in Windows Local only");
   await expect(options.getByRole("button", { name: /ChatGPT App \/ MCP/u })).toHaveCount(0);
-  await expect(options.getByRole("button", { name: /StudyApp AI \/ API/u })).toContainText("Coming soon");
+  await expect(options.getByRole("button", { name: /OpenAI API/u })).toContainText("Available in Windows Local only");
   await page.getByRole("button", { name: "Close tool", exact: true }).click();
   await openTools(page);
   const tools = page.locator(".workspace-beta-tools-grid");

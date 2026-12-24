@@ -86,7 +86,7 @@ test("An invalid later batch publishes no partial draft and a retry is possible"
     const passages = route.request().postDataJSON().passages as Passage[];
     count++;
     const draft = passages.map(card);
-    if (fail && count === 2) draft[0].quote = "A fabricated unsupported quotation.";
+    if (fail && passages[0].page === 6) draft[0].quote = "A fabricated unsupported quotation.";
     return route.fulfill({ json: { answer: JSON.stringify(draft), sources: [] } });
   });
   const dialog = await openFlashcards(page, 6);
@@ -94,10 +94,56 @@ test("An invalid later batch publishes no partial draft and a retry is possible"
   await expect(dialog.getByRole("alert")).toContainText("No cards were saved.");
   await expect(dialog.getByRole("button", { name: "Save cards" })).toHaveCount(0);
   expect(await readCards(page)).toEqual([]);
-  expect(count).toBe(2);
+  expect(count).toBe(3);
+  await expect(dialog.getByRole("alert")).toContainText("Batch 2/2 failed (1 completed)");
+  await expect(dialog.getByRole("alert")).toContainText("Evidence quotes did not match");
+  await expect(dialog.getByRole("alert")).not.toContainText("fabricated");
   fail = false;
   await dialog.getByRole("button", { name: "Retry flashcards" }).click();
   await expect(dialog.getByRole("heading", { name: "Review draft cards" })).toBeVisible();
-  expect(count).toBe(4);
+  expect(count).toBe(5);
+  expect(await readCards(page)).toEqual([]);
+});
+
+test("21-batch Ollama Flashcards recover from malformed output and explicitly count an empty batch", async ({ page }) => {
+  test.setTimeout(60_000);
+  const calls: number[] = [];
+  let corrected = false;
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const body = route.request().postDataJSON();
+    const passages = body.passages as Passage[];
+    const first = passages[0].page;
+    calls.push(first);
+    if (first === 1) return route.fulfill({ json: { answer: "[]", sources: [] } });
+    if (first === 96 && !corrected) {
+      corrected = true;
+      return route.fulfill({ json: { answer: "private invalid model text", sources: [] } });
+    }
+    if (first === 96) expect(body.message).toContain("previous response did not pass validation");
+    return route.fulfill({ json: { answer: JSON.stringify([card(passages[0], 0)]), sources: [] } });
+  });
+  const dialog = await openFlashcards(page, 105);
+  await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(dialog.getByRole("heading", { name: "Review draft cards" })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("105 excerpts in 21 batches", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("1 batches returned no cards", { exact: false })).toBeVisible();
+  expect(calls).toEqual([...Array.from({ length: 20 }, (_, i) => 1 + i * 5), 96, 101]);
+  expect(await readCards(page)).toEqual([]);
+});
+
+test("persistent local timeout identifies exact failed batch and does not retry or publish partial cards", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const passages = route.request().postDataJSON().passages as Passage[];
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 500, json: { error: "Ollama (fixture) did not finish in 15 minutes. Try a faster local model or a shorter question." } });
+    return route.fulfill({ json: { answer: JSON.stringify([card(passages[0], 0)]), sources: [] } });
+  });
+  const dialog = await openFlashcards(page, 11);
+  await dialog.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Batch 2/3 failed (1 completed)");
+  await expect(dialog.getByRole("alert")).toContainText("within 15 minutes");
+  await expect(dialog.getByRole("button", { name: "Save cards" })).toHaveCount(0);
+  expect(calls).toBe(2);
   expect(await readCards(page)).toEqual([]);
 });
