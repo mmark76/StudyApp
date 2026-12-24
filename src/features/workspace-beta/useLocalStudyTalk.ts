@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askChatGptPlan, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
+import { askChatGptPlan, askOpenAiApi, openAiApiRequest, askLocalModel, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
@@ -9,7 +9,7 @@ import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
 
-export type StudyProvider = LocalRunner | "chatgpt";
+export type StudyProvider = LocalRunner | "chatgpt" | "openai-api";
 type Stage = "read" | "index" | "web" | "answer";
 type Turn = {
   question: string;
@@ -23,12 +23,21 @@ type Turn = {
   archiveId?: string;
 };
 
-export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "lm-studio": "LM Studio" };
+export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", "openai-api": "OpenAI API", "lm-studio": "LM Studio" };
 
 export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null) {
   const { text } = useLanguage();
   const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
   const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
+  const [apiConfigured, setApiConfigured] = useState<boolean | null>(null);
+  const [apiModels, setApiModels] = useState<ChatGptPlanModel[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void openAiApiRequest<{ configured: boolean }>("status", {}, controller.signal)
+      .then(({ configured }) => { if (!controller.signal.aborted) setApiConfigured(configured); }).catch(() => {});
+    return () => controller.abort();
+  }, [enabled]);
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
   const [model, setModel] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -41,7 +50,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
-  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "lm-studio": [] });
+  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "openai-api": [], "lm-studio": [] });
   const [chatContextDecision, setChatContextDecision] = useState<{ connectionId: string; allowed: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   // Dedicated Summary input: it never flows into the general ChatGPT composer.
@@ -62,7 +71,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const cache: PdfIndexRef = useRef(null);
   const scope = `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}`;
   activeScope.current = scope;
-  const archive = useChatHistoryArchive(enabled, provider, connectionId);
+  const archive = useChatHistoryArchive(enabled && provider !== "openai-api", provider === "openai-api" ? "ollama" : provider, connectionId);
   const [resumeScope, setResumeScope] = useState("");
   const [historyNotice, setHistoryNotice] = useState("");
   const resumeKey = archive ? scope + ":" + archive.generation : "";
@@ -103,6 +112,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
 
   function select(next: StudyProvider) {
+    if (next === "openai-api" && (!apiConfigured || !apiModels.length)) return;
     if (next === provider || (next === "chatgpt" && !chatReady)) return;
     cancel();
     setError("");
@@ -129,8 +139,15 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     setModels([]);
     setModel("");
-    if (!enabled || provider === "chatgpt") setWebReady(false);
+    if (!enabled || provider === "chatgpt" || provider === "openai-api") setWebReady(false);
     if (!enabled) { setWebKeyConfigured(null); return; }
+    if (provider === "openai-api") {
+      const previous = window.localStorage.getItem("studyapp.openai-api.model");
+      setModels(apiModels);
+      setModel(apiModels.some((item) => item.slug === previous) ? previous ?? "" : "");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const revision = webStatusRevision.current;
     const controller = new AbortController();
@@ -156,7 +173,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         : text(`Check that ${providerNames[provider]} is connected.`, `Έλεγξε τη σύνδεση του ${providerNames[provider]}.`));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, provider, refresh, scope, text]);
+  }, [enabled, provider, refresh, scope, text, apiModels]);
 
   function clearFiles() {
     cache.current = null;
@@ -195,10 +212,13 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setChatContextDecision({ connectionId, allowed: agreed });
   }
 
-  const sourceBlocked = provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
+  const sourceBlocked = provider === "openai-api" ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
     if (request.current || loading || sourceBlocked || !model || !question) return;
-    const webQuery = provider !== "chatgpt" && web ? question : undefined;
+    if (provider === "openai-api" && !window.confirm(text(
+      "Send only this message to OpenAI API? Charges may apply. No files or previous messages will be sent.",
+      "Να σταλεί μόνο αυτό το μήνυμα στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα."))) return;
+    const webQuery = provider !== "openai-api" && provider !== "chatgpt" && web ? question : undefined;
     if (webQuery && (webQuery.length > 300 || !window.confirm(text(
       `Send this exact query to Ollama’s online search service?\n\n${webQuery}\n\nSelected files and conversation history are not sent to the search service. The answer uses your selected local model.`,
       `Αποστολή αυτού ακριβώς του ερωτήματος στη διαδικτυακή υπηρεσία αναζήτησης Ollama;\n\n${webQuery}\n\nΤα επιλεγμένα αρχεία και το ιστορικό συνομιλίας δεν αποστέλλονται στην υπηρεσία αναζήτησης. Η απάντηση χρησιμοποιεί το επιλεγμένο τοπικό μοντέλο.`,
@@ -213,7 +233,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       // Snapshot storage preference at send time, even while the initial archive is loading.
       // A settings change invalidates this generation on the companion.
       let generationAtSend = archive?.generation;
-      if (!generationAtSend && (provider === "chatgpt" || (!files.length && !web))) {
+      if (provider !== "openai-api" && !generationAtSend && (provider === "chatgpt" || (!files.length && !web))) {
         try {
           const settings = await getChatHistorySettings(AbortSignal.any([controller.signal, AbortSignal.timeout(1000)]));
           if (settings.enabled) generationAtSend = settings.generation;
@@ -235,6 +255,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           text("ChatGPT returned no answer.", "Το ChatGPT δεν επέστρεψε απάντηση."));
         turn = { question, answer: result.answer, sources: [], sampled: false, structured: false,
           contextEligible: true, connectionId: connectionId ?? undefined };
+      } else if (provider === "openai-api") {
+        const result = await askOpenAiApi(question, model, controller.signal);
+        turn = { question, answer: result.answer, sources: [], sampled: false, structured: false, contextEligible: false };
       } else {
         const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
         const pdf = selectedPdfs ? { passages: [], overview: undefined } : await prepareLocalPdfStudy(
@@ -261,7 +284,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (request.current !== controller || activeScope.current !== scope) return;
       const ordinary = turn.contextEligible && !turn.structured && !turn.sources.length
         && typeof turn.answer === "string" && Boolean(turn.answer.trim());
-      if (archiveId && generationAtSend && ordinary) {
+      if (provider !== "openai-api" && archiveId && generationAtSend && ordinary) {
         turn = { ...turn, archiveId };
         void appendChatHistory(provider, connectionId, { id: archiveId, question: turn.question, answer: turn.answer }, generationAtSend)
           .then((result) => {
@@ -280,7 +303,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       if (failure instanceof LocalCompanionError && failure.code === "model_unavailable") {
         setError(text("Selected model is no longer available. Choose a model and try again.",
           "Το επιλεγμένο μοντέλο δεν είναι πλέον διαθέσιμο. Διάλεξε μοντέλο και δοκίμασε ξανά."));
-        setRefresh((value) => value + 1);
+        if (provider !== "openai-api") setRefresh((value) => value + 1);
       } else {
         setError(failure instanceof Error ? failure.message : text("Could not complete the request.", "Το αίτημα δεν ολοκληρώθηκε."));
       }
@@ -293,9 +316,14 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
 
   return {
-    provider, select, composer, models, model, setModel, loading, error, pending, stage, ask, cancel, sourceBlocked,
+    provider, select, composer, models, model, setModel: (value: string) => {
+      if (provider === "openai-api") window.localStorage.setItem("studyapp.openai-api.model", value);
+      setModel(value);
+    }, loading, error, pending, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
+    apiConfigured, apiModels, setApiModels: (items: ChatGptPlanModel[]) => { if (provider === "openai-api") cancel(); setApiModels(items); },
+    setApiConfigured: (configured: boolean) => { cancel(); setApiConfigured(configured); setHistory((previous) => ({ ...previous, "openai-api": [] })); },
     chatReady, connectionId, chatContextAvailable, chatContextSelected, changeChatContext, files, fileError, chooseFiles, clearFiles, summaryFile, setSummaryFile, web, setWeb, webReady, webKeyConfigured, updateWebReady,
   };
 }
