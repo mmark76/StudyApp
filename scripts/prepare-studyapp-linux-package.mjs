@@ -2,7 +2,7 @@ import { chmod, cp, lstat, mkdir, readFile, readdir, writeFile } from "node:fs/p
 import { extname, join, relative, resolve } from "node:path";
 
 const requiredCompanionFiles = [
-  "browser_session.py", "chat_history.py", "credential_vault.py",
+  "browser_session.py", "chat_history.py", "study_outputs.py", "credential_vault.py",
   "desktop_platform.py", "linux_secret_service.py", "openai_connection.py",
   "server.py", "writer_plugin.py", "local_update.py", "legacy_cleanup.py",
   "local_model.py", "studyapp_ollama.py", "studyapp_lm_study.py",

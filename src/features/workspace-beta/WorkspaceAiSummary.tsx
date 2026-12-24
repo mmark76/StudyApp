@@ -1,11 +1,12 @@
 import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { summarizeOllamaDocumentParts, LocalCompanionError, structuredChatGptError, summarizeCompleteDocumentParts, summarizeChatGptPdf } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { generateLocalCompleteSummary, LOCAL_COMPLETE_SUMMARY_LIMITS } from "../summary/localCompleteSummary";
 import { inspectDirectPdf, originalPdfBase64, parseDirectPdfSummary } from "../summary/directPdfSummary";
-import { saveSummary, type SummaryDraft } from "../summary/summaryService";
+import { formatSummary, saveSummary, type SummaryDraft } from "../summary/summaryService";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
@@ -20,6 +21,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   actionRef?: Ref<WorkspaceAiSummaryAction>;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("summaries");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<{ value: SummaryDraft; label: string } | null>(null);
@@ -67,6 +69,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setCancelled(false);
     let extracted = false;
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       if (directPdf) {
         if (!connectionId) {
           setError(text("Reconnect ChatGPT before sending a PDF. No file was sent.",
@@ -209,7 +213,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setSaving(true);
     setError("");
     try {
-      await saveSummary(draft.value);
+      const saved = await saveSummary(draft.value);
+      await output.copy(saved.title, formatSummary(draft.value));
       setDraft(null);
       setMessage(text("Saved locally in Library → Summaries.", "Αποθηκεύτηκε τοπικά στη Βιβλιοθήκη → Περιλήψεις."));
     } catch {
@@ -260,6 +265,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     </>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {!pending && !draft && ready && (error || cancelled) && <button type="button" className="button secondary"
       disabled={saving} onClick={() => void generate()}>{text("Retry summary", "Νέα προσπάθεια περίληψης")}</button>}
     {draft && <>

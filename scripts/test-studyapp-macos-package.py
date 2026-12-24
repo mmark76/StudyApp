@@ -128,6 +128,11 @@ def main() -> None:
             request(f"/api/{provider}/ask", data={"question":"never sent","model":"fixture","confirmExternalRequest":True}, headers=key_headers, status=403)
             request(f"/api/{provider}/remove", data={}, headers=key_headers, status=403)
         request("/api/local-start/configure", data={"confirmed":True}, headers=key_headers, status=403)
+        assert json.loads(request("/api/study-output/capability", data={}, headers=key_headers)) == {"supported": False}
+        request("/api/study-output/prepare", data={"tool":"flashcards"}, headers=key_headers, status=403)
+        request("/api/study-output/write", data={"tool":"flashcards", "id":"20261224T072000123Z-"+"a"*32,
+                "title":"Synthetic", "content":{"cards":[{"question":"Q","answer":"A","tags":[]}]}},
+                headers=key_headers, status=403)
         # Distinct native Keychain services for each selected web provider.
         providers = ("ollama", "tavily", "exa", "brave")
         key_headers = {"Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"}

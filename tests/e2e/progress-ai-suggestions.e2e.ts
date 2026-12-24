@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 test.use({ channel: process.env.STUDYAPP_TEST_CHROME === "1" ? "chrome" : undefined, serviceWorkers: "block" });
 
@@ -125,3 +126,6 @@ test("Progress Ollama uses only the local runner and no sources or tools", async
   expect(local).toBe(1);
   expect(remote).toBe(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

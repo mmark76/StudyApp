@@ -1,6 +1,7 @@
 import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
@@ -49,6 +50,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("study-roadmaps");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
   const [mode, setMode] = useState<"choose" | "manual" | "ai" | "saved">("choose");
@@ -88,6 +90,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = roadmapExcerpts(chunks).map((chunk) => ({
@@ -119,6 +123,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   }
 
   function startManual(source?: Roadmap & { kind: "ai" }) {
+    void output.prepare();
     setMode("manual");
     setManual(source ? manualFromAi(source.sections) : emptyManual());
     setManualTitle(source?.title ?? "");
@@ -134,6 +139,10 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     setError("");
     try {
       const created = await saveRoadmap(entry);
+      if (created) {
+        const valid = parseSavedRoadmaps([entry])[0];
+        await output.copy(valid.title, { kind: valid.kind, sections: valid.kind === "ai" ? manualFromAi(valid.sections) : valid.sections });
+      }
       setMessage(created ? text("Roadmap saved.", "Ο χάρτης μελέτης αποθηκεύτηκε.")
         : text("This roadmap is already saved.", "Αυτός ο χάρτης έχει ήδη αποθηκευτεί."));
       setDraft(null);
@@ -212,6 +221,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     {pending && <p role="status">{text("Creating draft roadmap…", "Δημιουργία προσχεδίου…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {draft && <section aria-label={text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}>
       <h4>{text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}: {draft.title}</h4>
       <RoadmapContents roadmap={draft} />

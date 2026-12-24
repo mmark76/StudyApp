@@ -92,6 +92,12 @@ try:
                     assert request(f"/api/{provider}/ask", {"question":"never sent","model":"fixture","confirmExternalRequest":True})[0] == 403
                     assert request(f"/api/{provider}/remove", {})[0] == 403
                 assert request("/api/local-start/configure", {"confirmed":True})[0] == 403
+                assert request("/api/study-output/capability", {}) == (200, {"supported":False})
+                assert request("/api/study-output/prepare", {"tool":"flashcards"})[0] == 403
+                assert request("/api/study-output/write", {"tool":"flashcards","id":"20261224T072000123Z-"+"a"*32,
+                    "title":"Synthetic","content":{"cards":[{"question":"Q","answer":"A","tags":[]}]}})[0] == 403
+                assert not (Path(tmp) / "StudyApp" / "Flashcards").exists()
+                assert not (Path(tmp) / "Documents" / "StudyApp" / "Flashcards").exists()
                 assert request("/", host="evil.example")[0] == 403
                 assert request("/api/local-session", {"state":"active"}, origin="https://evil.example")[0] == 403
                 assert request("/api/local-model/ollama/models", {})[1]["models"] == ["synthetic:local"]

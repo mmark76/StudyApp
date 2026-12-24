@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import local_update
 import legacy_cleanup
 import chat_history
+import study_outputs
 import writer_plugin
 from desktop_platform import desktop_name, profile_data_root
 import studyapp_lm_study
@@ -68,6 +69,7 @@ DIRECT_APIS = {
 }
 DIRECT_API_PREFIXES = tuple(f"/api/{provider}/" for provider in DIRECT_APIS)
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
+STUDY_OUTPUTS = study_outputs.StudyOutputs()
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
 
@@ -262,6 +264,27 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "This feature is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
             return
         try:
+            if path in {"/api/study-output/capability", "/api/study-output/prepare", "/api/study-output/write"}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                if path.endswith("/capability"):
+                    if self._read_json(256):
+                        self._json({"error": "Invalid study output capability request."}, HTTPStatus.BAD_REQUEST)
+                    else:
+                        self._json({"supported": windows_features_supported()})
+                    return
+                if not windows_features_supported():
+                    self._json({"error": "Study output file copies are available on Windows only."}, HTTPStatus.FORBIDDEN)
+                    return
+                try:
+                    body = self._read_json(256 if path.endswith("/prepare") else 4 * 1024 * 1024)
+                    self._json(STUDY_OUTPUTS.prepare(body) if path.endswith("/prepare") else STUDY_OUTPUTS.write(body))
+                except (study_outputs.OutputError, chat_history.HistoryError, OSError, RuntimeError, ValueError):
+                    self._json({"error": "Study output folder or file could not be saved."}, HTTPStatus.BAD_REQUEST)
+                return
             if path in {"/api/local-model/ollama/stream", "/api/local-model/lm-studio/stream", "/api/local-model/stream/cancel"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get_content_type() != "application/json"):

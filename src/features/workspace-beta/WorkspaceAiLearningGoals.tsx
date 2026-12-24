@@ -1,5 +1,6 @@
 import { isDirectApiProvider, directApiDisplayName } from "../../infrastructure/local-companion/localCompanionClient";
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanGoals, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseLearningGoals, learningGoalsPrompt, sampleGoalExcerpts, saveGeneratedLearningGoals, type LearningGoalDraft } from "./generatedLearningGoals";
@@ -12,6 +13,7 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
   connectionId?: string | null; openGoals: () => void;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("learning-goals");
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<{ title: string; goals: LearningGoalDraft[] } | null>(null);
@@ -42,6 +44,8 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = sampleGoalExcerpts(chunks).map((chunk) => ({
@@ -79,7 +83,7 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
     saveActive.current = true;
     setSaving(true);
     setError("");
-    try { await saveGeneratedLearningGoals(draft.title, draft.goals.map((goal) => goal.objective)); setDraft(null); setSaved(true); }
+    try { await saveGeneratedLearningGoals(draft.title, draft.goals.map((goal) => goal.objective)); await output.copy(draft.title, { items: draft.goals.map(goal => goal.objective) }); setDraft(null); setSaved(true); }
     catch { setError(text("Could not save these goals. Existing chapters were not changed.", "Οι στόχοι δεν αποθηκεύτηκαν. Τα υπάρχοντα κεφάλαια δεν άλλαξαν.")); }
     finally { saveActive.current = false; setSaving(false); }
   }
@@ -98,6 +102,7 @@ export function WorkspaceAiLearningGoals({ file, provider, model, connected, con
     {pending && <p role="status">{text("Creating draft learning goals…", "Δημιουργία πρόχειρων στόχων μάθησης…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {saved && <p role="status">{text("Saved in a new practice chapter.", "Αποθηκεύτηκαν σε νέο κεφάλαιο εξάσκησης.")}{" "}
       <button type="button" className="button secondary" onClick={openGoals}>{text("Open Learning Goals", "Άνοιγμα στόχων μάθησης")}</button></p>}
     {draft && <>
