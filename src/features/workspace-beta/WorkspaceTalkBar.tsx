@@ -2,6 +2,7 @@ import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, 
 import { useLanguage } from "../../i18n/LanguageContext";
 import { providerNames, type LocalStudyTalk, type StudyProvider } from "./useLocalStudyTalk";
 import { webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
+import "./workspaceTalkHelp.css";
 
 export type TalkDestination = "library" | "progress" | "flashcards" | "review" | "quiz" | "add-material";
 
@@ -37,6 +38,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   const [height, setHeight] = useState(minimumHeight);
   const [drafts, setDrafts] = useState<Partial<Record<StudyProvider, string>>>({});
   const drag = useRef<{ y: number; height: number } | null>(null);
+  const webHelpRef = useRef<HTMLDetailsElement>(null);
   const provider = talk?.provider;
   const draft = provider ? drafts[provider] ?? "" : command;
   const chatReady = talk?.chatReady;
@@ -45,6 +47,18 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
     if (!chatReady) setDrafts((value) => ({ ...value, chatgpt: "" }));
   }, [chatReady]);
   useEffect(() => { setDrafts((value) => ({ ...value, chatgpt: "" })); }, [talk?.connectionId]);
+  useEffect(() => {
+    if (webHelpRef.current) webHelpRef.current.open = false;
+  }, [provider, talk?.webProvider, talk?.webReady, talk?.web]);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const details = webHelpRef.current;
+      if (details?.open && event.target instanceof Node && !details.contains(event.target)) details.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
 
   function setDraft(value: string) {
     if (provider) setDrafts((current) => ({ ...current, [provider]: value }));
@@ -164,6 +178,22 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
               {text("Search web", "Αναζήτηση στον ιστό")}
             </label>}
+            {provider !== "chatgpt" && provider !== "openai-api" && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
+              if (event.key !== "Escape" || !event.currentTarget.open) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }}>
+              <summary aria-label={text("Web search information", "Πληροφορίες αναζήτησης στον ιστό")}>
+                <span>{talk.webReady ? webSearchProviderNames[talk.webProvider] : text("Key required", "Απαιτείται κλειδί")}</span>
+                <span aria-hidden="true">ⓘ</span>
+              </summary>
+              <div className="studyapp-talk-web-information-panel" role="note">
+                <strong>{text("Web search", "Αναζήτηση στον ιστό")} · {webSearchProviderNames[talk.webProvider]}</strong>
+                <p>{!talk.webReady ? text("Manage your API key in Connections → Web search.", "Διαχειρίσου το κλειδί API στις Συνδέσεις → Αναζήτηση στον ιστό.") : text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}</p>
+              </div>
+            </details>}
             {provider === "chatgpt" && talk.chatContextAvailable && <label title={text("Include recent questions and answers from this chat, only after you agree.", "Συμπερίληψη πρόσφατων ερωτήσεων και απαντήσεων από αυτή τη συνομιλία, μόνο με τη συγκατάθεσή σου.")}>
               <input type="checkbox" checked={talk.chatContextSelected} disabled={Boolean(talk.pending)}
                 onChange={(event) => talk.changeChatContext(event.target.checked)} />
@@ -174,16 +204,15 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               talk.cancel();
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
           </div>}
-          {talk && provider !== "chatgpt" && provider !== "openai-api" && !talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint studyapp-talk-web-help">
-            {text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}.`)} {text("Manage it in Connections → Web search.", "Διαχείριση στις Συνδέσεις → Αναζήτηση στον ιστό.")}
+          {talk && provider !== "chatgpt" && provider !== "openai-api" && !talk.webReady && <small id="studyapp-web-key-required" hidden>
+            {text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key. Configure it in Connections → Web search.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}. Ρύθμισέ το στις Συνδέσεις → Αναζήτηση στον ιστό.`)}
           </small>}
-          {talk && provider !== "chatgpt" && provider !== "openai-api" && talk.web && talk.webReady && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help" role="note">
-            <strong>{webSearchProviderNames[talk.webProvider]} · </strong>{text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}
-            {webQueryTooLong && <strong role="alert"> {text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
+          {talk && provider !== "chatgpt" && provider !== "openai-api" && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
+            {webQueryTooLong && <strong role="alert">{text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
             {!talk.model && !talk.loading && <strong> {text("Choose a local model before searching.", "Επίλεξε τοπικό μοντέλο πριν την αναζήτηση.")}</strong>}
           </small>}
-          <p className="workspace-beta-talk-label workspace-beta-talk-hint" id="workspace-talk-hint">
-            {talk ? text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.") : text(
+          <p className={`workspace-beta-talk-label workspace-beta-talk-hint${talk?.model ? " studyapp-talk-hint-model-ready" : ""}`} id="workspace-talk-hint">
+            {talk ? (talk.model ? text("Enter sends the message.", "Το Enter στέλνει το μήνυμα.") : text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.")) : text(
               "Local commands: Open the Library, Show my progress, Open flashcards, Open review, Open quiz, Add material.",
               "Τοπικές εντολές: Άνοιξε τη Βιβλιοθήκη, Δείξε την πρόοδό μου, Άνοιξε τις κάρτες, Άνοιξε την επανάληψη, Άνοιξε το κουίζ, Πρόσθεσε υλικό.",
             )}
