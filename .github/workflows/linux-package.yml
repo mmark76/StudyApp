@@ -46,6 +46,7 @@ jobs:
           name="StudyApp-Local-Linux-v$version.tar.gz"
           tar -czf "verified-linux-package/$name" -C "$RUNNER_TEMP" StudyApp-Local-Linux
           (cd verified-linux-package && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+          PYTHONPATH="$GITHUB_WORKSPACE/scripts" python3 -c 'from pathlib import Path; from portable_release import verify_portable; import sys; verify_portable(Path(sys.argv[1]), sys.argv[2], sys.argv[3])' "verified-linux-package/$name" "v$version" "$GITHUB_SHA"
           mkdir "$RUNNER_TEMP/linux-test"
           tar -xzf "verified-linux-package/$name" -C "$RUNNER_TEMP/linux-test"
           test -z "$(find "$RUNNER_TEMP/linux-test" -type f \( -name 'test_*.py' -o -name '*.map' -o -name '.env*' -o -name '*.ps1' -o -name '*.bat' \) -print)"
