@@ -19,11 +19,11 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
   }
   return <section className="studyapp-left-tools" aria-label={text("Source files", "Αρχεία πηγής")}>
     <input ref={fileInput} hidden aria-label={text("Select source file", "Επιλογή αρχείου πηγής")}
-      type="file" multiple={talk.provider !== "chatgpt"} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
+      type="file" multiple={talk.provider !== "chatgpt" && talk.provider !== "openai-api"} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
         if (!files.length) return;
-        if (talk.provider !== "chatgpt") talk.chooseFiles(files);
+        if (talk.provider !== "chatgpt" && talk.provider !== "openai-api") talk.chooseFiles(files);
         chooseToolSource(files);
       }} />
     <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
@@ -32,9 +32,9 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
         {source?.name ?? talk.files.map((file) => file.name).join(", ")}
       </span>}
-      {talk.provider !== "chatgpt" && talk.fileError && <span role="alert">{talk.fileError}</span>}
+      {talk.provider !== "chatgpt" && talk.provider !== "openai-api" && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
-    {sourceError && (talk.provider === "chatgpt" || !talk.fileError) && <p role="alert">{sourceError}</p>}
+    {sourceError && (talk.provider === "chatgpt" || talk.provider === "openai-api" || !talk.fileError) && <p role="alert">{sourceError}</p>}
     {status && <p role="status">{status}</p>}
   </section>;
 }
@@ -77,7 +77,7 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
   }[talk.stage];
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [talk.messages, talk.pending, talk.stage]);
+  }, [talk.messages, talk.pending, talk.stage, talk.provisional]);
 
   function userMessage(question: string, pending = false) {
     return <div className="studyapp-chat-user-row">
@@ -123,7 +123,12 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
       </div>)}
       {talk.pending && <div className="studyapp-chat-turn">
         {userMessage(talk.pending, true)}
-        <p className="studyapp-chat-pending" role="status">{stage}</p>
+        {talk.provisional && <article className="studyapp-chat-assistant" aria-label={text("Provisional answer", "Προσωρινή απάντηση")}>
+          <p className="studyapp-chat-answer">{talk.provisional}</p>
+        </article>}
+        <p className="studyapp-chat-pending" role="status">{talk.provisional
+          ? text("Generating… incomplete until finished.", "Δημιουργία… η απάντηση δεν έχει ολοκληρωθεί.")
+          : stage}</p>
       </div>}
     </div>
   </section>;

@@ -34,13 +34,11 @@ for (const language of ["en", "el"] as const) {
       const on = language === "en" ? "On" : "Ενεργός";
       const server = header.getByRole("button", { name: `${label} · ${on}`, exact: true });
       const download = header.getByRole("link", { name: `${language === "en" ? "Download for Windows" : "Λήψη για Windows"} ${tag}`, exact: true });
-      const api = header.getByRole("button", { name: `AI / API · ${language === "en" ? "Coming soon" : "Σύντομα"}`, exact: true });
-      await expect(api).toBeDisabled();
+      const api = header.locator("summary").getByText("OpenAI API", { exact: true });
+      await api.scrollIntoViewIfNeeded();
       await expect(api).toBeInViewport();
-      await expect(api.locator(".studyapp-header-state")).toBeVisible();
-      await expect(api).not.toHaveAttribute("aria-expanded", /.+/);
-      await expect(api).not.toHaveAttribute("aria-controls", /.+/);
-      await expect(api.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
+      await expect(header.getByRole("button", { name: /^AI \/ API/ })).toHaveCount(0);
+      await server.scrollIntoViewIfNeeded();
       const signIn = language === "en" ? "Sign in with ChatGPT · Disconnected" : "Σύνδεση με ChatGPT · Αποσυνδεδεμένο";
       await expect(header.getByRole("button", { name: signIn, exact: true })).toBeInViewport();
       await expect(server).toBeInViewport();

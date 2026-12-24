@@ -141,20 +141,8 @@ and **Open Chat**. **Download for Windows** in the header points to GitHub relea
 - **Ask for structured study:** say “φτιάξε δομημένη μελέτη” or “create a
   structured study guide”. You can specify sections, key concepts, or
   self-check questions in your message. The model's draft stays in the chat.
-- **Search web:** use **Connections → Web search → API Keys** to manage the local key. Open the official [Ollama keys page](https://ollama.com/settings/keys)
-  if needed, paste your own key in the masked field, and Save. No restart is
-  required. The Local companion protects the saved key with Windows DPAPI for
-  the current Windows user; the stored key is never returned to the browser or
-  included in a ZIP. The same API Keys panel lets you replace or remove the saved key.
-  A saved key takes precedence over a valid `OLLAMA_API_KEY` environment variable;
-  removing it restores that fallback, if one exists. Removing it locally does
-  not revoke the key in your Ollama account. An unreadable saved key must be
-  replaced or removed rather than silently switching accounts. Save and status
-  checks are local and do not verify the key online. Select Search web below the Talk Bar, enter a query in the Talk Bar, then send
-  with Enter or the arrow and approve the exact query in the confirmation.
-  Only that query goes to Ollama's HTTPS web-search service (with the key for
-  authentication), shared by the Ollama and LM Studio conversation options.
-  Study files and conversation history are not transmitted to that web service.
+- **Search web:** in **Connections → Web search**, select Ollama (default), Tavily, Exa or Brave. Use the provider's account and key links to obtain your own key, paste it in the masked API Keys form and Save. Separate current-user DPAPI records protect each key; no saved key is returned to the browser or included in a ZIP. Replace or remove the selected key independently. Optional environment fallbacks are `OLLAMA_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`, `BRAVE_SEARCH_API_KEY`; a saved record takes precedence over its own fallback. The old Ollama record is unchanged. Setup and status never contact any online provider; no restart is required. After enabling Search web in the single Talk Bar, Enter or the arrow requests explicit confirmation of the exact query and provider. Only that query goes to the selected HTTPS endpoint using that provider's key. No source files, other conversation turns or credentials go online; three bounded search snippets may be supplied to the selected local model. No automatic fallback or retry. Provider terms and possible charges apply; refer to the current pricing links.
+
 
 You can ask using PDF sources, web sources or both. Switching modes does not
 send a request. Cancel stops the browser from waiting; the runner may finish an

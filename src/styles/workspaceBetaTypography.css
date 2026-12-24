@@ -500,3 +500,40 @@
 .workspace-panel-embed-main .summary-page .button {
   font-size: var(--workspace-type-small);
 }
+
+/* Native tool dialogs contain both plain sections (including Flashcards) and
+ * the shared material view. Give their content one Workspace-scale baseline,
+ * including source labels, status/errors and generated lists. Leave the
+ * dialog title, mode chooser, button contract, AI-options cards and iframe sizing alone. */
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) {
+  font-size: var(--workspace-type-body);
+  font-weight: var(--workspace-weight-regular);
+}
+
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) :is(h3, h4) {
+  font-size: var(--workspace-type-heading);
+  font-weight: var(--workspace-weight-heading);
+}
+
+.workspace-beta-tool-body > :not(.workspace-beta-tool-heading, .workspace-beta-tool-modes, .workspace-beta-tool-frame, .workspace-beta-ai-options) :is(h5, h6) {
+  font-size: var(--workspace-type-body);
+  font-weight: var(--workspace-weight-heading);
+}
+
+/* Manual study tools are embedded in their own document. Keep the intentional
+ * active card/question heading unchanged, but match supporting copy, AI
+ * explanations, status and PDF-split form labels to the Workspace scale. */
+.workspace-panel-embed-main :is(.study-panel, .quiz-card, [id="split-pdf"])
+  :is(.session-progress, p:not(.eyebrow), label, legend, li) {
+  font-size: var(--workspace-type-body);
+}
+
+.workspace-panel-embed-main :is(.study-panel, .quiz-card, [id="split-pdf"])
+  :is(.tag, .field-help, .inline-message) {
+  font-size: var(--workspace-type-small);
+}
+
+.workspace-panel-embed-main :is(.study-panel > section, [id="split-pdf"]) :is(h3, h4) {
+  font-size: var(--workspace-type-heading);
+  font-weight: var(--workspace-weight-heading);
+}

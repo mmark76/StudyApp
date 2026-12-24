@@ -76,6 +76,7 @@ jobs:
           node scripts/prepare-studyapp-local-package.mjs "$RUNNER_TEMP/StudyApp-Local-Windows"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/dist/index.html"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/server.py"
+          test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/openai_direct.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/browser_session.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/chat_history.py"
           test -f "$RUNNER_TEMP/StudyApp-Local-Windows/local-companion/legacy_cleanup.py"

@@ -789,7 +789,7 @@ class ChatGptPlanConnection:
                 raise ChatGptConnectionError("The renewed ChatGPT connection could not be protected locally.") from error
             return token
 
-    def progress_suggestions(self, snapshot: Any, language: str) -> dict[str, str]:
+    def progress_suggestions(self, snapshot: Any, language: str, model: str | None = None) -> dict[str, str]:
         modes = ("flashcards", "quiz", "review")
         if (language not in ("en", "el") or not isinstance(snapshot, dict)
                 or set(snapshot) != {"days", *modes}
@@ -813,7 +813,7 @@ class ChatGptPlanConnection:
             + ("Write in Greek." if language == "el" else "Write in English.")
         )
         return self._send_response(
-            json.dumps(clean), developer_instruction=instruction,
+            json.dumps(clean), model=model, developer_instruction=instruction,
             max_output_tokens=350,
         )
 

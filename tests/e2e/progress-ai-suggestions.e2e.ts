@@ -74,6 +74,12 @@ test("Local Progress sends only the displayed totals after confirmation and save
   page.once("dialog", (dialog) => dialog.accept());
   await generate.click();
   await expect(panel.getByText(suggestions)).toBeVisible();
+  const suggestionSize = await panel.getByText(suggestions).evaluate(node => {
+    const css = getComputedStyle(node);
+    const root = getComputedStyle(document.documentElement);
+    return { actual: parseFloat(css.fontSize), expected: parseFloat(root.fontSize) * parseFloat(css.getPropertyValue("--workspace-type-support")) };
+  });
+  expect(suggestionSize.actual).toBeCloseTo(suggestionSize.expected, 1);
   expect(calls).toEqual([{ confirmExternalRequest: true, snapshot: totals, language: "en" }]);
   expect(await persisted(page)).toEqual(initial);
   await panel.getByRole("button", { name: "Save suggestions", exact: true }).click();
@@ -109,6 +115,12 @@ test("Progress Ollama uses only the local runner and no sources or tools", async
   expect(remote).toBe(0);
   await panel.getByRole("button", { name: "Get AI study suggestions" }).click();
   await expect(panel.getByText(suggestions)).toBeVisible();
+  const suggestionSize = await panel.getByText(suggestions).evaluate(node => {
+    const css = getComputedStyle(node);
+    const root = getComputedStyle(document.documentElement);
+    return { actual: parseFloat(css.fontSize), expected: parseFloat(root.fontSize) * parseFloat(css.getPropertyValue("--workspace-type-support")) };
+  });
+  expect(suggestionSize.actual).toBeCloseTo(suggestionSize.expected, 1);
   expect(local).toBe(1);
   expect(remote).toBe(0);
 });

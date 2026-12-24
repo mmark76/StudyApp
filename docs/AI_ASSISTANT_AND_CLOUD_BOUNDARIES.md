@@ -16,17 +16,7 @@ The Windows Local Talk Bar defaults to Ollama and also offers LM Studio and
 connected ChatGPT. For local models, StudyApp sends the question and selected
 source data as one user message. The reply is held in the active Workspace
 session. There is no saved index or automatic file scan. Ordinary Talk Bar requests do not activate the legacy bounded study session planner. Selecting
-Search web uses the same Talk Bar message as the online query when the user
-submits it and explicitly confirms that exact query. The web service receives
-that confirmed query and the user's API key for authentication, not their study
-files or conversation history. If the selected readable files yield no matching excerpts, a confirmed web search proceeds without those excerpts and labels the answer accordingly. Local-only questions still require relevant excerpts; extraction and indexing errors remain explicit. In Windows Local, API Keys accepts a
-password-style input once and stores it in a separate current-user DPAPI record.
-The input is cleared after submission; no raw saved key is returned, stored in
-browser storage, included in prompts or logged. A saved key takes precedence
-over the valid legacy environment key; removing it restores that fallback.
-An unreadable saved record blocks fallback until explicitly replaced or removed.
-Setup/status/remove are same-origin loopback operations and do not make a
-web-search request. Ordinary local chat can replay up to four recent complete
+Search web uses the same Talk Bar message as the online query when the user explicitly confirms that query and the selected provider (Ollama, Tavily, Exa or Brave). Only that query and that provider's authentication credential go to its fixed HTTPS endpoint. Selected files and conversation history remain local. If readable selected files have no matching excerpts, confirmed web search proceeds without them and labels the answer; local-only questions still require relevant excerpts, and extraction/indexing failures stay explicit. In Windows Local, each independently managed provider key is stored in a fixed current-user DPAPI record; the original Ollama record and fallback remain compatible. The masked input is cleared after submission, and neither saved key nor upstream error body is returned, stored in the browser, included in prompts or logged. A saved record takes precedence over that provider's environment fallback; a damaged record blocks only that fallback until replaced or removed. Status/save/remove are local-only; selection does not verify connectivity, spend credits or perform a query. Provider terms/usage limits apply; no automatic fallback. Three bounded validated source excerpts are returned at most, with attribution preserved; web turns are not persisted to chat-history archives. Ordinary local chat can replay up to four recent complete
 question-and-answer pairs (6,000 characters total) within the same provider.
 File, web and study-agent turns are not replayed. The ChatGPT Talk Bar always
 sends the typed question and may include the same bounded context only after
@@ -345,7 +335,7 @@ In Windows Local, selecting one supported file in the Sources and Tools panel
 exposes **Create flashcards with AI**. With ChatGPT selected, the file selector
 is exclusively for flashcards and is not visible to the text-only Talk Bar. The action follows the AI selected in the Talk Bar; it
 supports local-only Ollama or connected ChatGPT, without fallback. Ollama
-receives only excerpts via its existing local-only endpoint. For ChatGPT,
+processes every readable page or section in source order using up to 64 sequential groups of five 1,000-character excerpts (up to 8 cards per group; up to 512 reviewed cards). Each local request has its own 15-minute inference budget; there is no 15-minute total cutoff. Incomplete extraction or excess input is reported before inference instead of silently sampling. Empty batches and cross-batch duplicate questions are disclosed. Progress and cancellation do not persist partial drafts; only the full reviewed batch is saved. For ChatGPT,
 the user must have approved ChatGPT plan use and confirm
 the transfer for each request. Up to five readable excerpts of the one selected
 file and its title go to the existing ChatGPT plan inference transport through
@@ -367,3 +357,21 @@ The optional local Plugins catalogue queries Ollama and LM Studio only through e
 
 
 Optional local chat history is distinct from ChatGPT account history. It stores only successfully completed ordinary question/answer pairs after local opt-in in the selected Windows StudyApp data folder, not credentials, attachments, source material, web or study-tool results. The archive is readable local JSON; a redirected or synced folder can copy it online. The companion keeps provider and exact active ChatGPT connection partitions separate; restored messages are shown but never automatically replayed. Resuming a cloud conversation requires new explicit confirmation for the current session, sends no more than the existing four recent pairs and 6,000 characters, keeps `store: false` and never sends another provider or connection's archive.
+
+### Local Talk Bar streaming
+
+Ordinary Windows Local Ollama and LM Studio Talk Bar turns show provisional
+answer text as the selected local model produces it. Only explicit successful
+completion promotes it into a completed conversational turn and eligible local
+history. Cancel discards the provisional draft and shuts down the one upstream
+request, not the model process. The companion allows 15 minutes per inference
+and stops after three minutes without upstream progress; the visible heartbeat
+does not extend these bounds. Dedicated tools (including the full-document
+summary), agent routes, and ChatGPT keep their existing complete-response
+workflow. Confirmed web queries and the source/history separation are unchanged.
+
+### Windows Local OpenAI API (bring your own key)
+
+OpenAI API is a separate provider from Sign in with ChatGPT. API usage is billed separately from ChatGPT Plus. Set up your own key under Connections → OpenAI API; the Local companion protects it with Windows DPAPI for the current user, in a record separate from ChatGPT sign-in and web-search keys. The key input is not persisted in browser storage, logs, or responses. A deliberate Check key and load models action contacts the official OpenAI models endpoint without study content. Only the chosen supported model identifier is persisted in browser settings.
+
+Every inference uses the official OpenAI Responses endpoint with explicit action-specific consent and `store: false`; this does not promise zero service retention. There is no automatic cloud fallback, web search, raw PDF upload, history/attachment access in ordinary API Talk, or reuse of other providers' messages. Document tools send selected text as disclosed, with filenames and locations; Summary sends all the readable extracted text in bounded batches plus intermediate text for combining, but not the original PDF or unextractable image-only text. Review sends only the chosen card's question and answer; Progress sends only the displayed approved aggregates.

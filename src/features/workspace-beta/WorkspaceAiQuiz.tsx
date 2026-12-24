@@ -12,6 +12,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   connectionId?: string | null; openQuiz: () => void;
 }) {
   const { text, language } = useLanguage();
+  const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<GeneratedQuiz | null>(null);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,7 +29,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
 
   const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
-  const ready = Boolean(supported && model && (provider === "ollama" || provider === "chatgpt" && connected));
+  const ready = Boolean(supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !ready || active.current || saveActive.current) return;
@@ -47,15 +48,18 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       }));
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable excerpts");
-      if (provider === "chatgpt" && !window.confirm(text(
+      if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
+        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+      ) : text(
         `Send ${passages.length} readable excerpts from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a quiz? These excerpts can contain all the text of a short file. The original file is not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT για δημιουργία κουίζ; Σε μικρό αρχείο μπορεί να περιλαμβάνουν όλο το κείμενο. Το πρωτότυπο αρχείο δεν αποστέλλεται.`))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
       controller.signal.throwIfAborted();
-      const result = provider === "chatgpt"
-        ? await generateChatGptPlanQuiz(passages, language, model, controller.signal)
+      const result = provider === "chatgpt" || directApi
+        ? await generateChatGptPlanQuiz(passages, language, model, controller.signal, directApi)
         : await askLocalModel("ollama", { model, message: quizPrompt(language), agent: false, passages }, controller.signal);
       const questions = parseQuizDraft(result.answer, passages);
       if (active.current === controller) setDraft({ id: `quiz-${crypto.randomUUID()}`,
