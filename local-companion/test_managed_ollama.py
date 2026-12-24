@@ -1,4 +1,7 @@
 import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
+from time import monotonic, sleep
 import subprocess
 import sys
 import unittest
@@ -65,3 +68,97 @@ class ManagedOllamaTest(unittest.TestCase):
             if worker.poll() is None:
                 worker.kill()
                 worker.wait(timeout=5)
+
+
+class ModelPullTest(unittest.TestCase):
+    def test_only_plain_library_local_names(self):
+        for name in ("qwen3:8b", "gemma3", "llama3.2"):
+            self.assertEqual(module.pull_name(name), name)
+        for name in ("https://evil/model", "evil/model", "qwen3:cloud", "qwen3:8b-cloud",
+                     "qwen3:CLOUD-large", "../qwen3", "qwen3;whoami", "qwen3\n", ""):
+            with self.assertRaises(module.RunnerError):
+                module.pull_name(name)
+
+    def test_external_runner_cannot_download(self):
+        runner = module.Runner(Mock(return_value=True))
+        with patch.object(module.os, "name", "nt"), patch.object(module, "listener_pid", return_value=915), \
+                patch.object(module.http.client, "HTTPConnection") as request:
+            with self.assertRaises(module.RunnerError):
+                runner.pull_start("qwen3:8b")
+            request.assert_not_called()
+
+    def test_real_progress_and_explicit_success_not_eof(self):
+        for lines, expected in ((
+                [b'{"status":"pulling layer","completed":25,"total":100}\n',
+                 b'{"status":"success"}\n'], "completed"),
+                ([b'{"status":"pulling layer","completed":25,"total":100}\n', b''], "failed"),
+                ([b'{"error":"untrusted secret"}\n'], "failed")):
+            connection = Mock()
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.readline.side_effect = lines
+            pull = module.ModelPull("qwen3:8b", connection)
+            pull.run()
+            self.assertEqual(pull.snapshot()["state"], expected)
+            self.assertNotIn("untrusted", str(pull.snapshot()))
+            self.assertEqual(connection.request.call_args.args[:2], ("POST", "/api/pull"))
+            self.assertEqual(module.json.loads(connection.request.call_args.args[2]),
+                             {"model": "qwen3:8b", "stream": True, "insecure": False})
+            connection.close.assert_called_once()
+
+    def test_cancel_shuts_down_only_pull_socket(self):
+        connection = Mock()
+        pull = module.ModelPull("qwen3:8b", connection)
+        pull.cancel()
+        connection.sock.shutdown.assert_called_once_with(module.socket.SHUT_RDWR)
+        pull.run()
+        self.assertEqual(pull.snapshot()["state"], "cancelled")
+        connection.request.assert_not_called()
+
+
+    def test_loopback_fixture_can_cancel_a_blocked_download_stream(self):
+        received = []
+        sent = Event()
+        release = Event()
+
+        class TestServer(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append((self.path, module.json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                self.wfile.write(b'{"status":"pulling layer","completed":25,"total":100}\n')
+                self.wfile.flush()
+                sent.set()
+                release.wait(timeout=10)
+
+            def log_message(self, *_):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), TestServer) as server:
+            server.daemon_threads = True
+            serving = Thread(target=server.serve_forever, daemon=True)
+            serving.start()
+            connection = module.http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            connection.connect()
+            pull = module.ModelPull("qwen3:8b", connection)
+            worker = Thread(target=pull.run, daemon=True)
+            worker.start()
+            try:
+                self.assertTrue(sent.wait(timeout=4))
+                deadline = monotonic() + 4
+                while pull.snapshot()["completed"] != 25 and monotonic() < deadline:
+                    sleep(.02)
+                self.assertEqual(pull.snapshot()["completed"], 25)
+                self.assertEqual(pull.snapshot()["total"], 100)
+                pull.cancel()
+                worker.join(timeout=3)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(pull.snapshot()["state"], "cancelled")
+                self.assertEqual(received, [("/api/pull", {"model": "qwen3:8b", "stream": True, "insecure": False})])
+            finally:
+                release.set()
+                pull.cancel()
+                worker.join(timeout=5)
+                server.shutdown()
+                serving.join(timeout=5)
