@@ -158,7 +158,6 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiSettings, connec
     </>)}
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
-    {localEdition && apiSettings}
     {disclosure("chat", chatLabel, chatState, ready, <>
       {localEdition ? <LocalChatGptConnectionControls connection={connection} onRemoved={onRemoved} />
         : <p>{text("Open StudyApp Local to connect ChatGPT.", "Άνοιξε το StudyApp Local για να συνδέσεις το ChatGPT.")}</p>}
@@ -170,11 +169,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiSettings, connec
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
       <WorkspaceWebSearchKey ready={webKeyConfigured === true} onStatus={onWebKeyStatus} visible={expanded && open === "web-search"} />
     </>)}
-    <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
+    {localEdition && apiSettings ? apiSettings : <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
       aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>
       <span className="studyapp-header-dot" data-tone="neutral" aria-hidden="true" />
       <strong>AI / API</strong><span className="studyapp-header-state">{text("Coming soon", "Σύντομα")}</span>
-    </button>
+    </button>}
     </section>
   </div>;
 }
