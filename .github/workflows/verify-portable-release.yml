@@ -1,0 +1,75 @@
+name: Verify portable release artifact workflow
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/verify-portable-release.yml'
+      - '.github/workflows/linux-package.yml'
+      - '.github/workflows/macos-package.yml'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/publish-public-downloads.yml'
+      - 'packaging/**'
+      - 'scripts/**'
+      - 'local-companion/**'
+      - 'src/**'
+      - 'public/**'
+      - 'package*.json'
+      - 'VERSION'
+      - 'vite.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-portable-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-package:
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+    with:
+      source_sha: ${{ github.sha }}
+
+  macos-package:
+    uses: ./.github/workflows/macos-package.yml
+    permissions:
+      contents: read
+    with:
+      source_sha: ${{ github.sha }}
+
+  check-artifacts:
+    name: Verify the exact portable artifact set from reusable jobs
+    needs: [linux-package, macos-package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-studyapp-linux
+          path: ${{ runner.temp }}/portable-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-studyapp-macos-unsigned-arm64
+          path: ${{ runner.temp }}/portable-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-studyapp-macos-unsigned-x64
+          path: ${{ runner.temp }}/portable-artifacts
+      - name: Validate exact downloaded hashes and reviewed runtime identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          version="$(tr -d '\r\n' < VERSION)"
+          cd "$RUNNER_TEMP/portable-artifacts"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 6
+          for name in "StudyApp-Local-Linux-v$version.tar.gz" "StudyApp-Local-macOS-Unsigned-v$version-arm64.zip" "StudyApp-Local-macOS-Unsigned-v$version-x64.zip"; do
+            test -f "$name" && test -f "$name.sha256"
+            test "$(sha256sum "$name")" = "$(cat "$name.sha256")"
+          done
+          python3 "$GITHUB_WORKSPACE/scripts/portable_release.py" "$RUNNER_TEMP/portable-artifacts" "v$version" "$GITHUB_SHA"

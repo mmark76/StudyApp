@@ -1,4 +1,4 @@
-"""Fail-closed verification of the private, reviewed Windows runtime assets."""
+"""Fail-closed verification of the private, reviewed runtime assets."""
 from __future__ import annotations
 
 import hashlib
@@ -8,6 +8,7 @@ import stat
 import sys
 from pathlib import Path
 from zipfile import ZipFile
+from portable_release import portable_bases, portable_names, verify_portable
 
 TAG = re.compile(r"v(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -20,7 +21,7 @@ COMPANION = {
     "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
     "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 }
-OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py"}
+OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py", "desktop_platform.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
 OPTIONAL_TOP = {"Configure StudyApp Start.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
@@ -86,12 +87,18 @@ def verify(metadata, directory, tag, sha, mode, reviewed_sha=None):
     require(metadata.get("tag_name") == tag and metadata.get("target_commitish") == sha
             and metadata.get("draft") is (mode == "public-draft") and metadata.get("prerelease") is False,
             "Release identity or visibility state mismatch")
+    assets = metadata.get("assets", [])
+    require(isinstance(assets, list) and all(isinstance(asset, dict) for asset in assets), "Invalid release assets")
+    available = {asset.get("name") for asset in assets}
+    portable = portable_names(tag)
+    multiplatform = bool(available.intersection(portable))
+    if multiplatform:
+        names += portable
     expected = set(names)
     if mode == "private":
         pwa = f"StudyApp-Stable-{tag}.zip"
         expected.update({pwa, pwa + ".sha256"})
-    assets = metadata.get("assets", [])
-    require(isinstance(assets, list) and len(assets) == len(expected) and {a.get("name") for a in assets} == expected,
+    require(len(assets) == len(expected) and {a.get("name") for a in assets} == expected,
             "Unexpected or missing release assets")
     require(set(p.name for p in directory.iterdir()) == set(names), "Unexpected downloaded files")
     digest_map = {}
@@ -107,7 +114,7 @@ def verify(metadata, directory, tag, sha, mode, reviewed_sha=None):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         require(asset.get("digest") == "sha256:" + digest, "GitHub release digest mismatch")
         digest_map[name] = digest
-    for name in (names[0], names[2]):
+    for name in (names[0], names[2], *(portable_bases(tag) if multiplatform else ())):
         checksum_file = directory / (name + ".sha256")
         require(checksum_file.stat().st_size <= 512, "Checksum file exceeds update limits")
         checksum = checksum_file.read_text(encoding="ascii")
@@ -115,6 +122,9 @@ def verify(metadata, directory, tag, sha, mode, reviewed_sha=None):
     with (directory / names[2]).open("rb") as stream:
         require(stream.read(2) == b"MZ", "Setup is not a Windows EXE")
     verify_windows_zip(directory / names[0], tag, reviewed_sha or sha)
+    if multiplatform:
+        for name in portable_bases(tag):
+            verify_portable(directory / name, tag, reviewed_sha or sha)
 
 if __name__ == "__main__":
     # mode metadata directory tag target-sha [private-source-sha]

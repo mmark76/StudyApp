@@ -4,7 +4,9 @@ export interface ChatGptPlanConnectionStatus {
   planUsageAuthorized: boolean;
   preparationRequired?: boolean;
   approvalState?: "idle" | "pending" | "cancelled" | "expired" | "failed";
-  scope: "current-windows-user";
+  scope: "current-windows-user" | "current-desktop-user";
+  desktopPlatform?: "windows" | "linux" | "macos" | "unsupported";
+  chatGptSupported?: boolean;
   connectionId?: string | null;
   revocationUnconfirmed?: boolean;
   message?: string;

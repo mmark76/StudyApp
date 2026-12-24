@@ -21,6 +21,8 @@ class HistoryEndpointTests(unittest.TestCase):
         self.patch_store = patch.object(server, "CHAT_HISTORY", self.store)
         self.patch_port.start()
         self.patch_store.start()
+        self.patch_windows = patch.object(server, "windows_features_supported", return_value=True)
+        self.patch_windows.start()
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
 
@@ -29,6 +31,7 @@ class HistoryEndpointTests(unittest.TestCase):
         self.httpd.server_close()
         self.thread.join()
         self.patch_store.stop()
+        self.patch_windows.stop()
         self.patch_port.stop()
         self.temp.cleanup()
 

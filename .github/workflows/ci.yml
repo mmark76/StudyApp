@@ -54,6 +54,9 @@ jobs:
       - name: Check release version
         run: npm run check:version
 
+      - name: Check case-insensitive TypeScript module paths
+        run: node scripts/check-module-paths.mjs
+
       - name: Typecheck
         run: npm run typecheck
 

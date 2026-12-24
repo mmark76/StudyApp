@@ -9,6 +9,7 @@ import type { OptionalPlugin } from "./pluginPreferences";
 
 interface Props {
   writerEnabled: boolean;
+  windowsFeatures?: boolean;
   pdfEnabled: boolean;
   onToggle: (id: OptionalPlugin, enabled: boolean) => boolean;
   onOpenWriter: () => void;
@@ -39,7 +40,7 @@ function PluginDisclosure({ id, label, status, active, open, onToggle, children 
   </article>;
 }
 
-export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWriter, onOpenPdf, serverConfirmed, providers }: Props) {
+export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWriter, onOpenPdf, serverConfirmed, providers, windowsFeatures = true }: Props) {
   const { text } = useLanguage();
   const [open, setOpen] = useState<PluginKey | null>(null);
   const disclosure = (id: PluginKey) => ({ id, open: open === id, onToggle: () => setOpen(current => current === id ? null : id) });
@@ -53,20 +54,20 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
 
   useEffect(() => {
     setFolderState("unconfirmed");
-    if (!writerEnabled || !savedFolder || !serverConfirmed) return;
+    if (!windowsFeatures || !writerEnabled || !savedFolder || !serverConfirmed) return;
     const controller = new AbortController();
     setFolderState("checking");
     void checkWriterFolder(savedFolder, AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
       .then((result) => { if (!controller.signal.aborted) setFolderState(result.valid === true ? "valid" : "unconfirmed"); })
       .catch(() => { if (!controller.signal.aborted) setFolderState("unconfirmed"); });
     return () => controller.abort();
-  }, [savedFolder, serverConfirmed, writerEnabled]);
+  }, [savedFolder, serverConfirmed, writerEnabled, windowsFeatures]);
 
   function toggle(id: OptionalPlugin, enabled: boolean) {
     setPreferenceMessage(onToggle(id, enabled) ? "" : text("Could not save your preference.", "Δεν αποθηκεύτηκε η επιλογή σου."));
   }
   async function checkRelease() {
-    if (busy) return;
+    if (!windowsFeatures || busy) return;
     setRelease(null); setBusy("checking"); setMessage("");
     try {
       const result = await checkWriterRelease();
@@ -76,7 +77,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
     finally { setBusy(null); }
   }
   async function install() {
-    if (!release || busy || !writerEnabled) return;
+    if (!windowsFeatures || !release || busy || !writerEnabled) return;
     if (!window.confirm(text(
       `Download, verify and open the unsigned Windows setup for Writer ${release.tag}? You choose the installation folder in the installer.`,
       `Λήψη, επαλήθευση και άνοιγμα του μη υπογεγραμμένου εγκαταστάτη Windows Writer ${release.tag}; Ορίζεις τον φάκελο στον εγκαταστάτη.`,
@@ -113,11 +114,11 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         <a href={homepage} target="_blank" rel="noopener noreferrer">{text("Official download", "Επίσημη λήψη")}</a>
         {serverConfirmed && <button className="button secondary" type="button" disabled={providers.checking} onClick={providers.refresh}>{text("Check connection", "Έλεγχος σύνδεσης")}</button>}
       </div>
-      <p>{text("Unavailable does not mean uninstalled. Manage installation and removal in the external app or Windows.", "Μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στα Windows.")}</p>
+      <p>{text("Unavailable does not mean uninstalled. Manage installation and removal in the external app or your operating system.", "Μη διαθέσιμο δεν σημαίνει μη εγκατεστημένο. Εγκατάσταση και αφαίρεση στην εξωτερική εφαρμογή ή στο λειτουργικό σύστημα.")}</p>
     </PluginDisclosure>;
   }
 
-  const writerStatus = !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
+  const writerStatus = !windowsFeatures ? text("Windows only", "Μόνο Windows") : !writerEnabled ? text("Disabled", "Απενεργοποιημένο")
     : busy === "checking" ? text("Checking installer…", "Έλεγχος εγκαταστάτη…")
     : busy === "installing" ? text("Verifying installer…", "Επαλήθευση εγκαταστάτη…")
     : folderState === "valid" ? text("Folder verified", "Επαληθευμένος φάκελος")
@@ -128,7 +129,8 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
   return <section className="workspace-plugins" aria-label={text("Optional plugins", "Προαιρετικά πρόσθετα")}>
     <p>{text("Choose only what you need. Nothing is installed automatically.", "Επίλεξε μόνο ό,τι χρειάζεσαι. Τίποτα δεν εγκαθίσταται αυτόματα.")}</p>
     <p role="status">{preferenceMessage}</p>
-    <PluginDisclosure {...disclosure("writer")} label="Writer & Translator" status={writerStatus} active={writerEnabled && folderState === "valid" && !busy}>
+    <PluginDisclosure {...disclosure("writer")} label="Writer & Translator" status={writerStatus} active={windowsFeatures && writerEnabled && folderState === "valid" && !busy}>
+      {!windowsFeatures ? <p>{text("Writer is currently available only on Windows.", "Ο Writer είναι προς το παρόν διαθέσιμος μόνο στα Windows.")}</p> : <>
       <span className="workspace-plugin-kind">{text("Optional Windows application", "Προαιρετική εφαρμογή Windows")}</span>
       <p>{text("Write and translate locally. Disable hides the shortcut and keeps your installation and files.", "Σύνταξη και μετάφραση τοπικά. Η απενεργοποίηση κρύβει τη συντόμευση και διατηρεί την εγκατάσταση και τα αρχεία.")}</p>
       <div className="workspace-plugin-actions">
@@ -146,6 +148,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         <button className="button secondary" type="button" onClick={saveFolder}>{text("Save folder", "Αποθήκευση φακέλου")}</button>
       </div>}
       <p>{text("Remove via Writer’s uninstaller (if available) or Windows settings. StudyApp does not delete Writer folders or saved texts.", "Αφαίρεση μέσω απεγκατάστασης Writer (αν υπάρχει) ή ρυθμίσεων Windows. Το StudyApp δεν διαγράφει φακέλους Writer ή αποθηκευμένα κείμενα.")}</p>
+      </>}
     </PluginDisclosure>
     <PluginDisclosure {...disclosure("pdf-split")} label={text("Split PDF Tool", "Εργαλείο χωρισμού PDF")} status={pdfEnabled ? text("Enabled", "Ενεργοποιημένο") : text("Disabled", "Απενεργοποιημένο")} active={pdfEnabled}>
       <span className="workspace-plugin-kind">{text("Bundled plugin", "Ενσωματωμένο πρόσθετο")}</span>
@@ -155,7 +158,7 @@ export function WorkspacePlugins({ writerEnabled, pdfEnabled, onToggle, onOpenWr
         {pdfEnabled && <button className="button secondary" type="button" onClick={onOpenPdf}>{text("Open Split PDF", "Άνοιγμα εργαλείου PDF")}</button>}
       </div>
     </PluginDisclosure>
-    {provider("ollama", "Ollama", "https://ollama.com/download/windows")}
+    {provider("ollama", "Ollama", windowsFeatures ? "https://ollama.com/download/windows" : "https://ollama.com/download")}
     {provider("lm-studio", "LM Studio", "https://lmstudio.ai/download")}
 
   </section>;
