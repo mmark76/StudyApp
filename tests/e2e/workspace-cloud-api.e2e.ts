@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { openConnections } from "./workspace-dashboard";
 
-for (const [provider, label, modelId] of [["claude-api", "Claude API", "claude-sonnet-5"], ["gemini-api", "Gemini API", "gemini-3-flash-preview"]] as const) test(`Windows Local ${label} explicit models and question`, async ({ page }) => {
+for (const [provider, label, modelId, catalogOnly] of [
+  ["claude-api", "Claude API", "claude-sonnet-5", false], ["gemini-api", "Gemini API", "gemini-3-flash-preview", false],
+  ["grok-api", "Grok API", "grok-4.7", false], ["deepseek-api", "DeepSeek API", "deepseek-v4-pro", false],
+  ["qwen-api", "Qwen API", "qwen4-max", true], ["kimi-api", "Kimi API", "kimi-k3.1-pro", true],
+  ["mistral-api", "Mistral API", "mistral-large-latest", false],
+  ["minimax-api", "MiniMax API", "MiniMax-M4", true], ["glm-api", "GLM API", "glm-5.4", true],
+] as const) test(`Windows Local ${label} explicit models and question`, async ({ page }) => {
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   let configured = false;
   let failModels = false;
+  const modelsButton = catalogOnly ? "Load supported models" : "Check key and load models";
+  const loadedStatus = catalogOnly ? "Key configured" : "Verified";
   await page.route(`**/api/${provider}/*`, (route) => {
     const action = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
     const body = route.request().postDataJSON();
@@ -12,7 +20,7 @@ for (const [provider, label, modelId] of [["claude-api", "Claude API", "claude-s
     if (action === "save") configured = true;
     if (action === "remove") configured = false;
     if (action === "models" && failModels) return route.fulfill({ status: 400, json: { error: "Synthetic key check failure" } });
-    if (action === "models") return route.fulfill({ json: { models: [{ slug: modelId, displayName: modelId }] } });
+    if (action === "models") return route.fulfill({ json: { models: [{ slug: modelId, displayName: modelId }], verified: !catalogOnly } });
     if (action === "ask") return route.fulfill({ json: { answer: "Synthetic answer" } });
     if (action === "create-flashcards") return route.fulfill({ json: { answer: JSON.stringify([{ question: "Synthetic card?", answer: "Synthetic answer", source: 1, quote: "A distinct synthetic concept." }]) } });
     return route.fulfill({ json: { configured } });
@@ -32,13 +40,14 @@ for (const [provider, label, modelId] of [["claude-api", "Claude API", "claude-s
   await expect(api).toHaveAccessibleName(`${label} · Key configured`);
   expect(calls.filter(({ action }) => action === "models")).toEqual([]);
   page.once("dialog", (dialog) => dialog.accept());
-  await options.getByRole("button", { name: "Check key and load models" }).click();
-  await expect(options.getByText(/Models loaded/)).toBeVisible();
-  await expect(api).toHaveAccessibleName(`${label} · Verified`);
-  await expect(api.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "on");
+  await options.getByRole("button", { name: modelsButton }).click();
+  await expect(options.getByText(/models loaded/i)).toBeVisible();
+  if (catalogOnly) await expect(options.getByText(/Key not verified/)).toBeVisible();
+  await expect(api).toHaveAccessibleName(`${label} · ${loadedStatus}`);
+  await expect(api.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", catalogOnly ? "neutral" : "on");
   failModels = true;
   page.once("dialog", dialog => dialog.accept());
-  await options.getByRole("button", { name: "Check key and load models" }).click();
+  await options.getByRole("button", { name: modelsButton }).click();
   await expect(options.getByRole("region", { name: label }).getByRole("alert")).toBeVisible();
   await expect(api).toHaveAccessibleName(`${label} · Key configured`);
   await expect(api.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
@@ -50,8 +59,8 @@ for (const [provider, label, modelId] of [["claude-api", "Claude API", "claude-s
   await expect(api).toHaveAccessibleName(`${label} · Key configured`);
   failModels = false;
   page.once("dialog", dialog => dialog.accept());
-  await options.getByRole("button", { name: "Check key and load models" }).click();
-  await expect(api).toHaveAccessibleName(`${label} · Verified`);
+  await options.getByRole("button", { name: modelsButton }).click();
+  await expect(api).toHaveAccessibleName(`${label} · ${loadedStatus}`);
   await page.keyboard.press("Escape");
   await page.getByLabel("AI provider").selectOption(provider);
   await page.getByLabel("Model", { exact: true }).selectOption(modelId);

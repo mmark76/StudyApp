@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { askChatGptPlan, askDirectApi, directApiRequest, directApiProviders, directApiProviderNames, isDirectApiProvider, directApiModelPreference, type DirectApiProvider, streamLocalTalk, getChatGptPlanModels, getLocalModels, LocalCompanionError,
+import { askChatGptPlan, askDirectApi, directApiRequest, directApiProviders, directApiRecord, directApiProviderNames, isDirectApiProvider, directApiModelPreference, type DirectApiProvider, streamLocalTalk, getChatGptPlanModels, getLocalModels, LocalCompanionError,
   type ChatGptPlanModel, type LocalRunner, type LocalStudySource, type WebSearchProvider, webSearchProviders, webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
@@ -29,8 +29,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const { text } = useLanguage();
   const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
   const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
-  const [apiConfiguration, setApiConfiguration] = useState<Record<DirectApiProvider, boolean | null>>({ "openai-api": null, "claude-api": null, "gemini-api": null });
-  const [apiModelLists, setApiModelLists] = useState<Record<DirectApiProvider, ChatGptPlanModel[]>>({ "openai-api": [], "claude-api": [], "gemini-api": [] });
+  const [apiConfiguration, setApiConfiguration] = useState<Record<DirectApiProvider, boolean | null>>(() => directApiRecord(() => null));
+  const [apiModelLists, setApiModelLists] = useState<Record<DirectApiProvider, ChatGptPlanModel[]>>(() => directApiRecord(() => []));
   const apiConfigured = isDirectApiProvider(provider) ? apiConfiguration[provider] : null;
   const activeApiModels = isDirectApiProvider(provider) ? apiModelLists[provider] : null;
   useEffect(() => {
@@ -69,7 +69,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const [pending, setPending] = useState("");
   const [provisional, setProvisional] = useState("");
   const [stage, setStage] = useState<Stage>("answer");
-  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>({ ollama: [], chatgpt: [], "openai-api": [], "claude-api": [], "gemini-api": [], "lm-studio": [] });
+  const [history, setHistory] = useState<Record<StudyProvider, Turn[]>>(() => ({ ollama: [], chatgpt: [], ...directApiRecord<Turn[]>(() => []), "lm-studio": [] }));
   const [chatContextDecision, setChatContextDecision] = useState<{ connectionId: string; allowed: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   // Dedicated Summary input: it never flows into the general ChatGPT composer.

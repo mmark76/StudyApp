@@ -1,14 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { AI_OPTION_COLUMNS, AI_OPTION_COMPARISON_ROWS, AssistantComparisonPage } from "../src/features/assistant/AssistantComparisonPage";
+import { AI_OPTION_COLUMNS, AI_COMPARISON_GROUPS, AI_OPTION_COMPARISON_ROWS, AssistantComparisonPage } from "../src/features/assistant/AssistantComparisonPage";
 
 describe("AI options comparison page", () => {
-  it("compares all seven actual options and ends with user cost", () => {
-    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Ollama", "LM Studio"]);
+  it("groups fourteen actual options without redundant columns and ends with user cost", () => {
+    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "Ollama", "LM Studio"]);
+    expect(AI_COMPARISON_GROUPS).toHaveLength(5);
     expect(AI_OPTION_COMPARISON_ROWS.at(-1)?.label).toEqual({ en: "Cost for the user", el: "Κόστος για τον χρήστη" });
     for (const row of AI_OPTION_COMPARISON_ROWS) {
-      expect(row.cells).toHaveLength(7);
+      expect(row.cells).toHaveLength(5);
       expect(row.label.en.length).toBeGreaterThan(0);
       expect(row.label.el.length).toBeGreaterThan(0);
       for (const cell of row.cells) {
@@ -21,7 +22,10 @@ describe("AI options comparison page", () => {
   it("describes actual provider capabilities and privacy rather than planned integration", () => {
     const markup = renderToStaticMarkup(<MemoryRouter><AssistantComparisonPage /></MemoryRouter>);
     expect(markup).toContain("Compare AI options");
-    AI_OPTION_COLUMNS.forEach((column, index) => expect(markup).toContain(`${index + 1}. ${column}`));
+    AI_OPTION_COLUMNS.forEach(column => expect(markup).toContain(column));
+    expect(markup).toContain("3–12. Direct cloud APIs (10)");
+    expect(markup).toContain("Supported model catalog only");
+    expect(markup).toContain("Authenticated text-model listing");
     expect(markup).toContain("StudyApp Local only · Windows");
     expect(markup).not.toContain("Coming soon");
     expect(markup).toContain("OpenAI API usage billed separately from ChatGPT Plus");
