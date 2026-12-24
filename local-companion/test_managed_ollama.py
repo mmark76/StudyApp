@@ -27,7 +27,7 @@ class ManagedOllamaTest(unittest.TestCase):
         with patch.object(module.os, "name", "nt"), patch.object(module, "Path") as path, \
                 patch.object(module, "listener_pid", side_effect=[None, 915, 73, 915]), \
                 patch.object(module.shutil, "which", return_value=r"C:\\Local\\ollama.exe"), \
-                patch.dict(module.os.environ, {"OLLAMA_API_KEY": "not-for-child"}), \
+                patch.dict(module.os.environ, {key: "not-for-child" for key in ("OLLAMA_API_KEY", "TAVILY_API_KEY", "EXA_API_KEY", "BRAVE_SEARCH_API_KEY")}), \
                 patch.object(module, "ChildJob", return_value=self.job), \
                 patch.object(module.subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True), \
                 patch.object(module.subprocess, "Popen", return_value=self.process) as start:
@@ -48,7 +48,8 @@ class ManagedOllamaTest(unittest.TestCase):
         self.assertEqual(env["OLLAMA_HOST"], "127.0.0.1:11435")
         self.assertEqual(env["OLLAMA_NO_CLOUD"], "1")
         self.assertEqual(env["OLLAMA_CONTEXT_LENGTH"], "8192")
-        self.assertNotIn("OLLAMA_API_KEY", env)
+        for key in ("OLLAMA_API_KEY", "TAVILY_API_KEY", "EXA_API_KEY", "BRAVE_SEARCH_API_KEY"):
+            self.assertNotIn(key, env)
         self.assertFalse(start.call_args.kwargs["shell"])
 
     @unittest.skipUnless(os.name == "nt", "Windows Job Objects only")

@@ -127,7 +127,7 @@ class Runner:
             executable = shutil.which("ollama.exe")
             if not executable or not Path(executable).is_absolute() or executable.startswith(("\\\\", "//")):
                 raise RunnerError("Install Ollama for Windows and restart StudyApp Local.")
-            env = {key: value for key, value in os.environ.items() if key.upper() != "OLLAMA_API_KEY"}
+            env = {key: value for key, value in os.environ.items() if key.upper() not in {"OLLAMA_API_KEY", "TAVILY_API_KEY", "EXA_API_KEY", "BRAVE_SEARCH_API_KEY"}}
             env.update(OLLAMA_HOST=f"{HOST}:{PORT}", OLLAMA_NO_CLOUD="1", OLLAMA_CONTEXT_LENGTH="8192")
             process = job = None
             try:

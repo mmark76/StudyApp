@@ -561,17 +561,9 @@ and moves only still-matching files to a uniquely named local backup.
 No arbitrary path, recursive deletion, registry modification, network
 operation, history/data change or rollback-version cleanup is introduced.
 
-### Ollama web-search key (Windows Local)
+### Web-search provider keys (Windows Local)
 
-The compact Sources panel can save, replace or remove the user's own Ollama
-web-search key independently of model selection. Same-origin loopback POST
-endpoints return only status booleans. A separate Windows-current-user DPAPI
-record under the existing Local credentials directory stores the key; there is
-no browser persistence, returned secret, credential logging, or key bundled in
-the package. A saved key takes precedence over the valid legacy environment
-key. Removing the saved key restores the environment fallback if configured;
-an unreadable record requires replacement or removal. Save and status are
-local, immediately update Search web readiness and do not call Ollama.
-Only when the user explicitly submits and confirms the Talk Bar message as the web-search query does the
-companion use the configured key as a bearer credential with the existing
-Ollama HTTPS web-search endpoint. No key is placed into a model prompt.
+Connections → Web search selects one of Ollama (default), Tavily, Exa and Brave. Separate fixed current-user DPAPI credential records and same-origin loopback POST endpoints save, replace, remove and return only status booleans. The original Ollama filename and environment fallback remain compatible. Optional per-provider Windows environment keys are `OLLAMA_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`, `BRAVE_SEARCH_API_KEY`; a corrupt saved record blocks only its own fallback. The selected provider ID is a non-secret local preference, never a credential. Only the exact confirmed Talk Bar query goes over HTTPS to the selected fixed search endpoint, with that provider's credential in its documented authentication header. No fallback, automatic verification, result caching, source file/history transfer or key in prompts. Local inference remains separate and uses only bounded validated result excerpts, with their original URLs and titles.
+
+
+REST contracts: [Ollama web search](https://docs.ollama.com/api/web-search), [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search), [Exa Search](https://exa.ai/docs/reference/search), [Brave LLM Context](https://api-dashboard.search.brave.com/api-reference/ai/llm_context/post). Requests use Tavily basic search, Exa lite highlights, and Brave bounded LLM context; none requests a generated provider answer or sends extra user identity metadata.

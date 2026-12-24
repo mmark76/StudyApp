@@ -1,6 +1,7 @@
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { providerNames, type LocalStudyTalk, type StudyProvider } from "./useLocalStudyTalk";
+import { webSearchProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
 
 export type TalkDestination = "library" | "progress" | "flashcards" | "review" | "quiz" | "add-material";
 
@@ -156,7 +157,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               </select>
             </label>
             <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
-            {provider !== "chatgpt" && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text("Configure your Ollama web-search key in Connections.", "Ρύθμισε το κλειδί αναζήτησης Ollama στις Συνδέσεις.") : undefined}>
+            {provider !== "chatgpt" && <label className="studyapp-talk-web-toggle" title={!talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
               <input type="checkbox" aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
@@ -173,10 +174,10 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
           </div>}
           {talk && provider !== "chatgpt" && !talk.webReady && <small id="studyapp-web-key-required" className="studyapp-talk-web-key-hint studyapp-talk-web-help">
-            {text("Search web requires an Ollama API key.", "Η αναζήτηση στον ιστό απαιτεί κλειδί API Ollama.")} {text("Manage it in Connections → Web search.", "Διαχείριση στις Συνδέσεις → Αναζήτηση στον ιστό.")}
+            {text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}.`)} {text("Manage it in Connections → Web search.", "Διαχείριση στις Συνδέσεις → Αναζήτηση στον ιστό.")}
           </small>}
           {talk && provider !== "chatgpt" && talk.web && talk.webReady && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help" role="note">
-            {text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}
+            <strong>{webSearchProviderNames[talk.webProvider]} · </strong>{text("Your Talk Bar message (up to 300 characters) becomes the online search query only after you confirm. Files and conversation history are not shared with the search service. The selected model stays local.", "Το μήνυμα της Talk Bar (έως 300 χαρακτήρες) γίνεται το διαδικτυακό ερώτημα αναζήτησης μόνο αφού το επιβεβαιώσεις. Τα αρχεία και το ιστορικό συνομιλίας δεν κοινοποιούνται στην υπηρεσία αναζήτησης. Το επιλεγμένο μοντέλο παραμένει τοπικό.")}
             {webQueryTooLong && <strong role="alert"> {text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
             {!talk.model && !talk.loading && <strong> {text("Choose a local model before searching.", "Επίλεξε τοπικό μοντέλο πριν την αναζήτηση.")}</strong>}
           </small>}

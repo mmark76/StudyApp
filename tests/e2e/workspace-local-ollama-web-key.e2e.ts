@@ -345,6 +345,108 @@ test("An unreadable PDF still reports its extraction error in web mode instead o
   expect(embeddings).toBe(0);
 });
 
+
+test("Connections chooses four independent BYOK search providers, with one consented Talk Bar and no fallback", async ({ page }) => {
+  const keys = new Map<string, string>([["ollama", "synthetic-ollama-key"]]);
+  const keyRequests: string[] = [], asks: Record<string, unknown>[] = [];
+  let directCalls = 0, cloudCalls = 0;
+  for (const host of ["ollama.com", "api.tavily.com", "api.exa.ai", "api.search.brave.com"]) {
+    await page.route("https://" + host + "/**", route => { directCalls++; return route.abort(); });
+  }
+  await page.route("**/api/chatgpt-plan/ask", route => { cloudCalls++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: true } }));
+  await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["lm-fixture"], webReady: true } }));
+  await page.route("**/api/local-model/*/web-key/*", route => {
+    const [, , , provider, , action] = new URL(route.request().url()).pathname.split("/");
+    const body = route.request().postDataJSON();
+    keyRequests.push(provider + ":" + action);
+    if (action === "save") { expect(body).toEqual({ key: "synthetic-" + provider + "-key" }); keys.set(provider, body.key); }
+    else if (action === "remove") { expect(body).toEqual({}); keys.delete(provider); }
+    else expect(body).toEqual({});
+    return route.fulfill({ json: { configured: keys.has(provider), stored: keys.has(provider), environment: false, canStore: true } });
+  });
+  for (const endpoint of ["ollama/ask", "lm-studio/study"]) await page.route("**/api/local-model/" + endpoint, route => {
+    const body = route.request().postDataJSON();
+    asks.push(body);
+    return route.fulfill({ json: { answer: "Search reply " + body.webProvider, sources: [
+      { type: "web", title: "Synthetic result", url: "https://example.com/public", text: "Public excerpt" },
+    ] } });
+  });
+  await page.goto("/#/workspace-beta");
+  const controls = page.locator(".workspace-beta-talk-bar");
+  const web = controls.getByRole("checkbox", { name: "Search web" });
+  const composer = controls.getByRole("textbox", { name: "Talk Bar" });
+  await controls.getByLabel("Model", { exact: true }).selectOption("fixture");
+  await expect(web).toBeEnabled();
+
+  for (const [provider, name] of [["tavily", "Tavily"], ["exa", "Exa"], ["brave", "Brave"]] as const) {
+    const menu = await openWebSearchMenu(page);
+    const selection = menu.getByLabel("Web search provider", { exact: true });
+    await expect(selection.locator("option")).toHaveCount(4);
+    await selection.selectOption(provider);
+    await expect(web).toBeDisabled();
+    await expect(controls.getByText("Search web requires " + (provider === "exa" ? "an " : "a ") + name + " API key.", { exact: false })).toBeVisible();
+    await expect(menu.getByRole("link", { name: name + " pricing" })).toBeVisible();
+    await menu.getByRole("button", { name: "API Keys" }).click();
+    const key = menu.getByLabel(name + " web-search API key", { exact: true });
+    await expect(key).toHaveAttribute("type", "password");
+    await key.fill("synthetic-" + provider + "-key");
+    await menu.getByRole("button", { name: "Save key" }).click();
+    await expect(key).toHaveCount(0);
+    await expect(web).toBeEnabled();
+    await expect(web).not.toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    expect(asks).toHaveLength(provider === "tavily" ? 0 : provider === "exa" ? 1 : 2);
+    if (provider === "brave") {
+      await controls.getByLabel("AI provider").selectOption("lm-studio");
+      await controls.getByLabel("Model", { exact: true }).selectOption("lm-fixture");
+    } else await expect(controls.getByLabel("Model", { exact: true })).toHaveValue("fixture");
+    await web.check();
+    await composer.fill("public " + provider + " query");
+    await expect(controls.getByRole("textbox")).toHaveCount(1);
+    const before = asks.length;
+    page.once("dialog", async dialog => {
+      expect(dialog.message()).toContain(name);
+      expect(dialog.message()).toContain("public " + provider + " query");
+      await dialog.dismiss();
+    });
+    await composer.press("Enter");
+    await expect(composer).toHaveValue("public " + provider + " query");
+    expect(asks).toHaveLength(before);
+    page.once("dialog", async dialog => {
+      expect(dialog.message()).toContain(name);
+      expect(dialog.message()).toContain("public " + provider + " query");
+      await dialog.accept();
+    });
+    await controls.getByRole("button", { name: provider === "brave" ? "Send to LM Studio" : "Send to Ollama" }).click();
+    await expect(page.getByText("Search reply " + provider, { exact: true })).toBeVisible();
+    expect(asks.at(-1)).toEqual({ model: provider === "brave" ? "lm-fixture" : "fixture", message: "public " + provider + " query",
+      passages: [], agent: false, webQuery: "public " + provider + " query", webProvider: provider, confirmWeb: true });
+  }
+  expect(directCalls).toBe(0);
+  expect(cloudCalls).toBe(0);
+  expect(keyRequests.filter(item => item.endsWith(":save"))).toEqual(["tavily:save", "exa:save", "brave:save"]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("synthetic-");
+  await page.reload();
+  const menu = await openWebSearchMenu(page);
+  await expect(menu.getByLabel("Web search provider", { exact: true })).toHaveValue("brave");
+  await expect(web).toBeEnabled();
+  await expect(web).not.toBeChecked();
+  await menu.getByRole("button", { name: "API Keys" }).click();
+  await expect(menu.getByLabel("Brave web-search API key")).toHaveValue("");
+  page.once("dialog", dialog => dialog.accept());
+  await menu.getByRole("button", { name: "Remove saved key" }).click();
+  await expect(web).toBeDisabled();
+  await menu.getByLabel("Web search provider", { exact: true }).selectOption("tavily");
+  await expect(web).toBeEnabled();
+  expect(keys.has("tavily")).toBe(true);
+  expect(keys.has("ollama")).toBe(true);
+  expect(keys.has("brave")).toBe(false);
+  expect(asks).toHaveLength(3);
+  expect(directCalls).toBe(0);
+});
+
 webTest("browser/PWA never shows or contacts the Windows key vault", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/local-model/ollama/web-key/**", route => { calls += 1; return route.abort(); });

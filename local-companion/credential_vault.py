@@ -117,11 +117,15 @@ def normalize_web_key(value: object) -> str:
 class OllamaWebKeyVault:
     """Fixed separate current-user DPAPI record; never stores plaintext."""
 
-    def __init__(self) -> None:
+    def __init__(self, provider: str = "ollama") -> None:
+        if provider not in ("ollama", "tavily", "exa", "brave"):
+            raise CredentialVaultError("Unknown web-search provider.")
+        self._provider = provider
+        self._label = {"ollama": "Ollama", "tavily": "Tavily", "exa": "Exa", "brave": "Brave"}[provider]
         local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
         self._app_root = local_app_data / "MarkellosStudyApp"
         self._directory = self._app_root / "credentials"
-        self._path = self._directory / "ollama-web-search.key.dpapi"
+        self._path = self._directory / f"{provider}-web-search.key.dpapi"
 
     @staticmethod
     def _reparse(info: os.stat_result) -> bool:
@@ -136,7 +140,7 @@ class OllamaWebKeyVault:
             except FileNotFoundError:
                 return False
             if not stat.S_ISDIR(info.st_mode) or self._reparse(info):
-                raise CredentialVaultError("The local Ollama credential folder is unavailable.")
+                raise CredentialVaultError(f"The local {self._label} credential folder is unavailable.")
         return True
 
     def _entry(self) -> os.stat_result | None:
@@ -149,7 +153,7 @@ class OllamaWebKeyVault:
 
     def _regular(self, info: os.stat_result) -> None:
         if not stat.S_ISREG(info.st_mode) or self._reparse(info) or info.st_nlink != 1:
-            raise CredentialVaultError("The local Ollama credential file is unavailable.")
+            raise CredentialVaultError(f"The local {self._label} credential file is unavailable.")
 
     def exists(self) -> bool:
         return self._entry() is not None
@@ -157,15 +161,15 @@ class OllamaWebKeyVault:
     def store(self, key: str) -> None:
         key = normalize_web_key(key)
         try:
-            protected = WindowsDpapi(description="StudyApp Local Ollama web-search key").protect(key.encode("ascii"))
+            protected = WindowsDpapi(description=f"StudyApp Local {self._label} web-search key").protect(key.encode("ascii"))
             if not protected or len(protected) > MAX_PROTECTED_WEB_KEY_BYTES:
-                raise CredentialVaultError("Could not protect the Ollama web-search key.")
+                raise CredentialVaultError(f"Could not protect the {self._label} web-search key.")
             if not self._parent_ready(create=True):
-                raise CredentialVaultError("The local Ollama credential folder is unavailable.")
+                raise CredentialVaultError(f"The local {self._label} credential folder is unavailable.")
             existing = self._entry()
             if existing is not None:
                 self._regular(existing)
-            fd, name = tempfile.mkstemp(prefix=".ollama-web-key-", suffix=".tmp", dir=self._directory)
+            fd, name = tempfile.mkstemp(prefix=f".{self._provider}-web-key-", suffix=".tmp", dir=self._directory)
             temporary = Path(name)
             try:
                 with os.fdopen(fd, "wb") as stream:
@@ -180,28 +184,28 @@ class OllamaWebKeyVault:
             finally:
                 temporary.unlink(missing_ok=True)
         except (OSError, UnicodeError, CredentialVaultError):
-            raise CredentialVaultError("Could not save the protected Ollama web-search key locally.") from None
+            raise CredentialVaultError(f"Could not save the protected {self._label} web-search key locally.") from None
 
     def load(self) -> str:
         try:
             info = self._entry()
             if info is None:
-                raise CredentialVaultError("No Ollama web-search key is stored.")
+                raise CredentialVaultError(f"No {self._label} web-search key is stored.")
             self._regular(info)
             if not 0 < info.st_size <= MAX_PROTECTED_WEB_KEY_BYTES:
-                raise CredentialVaultError("Invalid local Ollama credential.")
+                raise CredentialVaultError(f"Invalid local {self._label} credential.")
             with self._path.open("rb") as stream:
                 opened = os.fstat(stream.fileno())
                 self._regular(opened)
                 if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns) != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
-                    raise CredentialVaultError("Local Ollama credential changed.")
+                    raise CredentialVaultError(f"Local {self._label} credential changed.")
                 protected = stream.read(MAX_PROTECTED_WEB_KEY_BYTES + 1)
             if len(protected) != info.st_size:
-                raise CredentialVaultError("Invalid local Ollama credential.")
-            key = WindowsDpapi(description="StudyApp Local Ollama web-search key").unprotect(protected).decode("ascii")
+                raise CredentialVaultError(f"Invalid local {self._label} credential.")
+            key = WindowsDpapi(description=f"StudyApp Local {self._label} web-search key").unprotect(protected).decode("ascii")
             return normalize_web_key(key)
         except (OSError, UnicodeError, CredentialVaultError):
-            raise CredentialVaultError("The protected Ollama web-search key is unavailable.") from None
+            raise CredentialVaultError(f"The protected {self._label} web-search key is unavailable.") from None
 
     def remove(self) -> bool:
         try:
@@ -212,4 +216,4 @@ class OllamaWebKeyVault:
             self._path.unlink()
             return True
         except (OSError, CredentialVaultError):
-            raise CredentialVaultError("Could not remove the protected Ollama web-search key locally.") from None
+            raise CredentialVaultError(f"Could not remove the protected {self._label} web-search key locally.") from None

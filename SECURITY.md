@@ -10,7 +10,7 @@ model capabilities before inference. LM Studio can use remote models through
 LM Link, so disconnect LM Link when study material must stay on the PC. The
 study tool accepts only a validated duration and returns a study schedule.
 For Web search the companion sends only the exact Talk Bar query the user
-explicitly confirms to Ollama. Selected study files, other conversation history
+explicitly confirms to the selected search provider. Selected study files, other conversation history
 and the API key are excluded from the web-query payload; the key is used only
 as an authorization credential. The Talk Bar
 renders model replies as text and accepts only HTTP(S) source links.
@@ -395,23 +395,11 @@ are moved into a unique local backup without overwriting existing files.
 The companion never scans or deletes user data, history, credentials,
 runtime or rollback version folders, or sends file data to another service.
 
-### Windows Local Ollama web-search credential
+### Windows Local web-search credentials
 
-Only the explicit masked API Keys form controls may store
-or remove an Ollama web-search credential. The fixed, separate local
-credential record uses the same current-Windows-user DPAPI protection as the
-existing ChatGPT vault, bounded key and encrypted blob sizes, regular-file
-checks and atomic replacement. There is no plaintext credential file, browser
-storage or raw credential response. The POST endpoints require the confirmed
-loopback host, matching Origin, same-origin fetch site and JSON. Status,
-save and removal return only booleans, with generic failure messages, and
-never call an external service. A saved local key overrides the valid
-`OLLAMA_API_KEY` environment fallback until removed; a damaged saved record
-must be replaced or removed rather than silently using a different account.
-The only external key transfer is the Authorization header of the existing
-Ollama HTTPS web-search request, made after the exact Talk Bar query is explicitly
-submitted and confirmed. Echoed key content is rejected before exposing web results to
-models or the UI. Removal is local only and does not revoke the Ollama key.
+The masked API Keys controls store or remove a credential for exactly one of Ollama, Tavily, Exa or Brave. Each has a fixed separate current-user Windows DPAPI record, bounded key and protected blob sizes, regular-file checks, atomic replacement and an independent optional environment fallback. The original Ollama credential file is unchanged. No raw key enters browser storage, logs, model prompts, packages or returned status; the selected provider name is non-secret. Same-origin loopback POST requires matching Host/Origin, fetch site and JSON, and returns only booleans. Save/status/removal never makes online requests.
+
+Only one explicitly authorized query is sent to the selected fixed HTTPS endpoint; authentication uses that provider's documented header and never another provider's credentials. No redirects, retries, automatic fallback, full-page fetch, file/history or identity metadata transfer. Successful responses are size-limited, validated, filtered for credential echoes, and capped at three bounded sources. Upstream error bodies are not read or exposed. A corrupt credential blocks only its own environment fallback until replaced/removed. Removal is local and does not revoke the provider's key. Search results are transient and excluded from chat-history archives; provider terms and usage limits apply. The dedicated local Ollama child receives none of these web-search environment keys.
 
 ### Dedicated Windows Ollama lifecycle
 

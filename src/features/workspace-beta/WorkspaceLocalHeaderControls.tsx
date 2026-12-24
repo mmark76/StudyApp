@@ -5,7 +5,7 @@ import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConn
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
-import { type LocalRunner, stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
+import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
@@ -14,7 +14,10 @@ interface Props {
   onOpenChat?: () => void;
   providerStatus: ReturnType<typeof useLocalProviderStatus>;
   webKeyConfigured: boolean | null;
-  onWebKeyStatus: (configured: boolean, resetSearch?: boolean) => void;
+  webProvider: WebSearchProvider;
+  onWebProvider: (provider: WebSearchProvider) => void;
+  webSearchPending: boolean;
+  onWebKeyStatus: (provider: WebSearchProvider, configured: boolean, resetSearch?: boolean) => void;
   stopState: "idle" | "stopping" | "off" | "error";
   setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
 }
@@ -22,7 +25,7 @@ interface Props {
 type HeaderMenu = "local" | "chat" | "web-search" | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const { status, busy, refresh } = connection;
   const [expanded, setExpanded] = useState(false);
@@ -163,10 +166,20 @@ export function WorkspaceLocalHeaderControls({ localEdition, connection, onRemov
       {onOpenChat && <button type="button" onClick={() => { closeConnections(); onOpenChat(); }}>{text("Open Chat", "Άνοιγμα συνομιλίας")}</button>}
       <a href={studyAppPluginUrl} rel="noopener noreferrer" target="_blank">{text("StudyApp plugin in ChatGPT", "StudyApp plugin στο ChatGPT")}</a>
     </>)}
-    {localEdition && disclosure("web-search", text("Web search", "Αναζήτηση στον ιστό"), webStatus, false, <>
-      <p>{text("Ollama and LM Studio share the optional Ollama online search service. This status only reflects local key configuration, not a verified online connection.", "Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης Ollama. Η ένδειξη αφορά μόνο τη ρύθμιση του τοπικού κλειδιού, όχι επιβεβαιωμένη σύνδεση στο διαδίκτυο.")}</p>
+    {localEdition && disclosure("web-search", text("Web search", "Αναζήτηση στον ιστό"), webProvider === "ollama" ? webStatus : `${webSearchProviderNames[webProvider]} · ${webStatus}`, false, <>
+      <label>{text("Web search provider", "Πάροχος αναζήτησης ιστού")}
+        <select aria-label={text("Web search provider", "Πάροχος αναζήτησης ιστού")} value={webProvider} disabled={webSearchPending}
+          onChange={event => {
+            const next = event.currentTarget.value as WebSearchProvider;
+            if (webSearchProviders.includes(next)) onWebProvider(next);
+          }}>
+          {webSearchProviders.map(provider => <option key={provider} value={provider}>{webSearchProviderNames[provider]}</option>)}
+        </select>
+      </label>
+      <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. This status only reflects local key configuration, not a verified online connection.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Η ένδειξη αφορά μόνο τη ρύθμιση του τοπικού κλειδιού, όχι επιβεβαιωμένη σύνδεση στο διαδίκτυο.`)}</p>
+      <p>{text("Use your own provider key. The provider’s terms, usage limits and possible charges apply. There is no automatic switch to another provider.", "Χρησιμοποίησε το δικό σου κλειδί παρόχου. Ισχύουν οι όροι, τα όρια χρήσης και οι πιθανές χρεώσεις του παρόχου. Δεν γίνεται αυτόματη μετάβαση σε άλλον πάροχο.")}</p>
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
-      <WorkspaceWebSearchKey ready={webKeyConfigured === true} onStatus={onWebKeyStatus} visible={expanded && open === "web-search"} />
+      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
     <button className="studyapp-header-pill studyapp-header-api-pill" type="button" disabled
       aria-label={`AI / API · ${text("Coming soon", "Σύντομα")}`}>

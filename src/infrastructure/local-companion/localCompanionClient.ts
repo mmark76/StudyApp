@@ -189,6 +189,7 @@ export interface LocalStudyQuestion {
   pdfOverview?: "complete" | "sampled";
   selectedPdfs?: string[];
   webQuery?: string;
+  webProvider?: WebSearchProvider;
   confirmWeb?: true;
   conversationHistory?: TalkContextTurn[];
 }
@@ -223,6 +224,10 @@ export function requestChatGptPlanStudySuggestions(
   });
 }
 
+export type WebSearchProvider = "ollama" | "tavily" | "exa" | "brave";
+export const webSearchProviders: readonly WebSearchProvider[] = ["ollama", "tavily", "exa", "brave"];
+export const webSearchProviderNames: Record<WebSearchProvider, string> = { ollama: "Ollama", tavily: "Tavily", exa: "Exa", brave: "Brave" };
+
 export interface OllamaWebKeyStatus {
   configured: boolean;
   stored: boolean;
@@ -233,14 +238,15 @@ export interface OllamaWebKeyStatus {
 export const MAX_OLLAMA_WEB_KEY_LENGTH = 4096;
 
 async function webKeyRequest(
+  provider: WebSearchProvider,
   action: "status" | "save" | "remove",
   body: object,
   signal?: AbortSignal,
 ): Promise<OllamaWebKeyStatus> {
-  if (!isStudyAppLocalEdition()) throw new LocalCompanionError("Open StudyApp Local.");
+  if (!isStudyAppLocalEdition() || !webSearchProviders.includes(provider)) throw new LocalCompanionError("Open StudyApp Local and choose a web-search provider.");
   // A credential-bearing request must never follow a redirect, and no
   // response-provided text is surfaced by this dedicated local endpoint.
-  const response = await fetch("/api/local-model/ollama/web-key/" + action, {
+  const response = await fetch("/api/local-model/" + provider + "/web-key/" + action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -262,17 +268,22 @@ async function webKeyRequest(
   return { configured, stored, environment, canStore };
 }
 
-export function getOllamaWebKeyStatus(signal?: AbortSignal) {
-  return webKeyRequest("status", {}, signal);
+export function getWebKeyStatus(provider: WebSearchProvider, signal?: AbortSignal) {
+  return webKeyRequest(provider, "status", {}, signal);
 }
 
-export function saveOllamaWebKey(key: string) {
-  return webKeyRequest("save", { key });
+export function saveWebKey(provider: WebSearchProvider, key: string) {
+  return webKeyRequest(provider, "save", { key });
 }
 
-export function removeOllamaWebKey() {
-  return webKeyRequest("remove", {});
+export function removeWebKey(provider: WebSearchProvider) {
+  return webKeyRequest(provider, "remove", {});
 }
+
+// Keep the original API for any existing caller.
+export const getOllamaWebKeyStatus = (signal?: AbortSignal) => getWebKeyStatus("ollama", signal);
+export const saveOllamaWebKey = (key: string) => saveWebKey("ollama", key);
+export const removeOllamaWebKey = () => removeWebKey("ollama");
 
 export async function getLocalModels(runner: LocalRunner, signal?: AbortSignal) {
   const result = await localPost(`/api/local-model/${runner}/models`, {}, signal);
