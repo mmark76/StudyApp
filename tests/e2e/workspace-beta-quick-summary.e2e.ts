@@ -1,5 +1,6 @@
 import { openTools } from "./workspace-dashboard";
 import { expect, test } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 test.use({
@@ -263,3 +264,6 @@ test("ChatGPT sends the original complete PDF exactly once after Agree, not extr
   expect(calls).toHaveLength(2);
   expect(oldCalls).toBe(0);
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));

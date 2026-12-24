@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanKeyPoints, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseKeyPoints, keyPointsPrompt, sampleKeyPointExcerpts, saveGeneratedKeyPoints, type KeyPointDraft } from "./generatedKeyPoints";
@@ -11,6 +12,7 @@ export function WorkspaceAiKeyPoints({ file, provider, model, connected, connect
   connectionId?: string | null; openKeyPoints: () => void;
 }) {
   const { text, language } = useLanguage();
+  const output = useStudyOutput("key-points");
   const directApi = provider === "openai-api";
   const [draft, setDraft] = useState<{ title: string; points: KeyPointDraft[] } | null>(null);
   const [pending, setPending] = useState(false);
@@ -40,6 +42,8 @@ export function WorkspaceAiKeyPoints({ file, provider, model, connected, connect
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = sampleKeyPointExcerpts(chunks).map((chunk) => ({
@@ -77,7 +81,7 @@ export function WorkspaceAiKeyPoints({ file, provider, model, connected, connect
     saveActive.current = true;
     setSaving(true);
     setError("");
-    try { await saveGeneratedKeyPoints(draft.title, draft.points.map((point) => point.point)); setDraft(null); setSaved(true); }
+    try { await saveGeneratedKeyPoints(draft.title, draft.points.map((point) => point.point)); await output.copy(draft.title, { items: draft.points.map(point => point.point) }); setDraft(null); setSaved(true); }
     catch { setError(text("Could not save these points. Existing chapters were not changed.", "Τα βασικά σημεία δεν αποθηκεύτηκαν. Τα υπάρχοντα κεφάλαια δεν άλλαξαν.")); }
     finally { saveActive.current = false; setSaving(false); }
   }
@@ -96,6 +100,7 @@ export function WorkspaceAiKeyPoints({ file, provider, model, connected, connect
     {pending && <p role="status">{text("Creating draft key points…", "Δημιουργία πρόχειρων βασικών σημείων…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {output.notice}
     {saved && <p role="status">{text("Saved in a new practice chapter.", "Αποθηκεύτηκαν σε νέο κεφάλαιο εξάσκησης.")}{" "}
       <button type="button" className="button secondary" onClick={openKeyPoints}>{text("Open Key Points", "Άνοιγμα βασικών σημείων")}</button></p>}
     {draft && <>

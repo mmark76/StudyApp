@@ -1,5 +1,6 @@
 import { webTest as test } from "./workspace-dashboard";
 import { expect, type Page } from "@playwright/test";
+import { mockStudyOutputFolders } from "./study-output-fixture";
 
 interface StoredStudyState {
   progress: Array<{
@@ -1617,3 +1618,6 @@ test("review completion appears only after transactional retry", async ({
   expect(state.operations).toHaveLength(2);
   assertNoApplicationErrors();
 });
+
+// The production companion disk API is mocked in browser-only tests.
+test.beforeEach(({ page }) => mockStudyOutputFolders(page));
