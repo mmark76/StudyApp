@@ -58,7 +58,6 @@
   padding: 0.55rem 0.6rem;
   border-radius: 0.4rem;
   color: #3f3f3a;
-  font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.3;
   text-decoration: none;
@@ -90,7 +89,6 @@
 
 .workspace-beta-info-meta p {
   margin: 0;
-  font-size: 0.7rem;
   line-height: 1.4;
 }
 
@@ -99,7 +97,6 @@
   margin-top: 0.35rem;
   color: #989890;
   font-family: var(--app-technical-font-family);
-  font-size: 0.62rem;
   overflow-wrap: anywhere;
 }
 
@@ -153,7 +150,6 @@
 .workspace-beta-info-modal-header p {
   margin: 0 0 0.08rem;
   color: #777770;
-  font-size: 0.58rem;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -162,7 +158,6 @@
 .workspace-beta-info-modal-header h2 {
   margin: 0;
   color: #252525;
-  font-size: 0.96rem;
   line-height: 1.25;
 }
 
@@ -174,7 +169,6 @@
   border-radius: 0.34rem;
   background: #ffffff;
   color: #55554f;
-  font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -342,14 +336,12 @@
 .workspace-panel-embed-main .instructions-hero h2 {
   max-width: none;
   margin-bottom: 0.28rem;
-  font-size: 1.15rem;
   line-height: 1.25;
 }
 
 .workspace-panel-embed-main .instructions-introduction {
   max-width: none;
   margin: 0;
-  font-size: 0.78rem;
   line-height: 1.42;
 }
 
@@ -358,7 +350,6 @@
   padding: 0.5rem 0.62rem;
   border-left-width: 3px;
   border-radius: 0.32rem;
-  font-size: 0.74rem;
   line-height: 1.38;
 }
 
@@ -369,19 +360,16 @@
 .workspace-panel-embed-main .instructions-case-heading .eyebrow,
 .workspace-panel-embed-main .instructions-hero .eyebrow {
   margin-bottom: 0.18rem;
-  font-size: 0.58rem;
   letter-spacing: 0.08em;
 }
 
 .workspace-panel-embed-main .instructions-case h3 {
   margin-bottom: 0.14rem;
-  font-size: 0.92rem;
   line-height: 1.3;
 }
 
 .workspace-panel-embed-main .instructions-case-heading > p:last-child {
   margin-top: 0.18rem;
-  font-size: 0.74rem;
   line-height: 1.4;
 }
 
@@ -399,18 +387,15 @@
 .workspace-panel-embed-main .instructions-step-number {
   width: 1.6rem;
   height: 1.6rem;
-  font-size: 0.72rem;
 }
 
 .workspace-panel-embed-main .instructions-step h4 {
   margin-bottom: 0;
-  font-size: 0.8rem;
   line-height: 1.3;
 }
 
 .workspace-panel-embed-main .instructions-step p {
   margin-top: 0.12rem;
-  font-size: 0.72rem;
   line-height: 1.4;
 }
 
@@ -422,21 +407,15 @@
   padding: 0.55rem 0.62rem;
   border-width: 1px;
   border-radius: 0.36rem;
-  font-size: 0.74rem;
 }
 
 .workspace-panel-embed-main .instructions-import-order {
   gap: 0.38rem;
   margin-top: 0.38rem;
-  font-size: 0.8rem;
 }
 
 .workspace-panel-embed-main .instructions-import-order > span:not(.instructions-import-arrow) {
   padding: 0.2rem 0.38rem;
-}
-
-.workspace-panel-embed-main .instructions-import-arrow {
-  font-size: 0.92rem;
 }
 
 .workspace-panel-embed-main .instructions-actions {
@@ -446,7 +425,6 @@
 .workspace-panel-embed-main .instructions-actions .button {
   min-height: 0;
   padding: 0.3rem 0.5rem;
-  font-size: 0.72rem;
 }
 
 @media (max-width: 760px) {

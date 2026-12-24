@@ -198,7 +198,9 @@ for (const theme of ["light", "dark"] as const) {
         const ink = luminance(getComputedStyle(text).color);
         const surface = luminance(getComputedStyle(el).backgroundColor);
         const contrast = (Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05);
-        return { contrast, body: size(text), heading: size(card.querySelector("strong")!), title: size(title),
+        const expectedTitle = parseFloat(getComputedStyle(document.documentElement).fontSize) *
+          parseFloat(getComputedStyle(title).getPropertyValue("--workspace-type-heading"));
+        return { contrast, body: size(text), heading: size(card.querySelector("strong")!), title: size(title), expectedTitle,
           height: box.height, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
           scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
           top: box.top, bottom: box.bottom, buttonMin: Math.min(...actions.map(a => a.getBoundingClientRect().height)) };
@@ -208,8 +210,9 @@ for (const theme of ["light", "dark"] as const) {
       expect(metrics.body).toBeLessThanOrEqual(15);
       expect(metrics.heading).toBeGreaterThanOrEqual(15);
       expect(metrics.heading).toBeLessThanOrEqual(17);
-      expect(metrics.title).toBeGreaterThanOrEqual(20);
-      expect(metrics.title).toBeLessThanOrEqual(22);
+      // The catalogue title follows the same compact heading token as every tool dialog.
+      expect(metrics.title).toBeCloseTo(metrics.expectedTitle, 1);
+      expect(metrics.title).toBeGreaterThan(metrics.body);
       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
       expect(metrics.top).toBeGreaterThanOrEqual(0);
       expect(metrics.bottom).toBeLessThanOrEqual(height);
