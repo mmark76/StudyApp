@@ -285,6 +285,21 @@
   max-block-size: min(65dvh, calc(100dvh - 9rem));
 }
 
+/* On desktop, keep the full Local header action group together on the
+   right. One automatic margin absorbs free space; do not split the group
+   with a second automatic margin before the menu. Preserve narrow wrapping. */
+@media (min-width: 1181px) {
+  .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header:has(.workspace-beta-header-tool-actions) .workspace-beta-dashboard-menu {
+    margin-inline-start: 0;
+  }
+  .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header:has(.workspace-beta-header-tool-actions) .workspace-beta-update-notice {
+    margin-inline-start: auto;
+  }
+  .workspace-beta-functional-shell.workspace-beta-phase-one > .workspace-beta-header:has(.workspace-beta-header-tool-actions):has(.workspace-beta-update-notice) .studyapp-header-services {
+    margin-inline-start: 0;
+  }
+}
+
 @media (max-width: 1180px) {
   .studyapp-header-services {
     position: static;
