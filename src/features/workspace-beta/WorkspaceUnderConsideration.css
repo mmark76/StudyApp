@@ -1,30 +1,85 @@
-/* Candidate labels intentionally look like ordinary text, not active tools. */
+/* Candidate labels remain ordinary text rather than active tools. */
 .studyapp-under-consideration {
   min-inline-size: 0;
   border-block-start: 1px solid var(--slate-300);
   margin: .65rem .75rem 0;
   padding: .55rem 0 .75rem;
-  font-size: var(--workspace-type-body);
   overflow-wrap: anywhere;
 }
-.studyapp-under-consideration summary {
-  margin: 0;
-  cursor: pointer;
+.studyapp-under-consideration-trigger,
+.studyapp-under-consideration-close {
+  box-sizing: border-box;
+  min-block-size: 2rem;
+  max-inline-size: 100%;
+  padding: .3rem .6rem;
+  border: 1px solid var(--slate-300);
+  border-radius: .35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: var(--workspace-type-small);
+  font-weight: var(--workspace-weight-control);
+  white-space: normal;
+  cursor: pointer;
+}
+.studyapp-under-consideration-trigger:hover,
+.studyapp-under-consideration-close:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.studyapp-under-consideration-trigger:focus-visible,
+.studyapp-under-consideration-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.studyapp-under-consideration-dialog {
+  box-sizing: border-box;
+  inline-size: min(27rem, 432px, calc(100vw - 1rem));
+  max-block-size: min(82dvh, calc(100dvh - 1rem));
+  padding: 0;
+  border: 1px solid var(--slate-300);
+  border-radius: .65rem;
+  background: var(--input-background);
+  color: var(--navy-900);
+  font: inherit;
+  font-size: var(--workspace-type-body);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.studyapp-under-consideration-dialog::backdrop {
+  background: rgb(0 0 0 / .36);
+}
+.studyapp-under-consideration-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding: .65rem .8rem;
+  border-block-end: 1px solid var(--slate-300);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--input-background);
+}
+.studyapp-under-consideration-dialog h3 {
+  margin: 0;
+  font-size: var(--workspace-type-heading);
   font-weight: var(--workspace-weight-heading);
 }
-.studyapp-under-consideration summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+.studyapp-under-consideration-dialog ul {
+  margin: 0;
+  padding: .6rem .9rem .75rem 1.8rem;
 }
-.studyapp-under-consideration ul {
-  margin: .35rem 0 0;
-  padding-inline-start: 1.15rem;
-}
-.studyapp-under-consideration li {
+.studyapp-under-consideration-dialog li {
   margin-block: .2rem;
   padding: .06rem 0;
   line-height: 1.45;
   cursor: default;
   text-decoration: none;
+}
+@media (max-width: 760px) {
+  .studyapp-under-consideration-trigger,
+  .studyapp-under-consideration-close {
+    min-block-size: 44px;
+  }
 }
