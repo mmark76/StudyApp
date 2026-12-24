@@ -2,7 +2,9 @@
 import ctypes
 import http.client
 import json
+import io
 import re
+import select
 from ctypes import wintypes
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import shutil
 import socket
 import subprocess
 from threading import Event, RLock, Thread
+from time import monotonic
 from uuid import uuid4
 
 PORT = 11435
@@ -102,6 +105,50 @@ def pull_name(value):
     return value
 
 
+class _PullRead(io.RawIOBase):
+    """Cancellable buffered HTTP reader, including on Winsock.
+
+    An HTTP/1.0 or Connection: close response can release HTTPConnection's
+    socket while its response file still owns the transport. Keep a duplicate
+    and check cancellation explicitly instead of assuming shutdown interrupts
+    a blocked buffered read on every OS.
+    """
+    def __init__(self, sock, cancelled):
+        super().__init__()
+        self.sock = sock.dup()
+        self.sock.settimeout(1)
+        self.cancelled = cancelled
+
+    def readable(self):
+        return True
+
+    def readinto(self, target):
+        deadline = monotonic() + 180
+        while not self.cancelled.is_set():
+            if monotonic() >= deadline:
+                raise TimeoutError("Model download made no progress.")
+            if not select.select([self.sock], [], [], .25)[0]:
+                continue
+            try:
+                return self.sock.recv_into(target)
+            except (socket.timeout, BlockingIOError):
+                continue
+        raise OSError("Model download cancelled.")
+
+    def close(self):
+        if not self.closed:
+            self.sock.close()
+        super().close()
+
+
+class _PullResponseSocket:
+    def __init__(self, sock, cancelled):
+        self.sock, self.cancelled = sock, cancelled
+
+    def makefile(self, _mode):
+        return io.BufferedReader(_PullRead(self.sock, self.cancelled))
+
+
 class ModelPull:
     """One user-approved pull on a verified, already connected local socket."""
     def __init__(self, model, connection):
@@ -143,6 +190,8 @@ class ModelPull:
                 return
             # This socket was connected to the StudyApp-owned listener under
             # the runner lock. No redirects, retries, shell or registry input.
+            self.connection.response_class = lambda sock, **kwargs: http.client.HTTPResponse(
+                _PullResponseSocket(sock, self.cancelled), **kwargs)
             self.connection.request("POST", "/api/pull", json.dumps({"model": self.model, "stream": True, "insecure": False}),
                                     {"Content-Type": "application/json"})
             response = self.connection.getresponse()
