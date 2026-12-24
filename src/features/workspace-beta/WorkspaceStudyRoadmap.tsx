@@ -88,6 +88,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = roadmapExcerpts(chunks).map((chunk) => ({
@@ -105,7 +107,6 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
-      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const result = provider === "chatgpt" || directApi
         ? await generateChatGptPlanRoadmap(passages, language, model, controller.signal, directApi)

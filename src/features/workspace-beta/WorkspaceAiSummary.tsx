@@ -67,6 +67,8 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     setCancelled(false);
     let extracted = false;
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       if (directPdf) {
         if (!connectionId) {
           setError(text("Reconnect ChatGPT before sending a PDF. No file was sent.",
@@ -94,7 +96,6 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           setMessage(text("Cancelled. No PDF was sent.", "Ακυρώθηκε. Δεν στάλθηκε PDF."));
           return;
         }
-        await output.prepare(controller.signal);
         controller.signal.throwIfAborted();
         const data = await originalPdfBase64(file, controller.signal);
         controller.signal.throwIfAborted();
@@ -125,8 +126,6 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       }
       extracted = true;
       if (local) {
-        await output.prepare(controller.signal);
-        controller.signal.throwIfAborted();
         const generated = await generateLocalCompleteSummary(job,
           (request) => summarizeOllamaDocumentParts({ ...request, model, language }, controller.signal),
           report, controller.signal);
@@ -149,7 +148,6 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
-      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const generated = await generateCompleteSummary(job, async (phase, parts) =>
         (await summarizeCompleteDocumentParts(phase, parts, model, controller.signal, directApi)).answer,

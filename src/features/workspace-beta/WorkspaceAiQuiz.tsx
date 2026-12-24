@@ -43,6 +43,8 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     setMessage("");
     setError("");
     try {
+      await output.prepare(controller.signal);
+      controller.signal.throwIfAborted();
       const fileTitle = file.name.trim().slice(0, 240);
       const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
       const passages: LocalPdfExcerpt[] = sampleQuizExcerpts(chunks).map((chunk) => ({
@@ -59,7 +61,6 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
-      await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
       const result = provider === "chatgpt" || directApi
         ? await generateChatGptPlanQuiz(passages, language, model, controller.signal, directApi)
