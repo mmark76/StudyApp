@@ -1,10 +1,11 @@
 import unittest
 import http.client
+import json
 from contextlib import closing
 import threading
 from unittest.mock import Mock, patch
 
-from browser_session import BrowserSession
+from browser_session import BrowserSession, LEAVE_GRACE_SECONDS
 import server
 
 
@@ -17,34 +18,49 @@ class BrowserSessionTests(unittest.TestCase):
     def expire(self):
         self.expired += 1
 
-    def test_leave_expires_after_grace_and_only_once(self):
-        self.session.heartbeat()
-        self.session.leave()
-        self.now = 4.9
+    def test_initial_server_and_idle_tab_never_expire(self):
+        self.now = 24 * 60 * 60
         self.assertFalse(self.session.check())
-        self.now = 5
+        self.session.heartbeat("one")
+        self.now += 7 * 24 * 60 * 60
+        self.assertFalse(self.session.check())
+        self.assertEqual(self.expired, 0)
+
+    def test_last_tab_close_expires_after_grace_and_only_once(self):
+        self.session.heartbeat("one")
+        self.session.leave("one")
+        self.now = LEAVE_GRACE_SECONDS - 0.1
+        self.assertFalse(self.session.check())
+        self.now = LEAVE_GRACE_SECONDS
         self.assertTrue(self.session.check())
         self.assertFalse(self.session.check())
-        self.assertFalse(self.session.heartbeat())
+        self.assertFalse(self.session.heartbeat("one"))
         self.assertEqual(self.expired, 1)
 
-    def test_refresh_heartbeat_cancels_pending_leave(self):
-        self.session.leave()
-        self.now = 4
-        self.assertTrue(self.session.heartbeat())
-        self.now = 5
+    def test_refresh_or_new_tab_cancels_pending_leave(self):
+        self.session.heartbeat("old")
+        self.session.leave("old")
+        self.now = LEAVE_GRACE_SECONDS - 1
+        self.assertTrue(self.session.heartbeat("new"))
+        self.now += 24 * 60 * 60
         self.assertFalse(self.session.check())
-        self.now = 94
+
+    def test_closing_one_tab_cannot_stop_another_and_unknown_leave_is_ignored(self):
+        self.session.heartbeat("one")
+        self.session.heartbeat("two")
+        self.session.leave("one")
+        self.session.leave("unknown")
+        self.now = LEAVE_GRACE_SECONDS + 1
+        self.assertFalse(self.session.check())
+        self.session.leave("two")
+        self.session.leave("two")
+        self.now += LEAVE_GRACE_SECONDS
         self.assertTrue(self.session.check())
 
-    def test_missing_tab_or_crash_expires_without_leave(self):
-        self.assertTrue(self.session.heartbeat())
-        self.now = 90
-        self.assertTrue(self.session.check())
-
-    def test_server_without_initial_tab_expires(self):
-        self.now = 120
-        self.assertTrue(self.session.check())
+    def test_unknown_leave_does_not_stop_server_before_any_tab(self):
+        self.session.leave("unknown")
+        self.now = 24 * 60 * 60
+        self.assertFalse(self.session.check())
 
     def test_stop_server_checks_origin_and_preserves_chatgpt_authorization(self):
         connection = Mock()
@@ -93,17 +109,32 @@ class BrowserSessionTests(unittest.TestCase):
             thread.start()
             try:
                 with patch.object(server, "PORT", port):
-                    def send(origin, state):
+                    def send(origin, state, tab_id=None):
                         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
-                        connection.request("POST", "/api/local-session", body='{"state":"' + state + '"}', headers={"Origin": origin, "Content-Type": "application/json"})
+                        body = {"state": state}
+                        if tab_id is not None:
+                            body["tabId"] = tab_id
+                        connection.request("POST", "/api/local-session", body=json.dumps(body), headers={"Origin": origin, "Content-Type": "application/json"})
                         response = connection.getresponse()
                         response.read()
                         connection.close()
                         return response.status
-                    self.assertEqual(send("https://example.org", "leave"), 403)
-                    self.assertEqual(send(f"http://127.0.0.1:{port}", "active"), 200)
-                    self.assertEqual(send(f"http://127.0.0.1:{port}", "leave"), 200)
-                    now[0] = 5
+                    origin = f"http://127.0.0.1:{port}"
+                    first = "11111111-1111-4111-8111-111111111111"
+                    second = "22222222-2222-4222-8222-222222222222"
+                    self.assertEqual(send("https://example.org", "leave", first), 403)
+                    self.assertEqual(send(origin, "active", "bad"), 400)
+                    self.assertEqual(send(origin, "active", first), 200)
+                    self.assertEqual(send(origin, "active", second), 200)
+                    self.assertEqual(send(origin, "leave"), 200)  # legacy UI cannot shut down
+                    now[0] = 24 * 60 * 60
+                    self.assertFalse(local_server.browser_session.check())
+                    self.assertTrue(thread.is_alive())
+                    self.assertEqual(send(origin, "leave", first), 200)
+                    now[0] += LEAVE_GRACE_SECONDS + 1
+                    self.assertFalse(local_server.browser_session.check())
+                    self.assertEqual(send(origin, "leave", second), 200)
+                    now[0] += LEAVE_GRACE_SECONDS
                     self.assertTrue(local_server.browser_session.check())
                     thread.join(2)
                     self.assertFalse(thread.is_alive())
