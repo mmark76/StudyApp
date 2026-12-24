@@ -207,6 +207,66 @@ internal static class Setup
         return target;
     }
 
+    private static string Digest(Stream stream)
+    {
+        using (SHA256 hasher = SHA256.Create())
+            return BitConverter.ToString(hasher.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static bool ReviewedFile(ZipArchive archive, string root, string relative)
+    {
+        string actual = Path.Combine(root, relative);
+        RequireNormalFile(actual);
+        ZipArchiveEntry entry = archive.GetEntry(Package + "/" + relative.Replace('\\', '/'));
+        if (entry == null) return false;
+        using (Stream expected = entry.Open())
+        using (Stream installed = File.OpenRead(actual))
+            return Digest(expected) == Digest(installed);
+    }
+
+    // Existing managed updates deliberately retain the original desktop/BAT
+    // entry point. Never replace a BAT while CMD may still be executing it.
+    // The separately invoked, version-matched Setup can instead redirect the
+    // standard desktop shortcut to the exact reviewed active launcher.
+    private static string ReviewedActiveApp(string root)
+    {
+        string versions = Path.Combine(root, ".studyapp-versions");
+        string marker = Path.Combine(versions, "active");
+        if (!Attributes(marker).HasValue) return root; // First-install/recovery.
+        RequireNormalDirectory(versions);
+        RequireNormalFile(marker);
+        if (new FileInfo(marker).Length > 64) throw new IOException("Invalid managed version marker.");
+        string tag = File.ReadAllText(marker, Encoding.ASCII).Trim();
+        if (!Regex.IsMatch(tag, @"\Av(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\z"))
+            throw new IOException("Invalid managed version marker.");
+        string active = Path.Combine(versions, tag);
+        RequireNormalDirectory(active);
+        RequireNormalDirectory(Path.Combine(active, "local-companion"));
+        RequireNormalDirectory(Path.Combine(active, "dist"));
+        using (Stream stream = Resource("studyapp.payload"))
+        {
+            VerifyPayload(stream);
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                foreach (string file in new [] { Launcher, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
+                    if (!ReviewedFile(archive, active, file))
+                        throw new IOException(Text("Use the verified Setup EXE matching the installed active StudyApp version. Nothing was changed.",
+                            "Χρησιμοποίησε το επαληθευμένο Setup της ενεργής έκδοσης StudyApp. Δεν άλλαξε τίποτα."));
+                // Exact historical reviewed Windows release BAT bytes only
+                // (v1.7.3–1.7.8, v1.7.9–1.7.23), or this same verified Setup.
+                string oldDigest;
+                using (Stream oldLauncher = File.OpenRead(Path.Combine(root, Launcher)))
+                    oldDigest = Digest(oldLauncher);
+                if (oldDigest != "9bee34ccd9b36d39cbdb53656c6b7ba3e8ab91d4dd15e17eee7a6b84c2e862d7" &&
+                    oldDigest != "20643d844de5d58d8f54e4aace7aa23dc48185b2c6b42fd652c68e892a854ab1" &&
+                    !ReviewedFile(archive, root, Launcher))
+                    throw new IOException(Text("The original launcher differs from reviewed release files. Its shortcut was not changed.",
+                        "Ο αρχικός εκκινητής διαφέρει από τα επαληθευμένα αρχεία. Η συντόμευση δεν άλλαξε."));
+            }
+        }
+        return active;
+    }
+
     // Use the built-in Windows Shell shortcut mechanism, not a copied launcher
     // or a new installation. The installed launcher stays at its stable path.
     private static object ComCall(object instance, string name, BindingFlags flags, params object[] args)
@@ -233,7 +293,7 @@ internal static class Setup
         finally { ReleaseCom(shortcut); }
     }
 
-    private static void CreateDesktopShortcut(string target, string desktop)
+    private static void CreateDesktopShortcut(string target, string desktop, string priorTarget = null)
     {
         if (String.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
             throw new IOException(Text("The Windows desktop folder is unavailable.", "Ο φάκελος επιφάνειας εργασίας δεν είναι διαθέσιμος."));
@@ -245,6 +305,8 @@ internal static class Setup
         object shell = null;
         object shortcut = null;
         bool createdTemp = false;
+        bool replacePrior = false;
+        string prior = Path.Combine(stage, "previous StudyApp.lnk");
         try
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
@@ -253,7 +315,9 @@ internal static class Setup
             if (Attributes(destination).HasValue)
             {
                 if (SameShortcut(shell, destination, launcher, target)) return;
-                throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
+                replacePrior = priorTarget != null && SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget);
+                if (!replacePrior)
+                    throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
             }
             if (Attributes(stage).HasValue) throw new IOException("Shortcut staging directory exists.");
             Directory.CreateDirectory(stage);
@@ -268,7 +332,31 @@ internal static class Setup
             shortcut = null;
             if (!SameShortcut(shell, temp, launcher, target))
                 throw new IOException("Windows did not save the requested shortcut.");
-            File.Move(temp, destination); // Never replace a competing desktop file.
+            if (replacePrior)
+            {
+                // Rename the recognized old link into our staging folder first,
+                // never overwrite a desktop file. If a collision appears, keep
+                // the original link safely rather than replace the new occupant.
+                if (!SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget))
+                    throw new IOException("The shortcut changed before repair.");
+                File.Move(destination, prior);
+                try
+                {
+                    if (!SameShortcut(shell, prior, Path.Combine(priorTarget, Launcher), priorTarget))
+                        throw new IOException("The shortcut changed before repair.");
+                    File.Move(temp, destination);
+                    File.Delete(prior);
+                }
+                catch
+                {
+                    if (File.Exists(prior) && !Attributes(destination).HasValue)
+                        File.Move(prior, destination);
+                    if (File.Exists(prior))
+                        throw new IOException("The prior shortcut was preserved at: " + prior);
+                    throw;
+                }
+            }
+            else File.Move(temp, destination); // Never replace a competing desktop file.
         }
         finally
         {
@@ -278,7 +366,7 @@ internal static class Setup
             {
                 RequireNormalDirectory(stage);
                 if (File.Exists(temp)) File.Delete(temp);
-                Directory.Delete(stage, false);
+                if (!File.Exists(prior)) Directory.Delete(stage, false);
             }
         }
     }
@@ -350,12 +438,14 @@ internal static class Setup
             install.SetBounds(346, 405, 118, 34);
             Button cancel = new Button { Text = Text("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel };
             cancel.SetBounds(472, 405, 124, 34);
-            Button existingShortcut = new Button { Text = Text("Create shortcut for existing StudyApp", "Συντόμευση υπάρχοντος StudyApp") };
+            Button existingShortcut = new Button { Text = Text("Create / repair shortcut for existing StudyApp", "Δημιουργία / επιδιόρθωση συντόμευσης StudyApp") };
             existingShortcut.SetBounds(24, 350, 572, 34);
             existingShortcut.Click += delegate {
                 try
                 {
-                    CreateDesktopShortcut(ExistingApp(path.Text.Trim()), DesktopFolder());
+                    string original = ExistingApp(path.Text.Trim());
+                    string active = ReviewedActiveApp(original);
+                    CreateDesktopShortcut(active, DesktopFolder(), active == original ? null : original);
                     MessageBox.Show(form, Text("StudyApp shortcut is ready on your desktop.", "Η συντόμευση StudyApp είναι έτοιμη στην επιφάνεια εργασίας."),
                         Text("StudyApp", "StudyApp"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -410,6 +500,13 @@ internal static class Setup
             if (args.Length == 3 && args[0] == "--verify-install-shortcut")
             {
                 CreateDesktopShortcut(Install(args[1]), args[2]); return 0;
+            }
+            if (args.Length == 3 && args[0] == "--verify-repair-shortcut")
+            {
+                string original = ExistingApp(args[1]);
+                string active = ReviewedActiveApp(original);
+                CreateDesktopShortcut(active, args[2], active == original ? null : original);
+                return 0;
             }
             if (args.Length == 3 && args[0] == "--verify-shortcut")
             {

@@ -28,7 +28,12 @@ Neither Git nor Node.js is needed. Ollama and LM Studio are optional. The applic
 with an eligible ChatGPT account; the refresh token is encrypted with Windows
 DPAPI and can be read only by that Windows user.
 
-The existing in-app updater is unchanged. If it cannot access the private
+The existing in-app updater is unchanged. For an existing managed installation,
+use the verified Setup matching the active release and its **Create / repair
+shortcut for existing StudyApp** action to redirect the recognized desktop
+shortcut to the reviewed new launcher without reinstalling. The old App-root
+BAT remains intact; the Easy Start BAT is in App/.studyapp-versions/<active tag>/.
+The installer refuses modified or unrecognized launchers and unrelated links. If it cannot access the private
 release metadata, use the authorized GitHub release and retain the previous
 installation until the replacement is checked. Setup is first-install only:
 it does not replace an existing App folder. There is no automatic uninstaller;

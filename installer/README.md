@@ -33,9 +33,17 @@ is a distribution boundary, not a way to make running code secret.
 - Setup creates **StudyApp** on the current Windows user's Desktop, pointing to
   the existing installed start batch file. Open that shortcut to start StudyApp,
   or explicitly opt in to starting it after installation. If the shortcut is
-  missing, choose the installation's parent in Setup and use **Create shortcut
-  for existing StudyApp** without reinstalling. An unrelated shortcut of the same
-  name is not replaced; the batch file remains available. Keep the guarded stop file.
+  missing, choose the installation's parent in Setup and use **Create / repair shortcut
+  for existing StudyApp** without reinstalling. For an
+  existing managed update, obtain the verified Setup EXE matching the **active
+  version** and select that button. It verifies the active Easy Start files
+  against its embedded reviewed payload and recognizes exact standard legacy
+  launcher bytes before redirecting the existing standard desktop shortcut.
+  The original root BAT remains untouched (it may still be executing).
+  The updated BATs can also be found in App/.studyapp-versions/<active tag>/.
+  Unrecognized or customized launchers and unrelated shortcuts are not changed.
+  Ordinary Update does not silently alter desktop shortcuts or replace the
+  original running BAT. Keep the guarded stop file.
 - Setup refuses an existing App folder, even if it is incomplete. It does not
   upgrade, overwrite or uninstall it. A new stage is extracted only from the
   embedded verified archive and moved into place without overwriting existing
