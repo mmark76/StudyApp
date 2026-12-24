@@ -228,6 +228,29 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     local_stream.serve(self, run_id, path.split("/")[3], body)
                 return
+            if path == "/api/local-start/configure":
+                if (os.name != "nt" or self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "Windows Start setup requires StudyApp Local."}, HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json(256)
+                if body != {"confirmed": True} or body["confirmed"] is not True:
+                    self._json({"error": "Confirm opening the Start configuration."}, HTTPStatus.BAD_REQUEST)
+                    return
+                script = ROOT / "local-companion/start_launcher.py"
+                if not script.is_file():
+                    self._json({"error": "Start configuration is unavailable. Use the verified Windows package."}, HTTPStatus.SERVICE_UNAVAILABLE)
+                    return
+                try:
+                    python = Path(sys.executable)
+                    pythonw = python.with_name("pythonw.exe")
+                    subprocess.Popen([str(pythonw if pythonw.is_file() else python), str(script), "--configure"], cwd=ROOT)
+                except OSError:
+                    self._json({"error": "Could not open Start configuration. Run Configure StudyApp Start.bat."}, HTTPStatus.SERVICE_UNAVAILABLE)
+                    return
+                self._json({"requested": True})
+                return
             if path.startswith("/api/openai-api/"):
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"

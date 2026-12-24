@@ -173,3 +173,33 @@ test("Local runner status is independent, refreshes safely and does not change t
   expect(requests.some(r => r.provider === "lm-studio")).toBeTruthy();
   expect(requests.every(r => r.method === "POST" && JSON.stringify(r.body) === "{}")).toBeTruthy();
 });
+
+test("optional native launcher exposes Start only on unconfirmed Local and configures only on explicit click", async ({ page }) => {
+  let confirmed = true;
+  let setups = 0;
+  await page.route("**/api/chatgpt-plan/connection", route => confirmed
+    ? route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false } })
+    : route.abort());
+  await page.route("**/api/local-start/configure", route => {
+    setups++;
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ confirmed: true });
+    return route.fulfill({ json: { requested: true } });
+  });
+  await page.goto("/#/workspace-beta");
+  await openConnections(page);
+  await page.getByRole("button", { name: "Local Server · On" }).click();
+  const server = page.getByRole("region", { name: "Local Server", exact: true });
+  await expect(server.getByRole("link", { name: "Start server", exact: true })).toHaveCount(0);
+  expect(setups).toBe(0);
+  await server.getByRole("button", { name: "Configure Start launcher" }).click();
+  await expect(server.getByText("Confirm in the Windows setup window.")).toBeVisible();
+  expect(setups).toBe(1);
+  confirmed = false;
+  await expect(page.getByRole("button", { name: "Local Server · Unconfirmed" })).toBeVisible();
+  const launch = server.getByRole("link", { name: "Start server", exact: true });
+  await expect(launch).toHaveAttribute("href", "studyapp-start://start");
+  await expect(server.getByText(/Start StudyApp Local.bat/)).toBeVisible();
+  await expect(server.getByRole("button", { name: "Configure Start launcher" })).toHaveCount(0);
+  expect(setups).toBe(1);
+});
