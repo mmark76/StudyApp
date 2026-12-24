@@ -79,3 +79,14 @@ webTest("Web Workspace never shows a Windows Local update notice", async ({ page
   await response;
   await expect(page.getByRole("button", { name: /Update available/ })).toHaveCount(0);
 });
+
+
+test("Local uses only the versioned update notice even if a PWA refresh is announced", async ({ page }) => {
+  await page.route(latestApi, route => route.fulfill({ json: release(newer) }));
+  await page.goto("/#/workspace-beta");
+  const notice = page.getByRole("button", { name: `Update available · ${newer}` });
+  await expect(notice).toBeVisible();
+  await page.evaluate(() => window.__STUDYAPP_E2E_PWA_UPDATE__?.show("success"));
+  await expect(page.locator(".pwa-update-toast")).toHaveCount(0);
+  await expect(notice).toBeVisible();
+});

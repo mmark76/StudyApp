@@ -20,8 +20,9 @@ COMPANION = {
     "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
     "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 }
-OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py"}
+OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
+OPTIONAL_TOP = {"Configure StudyApp Start.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
              ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
 FORBIDDEN = {"node_modules", "src", "test", "tests", "__pycache__", "credentials", "secrets"}
@@ -57,7 +58,7 @@ def verify_windows_zip(path, tag, reviewed_sha):
             child = parts[1:]
             if not child:
                 require(entry.is_dir(), "Unexpected root file")
-            elif child[0] in TOP:
+            elif child[0] in TOP | OPTIONAL_TOP:
                 require(len(child) == 1 and not entry.is_dir(), "Unexpected top-level entry")
             elif child[0] == "local-companion":
                 require((len(child) == 1 and entry.is_dir()) or (len(child) == 2 and not entry.is_dir() and child[1] in COMPANION | OPTIONAL_COMPANION), "Non-runtime companion entry")
@@ -71,6 +72,7 @@ def verify_windows_zip(path, tag, reviewed_sha):
         required |= {f"{ROOT}/local-companion/{name}" for name in COMPANION}
         required.add(f"{ROOT}/dist/index.html")
         require(required <= files, "Incomplete runtime package")
+        require((f"{ROOT}/Configure StudyApp Start.bat" in files) == (f"{ROOT}/local-companion/start_launcher.py" in files), "Incomplete optional Start launcher")
         with archive.open(f"{ROOT}/RELEASE.txt") as stream:
             fields = dict(line.split("=", 1) for line in stream.read(1024).decode("utf-8").splitlines() if "=" in line)
         require(fields.get("product") == "StudyApp Local Windows" and

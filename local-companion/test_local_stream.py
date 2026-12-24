@@ -150,3 +150,37 @@ class StreamingTests(unittest.TestCase):
                     result = stream.prepare(stream.Run(), runner, body)
                     search.assert_called_once_with("public query", provider)
                     self.assertEqual(result["sources"][0]["id"], 1)
+
+    def test_stream_transport_invalid_data_and_http_rejection_are_distinct(self):
+        for raw, expected in ((b'not-json-secret\n', "invalid streaming data"),
+                              (b'\xff\n', "invalid streaming data")):
+            run, connection = self.response(raw)
+            with self.subTest(raw=raw), patch.object(stream.http.client, "HTTPConnection", return_value=connection):
+                with self.assertRaises(stream.StreamFailure) as error:
+                    stream.stream_reply(run, "ollama", 11435, "/api/chat", {})
+                self.assertIn(expected, str(error.exception))
+                self.assertNotIn("secret", str(error.exception))
+        run, connection = self.response(b"")
+        connection.getresponse.return_value.readline = Mock(side_effect=ConnectionResetError("private-path-secret"))
+        with patch.object(stream.http.client, "HTTPConnection", return_value=connection):
+            with self.assertRaises(stream.StreamFailure) as error:
+                stream.stream_reply(run, "ollama", 11435, "/api/chat", {})
+            self.assertIn("connection was interrupted", str(error.exception))
+            self.assertNotIn("private-path-secret", str(error.exception))
+        run, connection = self.response(b"")
+        connection.getresponse.return_value.status = 500
+        with patch.object(stream.http.client, "HTTPConnection", return_value=connection):
+            with self.assertRaises(stream.StreamFailure) as error:
+                stream.stream_reply(run, "ollama", 11435, "/api/chat", {})
+            self.assertIn("HTTP 500", str(error.exception))
+
+    def test_unexpected_error_identifies_stage_without_raw_details(self):
+        for stage, message in (("web", "web search results"), ("inference", "Ollama response")):
+            run = stream.Run()
+            run.stage = stage
+            with patch.object(stream, "prepare", side_effect=RuntimeError("secret key or private path")):
+                stream.work("1" * 32, run, "ollama", {})
+            event = run.events.get_nowait()
+            self.assertEqual(event["type"], "error")
+            self.assertIn(message, event["message"])
+            self.assertNotIn("secret", event["message"])

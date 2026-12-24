@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { checkLocalUpdate, installLocalUpdate } from "./localUpdates";
+import { retireLocalPwaWorker } from "../../app/localPwaRetirement";
 
 export function LocalUpdateSettings() {
   const { text } = useLanguage();
@@ -28,6 +29,7 @@ export function LocalUpdateSettings() {
     setState("installing");
     try {
       await installLocalUpdate(updateTag, controller.signal);
+      await retireLocalPwaWorker();
       window.top?.location.reload();
     } catch {
       setState("installError");

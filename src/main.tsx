@@ -5,6 +5,8 @@ import { App } from "./app/App";
 import { initializeAnalytics } from "./features/analytics/analyticsConsent";
 import { enforceSecureTransport } from "./app/secureTransport";
 import { startLocalBrowserSession } from "./infrastructure/local-companion/browserSession";
+import { isStudyAppLocalEdition } from "./infrastructure/local-companion/localCompanionClient";
+import { retireLocalPwaWorker } from "./app/localPwaRetirement";
 import {
   announcePwaUpdate,
   setPwaUpdateHandler,
@@ -38,17 +40,23 @@ if (!enforceSecureTransport()) {
   startLocalBrowserSession();
   initializeAnalytics();
 
-  const updateServiceWorker = registerSW({
-    immediate: true,
-    onNeedRefresh() {
-      announcePwaUpdate();
-    },
-    onRegisteredSW(_scriptUrl, registration) {
-      void registration?.update();
-    },
-  });
+  if (isStudyAppLocalEdition()) {
+    // The Local companion serves the installed release. Do not register a
+    // second updater or let its old cache mask the installed version.
+    if (window.top === window) void retireLocalPwaWorker();
+  } else {
+    const updateServiceWorker = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        announcePwaUpdate();
+      },
+      onRegisteredSW(_scriptUrl, registration) {
+        void registration?.update();
+      },
+    });
 
-  setPwaUpdateHandler(() => updateServiceWorker(true));
+    setPwaUpdateHandler(() => updateServiceWorker(true));
+  }
 
   const root = document.getElementById("root");
   if (!root) throw new Error("Application root was not found");

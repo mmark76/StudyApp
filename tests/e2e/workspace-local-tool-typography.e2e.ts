@@ -51,6 +51,16 @@ async function expectModalHeading(dialog: Locator) {
   expect(close.actual).toBeCloseTo(close.body, 1);
 }
 
+async function expectCompactPopup(dialog: Locator, width: number) {
+  const box = (await dialog.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(Math.min(width, 640) + 1);
+  expect(box.height).toBeLessThanOrEqual(900 * .82 + 1);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(dialog.locator(".workspace-beta-tool-heading button")).toBeInViewport();
+}
+
 async function localWorkspace(page: Page, model = false) {
   await page.route("https://api.github.com/**", route => route.abort());
   await page.route("**/api/local-session", route => route.fulfill({ json: { ok: true } }));
@@ -98,7 +108,9 @@ for (const [language, theme, width] of [["en", "dark", 1440], ["el", "light", 39
       await tool.click();
       const dialog = page.getByRole("dialog", { name: title, exact: true });
       await expectModalHeading(dialog);
+      await expectCompactPopup(dialog, width);
       await dialog.getByRole("button", { name: ai, exact: true }).click();
+      await expectCompactPopup(dialog, width);
       const source = dialog.locator("p:visible").filter({ hasText: "typography.txt" });
       await expectBody(source);
       await expect(dialog.locator("p:visible").first()).toBeVisible();
@@ -153,6 +165,7 @@ for (const [language, theme, width] of [["en", "dark", 1440], ["el", "light", 39
     await page.getByRole("button", { name: pluginTitle, exact: true }).click();
     const pluginDialog = page.getByRole("dialog", { name: pluginTitle, exact: true });
     await expectModalHeading(pluginDialog);
+    await expectCompactPopup(pluginDialog, width);
     await expectCompact(pluginDialog.locator("p:visible").first());
     await pluginDialog.getByRole("button", { name: close, exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
