@@ -13,14 +13,14 @@ TAG = re.compile(r"v(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9
 SHA = re.compile(r"[0-9a-f]{40}")
 ROOT = "StudyApp-Local-Windows"
 COMPANION = {
-    "README.md", "browser_session.py", "credential_vault.py", "openai_connection.py", "openai_direct.py",
+    "README.md", "browser_session.py", "credential_vault.py", "openai_connection.py",
     "requirements-chatgpt-plan.txt", "server.py", "writer_plugin.py", "local_update.py",
     "launch_managed.py", "local_model.py", "studyapp_ollama.py", "studyapp_lm_study.py",
     "install-studyapp-local-launcher.ps1", "setup-chatgpt-connection.ps1",
     "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
     "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 }
-OPTIONAL_COMPANION = {"chat_history.py", "legacy_cleanup.py", "managed_ollama.py"}
+OPTIONAL_COMPANION = {"openai_direct.py", "chat_history.py", "legacy_cleanup.py", "managed_ollama.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
              ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
