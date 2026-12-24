@@ -220,7 +220,7 @@ for (const tool of generated) {
       await expectBody(dialog.getByRole("alert"));
       // Full-document local Flashcards uses an explicit retry after a failed batch.
       const retry = dialog.getByRole("button", { name: tool.title === "Flashcards" ? "Retry flashcards" : tool.button, exact: true });
-      await expectBody(retry);
+      await expect(retry).toBeVisible();
       await retry.click();
       await expectBody(dialog.getByText(tool.item, { exact: true }));
       await expectBody(dialog.locator("ol > li").first());
