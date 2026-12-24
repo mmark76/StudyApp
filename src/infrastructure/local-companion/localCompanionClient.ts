@@ -619,6 +619,30 @@ export async function managedOllamaAction(action: "status" | "start" | "stop", r
 }
 
 
+export type OllamaPullState = { state: "idle" } | {
+  state: "running" | "cancelling" | "completed" | "cancelled" | "failed";
+  runId: string; model: string; phase: "preparing" | "downloading" | "verifying" | "finalizing" | "finished";
+  completed: number | null; total: number | null;
+};
+
+export async function ollamaPullAction(action: "status" | "start" | "cancel", modelOrId?: string): Promise<OllamaPullState> {
+  const result = await localPost(`/api/local-model/ollama/pull/${action}`, action === "start"
+    ? { model: modelOrId, confirmed: true } : action === "cancel" ? { runId: modelOrId } : {}, AbortSignal.timeout(10_000));
+  if (result.state === "idle") return { state: "idle" };
+  const states = ["running", "cancelling", "completed", "cancelled", "failed"] as const;
+  const phases = ["preparing", "downloading", "verifying", "finalizing", "finished"] as const;
+  if (!states.includes(result.state as typeof states[number]) || !phases.includes(result.phase as typeof phases[number])
+      || typeof result.runId !== "string" || !/^[a-f0-9]{32}$/u.test(result.runId) || typeof result.model !== "string") {
+    throw new LocalCompanionError("Invalid Ollama model download status.");
+  }
+  const bytes = typeof result.completed === "number" && typeof result.total === "number" &&
+    Number.isSafeInteger(result.completed) && Number.isSafeInteger(result.total) &&
+    result.completed >= 0 && result.total > 0 && result.completed <= result.total;
+  return { state: result.state as typeof states[number], phase: result.phase as typeof phases[number],
+    runId: result.runId, model: result.model, completed: bytes ? result.completed as number : null,
+    total: bytes ? result.total as number : null };
+}
+
 // This route is specific to local Talk Bar turns. Dedicated study tools and
 // ChatGPT continue using their existing complete-response routes.
 export async function streamLocalTalk(

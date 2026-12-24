@@ -65,3 +65,49 @@ class ManagedOllamaTest(unittest.TestCase):
             if worker.poll() is None:
                 worker.kill()
                 worker.wait(timeout=5)
+
+
+class ModelPullTest(unittest.TestCase):
+    def test_only_plain_library_local_names(self):
+        for name in ("qwen3:8b", "gemma3", "llama3.2"):
+            self.assertEqual(module.pull_name(name), name)
+        for name in ("https://evil/model", "evil/model", "qwen3:cloud", "qwen3:8b-cloud",
+                     "qwen3:CLOUD-large", "../qwen3", "qwen3;whoami", "qwen3\n", ""):
+            with self.assertRaises(module.RunnerError):
+                module.pull_name(name)
+
+    def test_external_runner_cannot_download(self):
+        runner = module.Runner(Mock(return_value=True))
+        with patch.object(module.os, "name", "nt"), patch.object(module, "listener_pid", return_value=915), \
+                patch.object(module.http.client, "HTTPConnection") as request:
+            with self.assertRaises(module.RunnerError):
+                runner.pull_start("qwen3:8b")
+            request.assert_not_called()
+
+    def test_real_progress_and_explicit_success_not_eof(self):
+        for lines, expected in ((
+                [b'{"status":"pulling layer","completed":25,"total":100}\n',
+                 b'{"status":"success"}\n'], "completed"),
+                ([b'{"status":"pulling layer","completed":25,"total":100}\n', b''], "failed"),
+                ([b'{"error":"untrusted secret"}\n'], "failed")):
+            connection = Mock()
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.readline.side_effect = lines
+            pull = module.ModelPull("qwen3:8b", connection)
+            pull.run()
+            self.assertEqual(pull.snapshot()["state"], expected)
+            self.assertNotIn("untrusted", str(pull.snapshot()))
+            self.assertEqual(connection.request.call_args.args[:2], ("POST", "/api/pull"))
+            self.assertEqual(module.json.loads(connection.request.call_args.args[2]),
+                             {"model": "qwen3:8b", "stream": True})
+            connection.close.assert_called_once()
+
+    def test_cancel_shuts_down_only_pull_socket(self):
+        connection = Mock()
+        pull = module.ModelPull("qwen3:8b", connection)
+        pull.cancel()
+        connection.sock.shutdown.assert_called_once_with(module.socket.SHUT_RDWR)
+        pull.run()
+        self.assertEqual(pull.snapshot()["state"], "cancelled")
+        connection.request.assert_not_called()

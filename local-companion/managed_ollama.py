@@ -1,12 +1,15 @@
 """Own only the dedicated Windows Ollama child, never adopt an existing server."""
 import ctypes
+import http.client
+import json
+import re
 from ctypes import wintypes
 import os
 from pathlib import Path
 import shutil
 import socket
 import subprocess
-from threading import RLock
+from threading import Event, RLock, Thread
 from uuid import uuid4
 
 PORT = 11435
@@ -87,14 +90,110 @@ class ChildJob:
             self.handle = None
 
 
+# Only literal names from the official Ollama library; never registry URLs,
+# paths, namespaces or cloud tags. The dedicated server disables cloud inference.
+PULL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}(?::[A-Za-z0-9][A-Za-z0-9._-]{0,80})?\Z")
+
+
+def pull_name(value):
+    if (not isinstance(value, str) or not PULL_NAME.fullmatch(value)
+            or re.search(r"(?:^|[:._-])cloud(?:$|[:._-])", value, re.I)):
+        raise RunnerError("Choose a local model name from the Ollama library.")
+    return value
+
+
+class ModelPull:
+    """One user-approved pull on a verified, already connected local socket."""
+    def __init__(self, model, connection):
+        self.model = model
+        self.id = uuid4().hex
+        self.connection = connection
+        self.sock = connection.sock
+        self.lock = RLock()
+        self.cancelled = Event()
+        self.state = "running"
+        self.phase = "preparing"
+        self.completed = self.total = None
+
+    def snapshot(self):
+        with self.lock:
+            return {"state": self.state, "runId": self.id, "model": self.model,
+                    "phase": self.phase, "completed": self.completed, "total": self.total}
+
+    def active(self):
+        with self.lock:
+            return self.state in ("running", "cancelling")
+
+    def cancel(self):
+        with self.lock:
+            if not self.active():
+                return
+            self.cancelled.set()
+            self.state = "cancelling"
+            try:
+                self.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def run(self):
+        response = None
+        success = False
+        try:
+            if self.cancelled.is_set():
+                return
+            # This socket was connected to the StudyApp-owned listener under
+            # the runner lock. No redirects, retries, shell or registry input.
+            self.connection.request("POST", "/api/pull", json.dumps({"model": self.model, "stream": True}),
+                                    {"Content-Type": "application/json"})
+            response = self.connection.getresponse()
+            if response.status != 200:
+                return
+            while not self.cancelled.is_set():
+                line = response.readline(8193)
+                if not line or len(line) > 8192:
+                    break
+                event = json.loads(line)
+                if not isinstance(event, dict) or event.get("error"):
+                    break
+                status = event.get("status")
+                if not isinstance(status, str):
+                    break
+                if status == "success":
+                    success = True
+                    break
+                total, completed = event.get("total"), event.get("completed")
+                with self.lock:
+                    self.phase = ("downloading" if status.startswith("pulling ") and status != "pulling manifest"
+                                  else "verifying" if status.startswith("verifying")
+                                  else "finalizing" if status.startswith(("writing", "removing"))
+                                  else "preparing")
+                    if (type(total) is int and type(completed) is int and 0 <= completed <= total <= 10**15
+                            and total > 0):
+                        self.total, self.completed = total, completed
+                    else:
+                        self.total = self.completed = None
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        finally:
+            if response:
+                response.close()
+            self.connection.close()
+            with self.lock:
+                self.state = ("cancelled" if self.cancelled.is_set() else "completed" if success else "failed")
+                self.phase = "finished"
+
+
 class Runner:
     def __init__(self, verify_local):
         self._verify_local = verify_local
         self._lock = RLock()
         self._process = self._job = self._id = None
         self._closed = False
+        self._pull = None
 
     def _dispose(self):
+        if self._pull:
+            self._pull.cancel()
         process, job = self._process, self._job
         self._process = self._job = self._id = None
         if job:
@@ -145,6 +244,43 @@ class Runner:
                 raise RunnerError("Could not start the dedicated StudyApp Ollama server.") from error
             self._process, self._job, self._id = process, job, uuid4().hex
             return {"state": "starting", "runId": self._id}
+
+    def pull_status(self):
+        with self._lock:
+            return self._pull.snapshot() if self._pull else {"state": "idle"}
+
+    def pull_start(self, name):
+        model = pull_name(name)
+        with self._lock:
+            if self._pull and self._pull.active():
+                raise RunnerError("A model download is already running.")
+            if self.status()["state"] != "ready":
+                raise RunnerError("Start the StudyApp-owned Ollama server before adding a model.")
+            # Read-only model discovery. Adding an installed model is not an
+            # implicit update/replacement.
+            from studyapp_ollama import model_names
+            exact = model if ":" in model else model + ":latest"
+            if exact.lower() in {item.lower() for item in model_names(PORT)}:
+                raise RunnerError("This model is already installed. No download was started.")
+            connection = http.client.HTTPConnection(HOST, PORT, timeout=180)
+            try:
+                connection.connect()
+                if not self._process or listener_pid() != self._process.pid or self._process.poll() is not None:
+                    raise RunnerError("The StudyApp-owned Ollama server is no longer available.")
+                pull = ModelPull(model, connection)
+                self._pull = pull
+                Thread(target=pull.run, daemon=True).start()
+                return pull.snapshot()
+            except (OSError, RunnerError) as error:
+                connection.close()
+                raise RunnerError("The StudyApp-owned Ollama server is unavailable.") from error
+
+    def pull_cancel(self, run_id):
+        with self._lock:
+            if not self._pull or run_id != self._pull.id:
+                raise RunnerError("That model download is no longer active.")
+            self._pull.cancel()
+            return self._pull.snapshot()
 
     def stop(self, run_id):
         with self._lock:
