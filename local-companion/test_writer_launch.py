@@ -16,6 +16,8 @@ import server
 class WriterLaunchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.windows_features = patch.object(server, "windows_features_supported", return_value=True)
+        cls.windows_features.start()
         cls.httpd = server.StudyAppLocalServer(("127.0.0.1", 0), server.Handler)
         cls.old_port = server.PORT
         server.PORT = cls.httpd.server_port
@@ -26,6 +28,7 @@ class WriterLaunchTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.httpd.shutdown(); cls.httpd.server_close(); cls.thread.join()
         server.PORT = cls.old_port
+        cls.windows_features.stop()
 
     def post(self, body, origin=None, path="/api/writer/open"):
         conn = http.client.HTTPConnection("127.0.0.1", server.PORT, timeout=5)

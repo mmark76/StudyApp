@@ -25,16 +25,21 @@ type Turn = {
 
 export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", chatgpt: "ChatGPT", ...directApiProviderNames, "lm-studio": "LM Studio" };
 
-export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null) {
+export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null, directApiSupported = false) {
   const { text } = useLanguage();
   const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
-  const provider = selectedProvider === "chatgpt" && !chatReady ? "ollama" : selectedProvider;
+  const provider = (selectedProvider === "chatgpt" && !chatReady) || (isDirectApiProvider(selectedProvider) && !directApiSupported) ? "ollama" : selectedProvider;
   const [apiConfiguration, setApiConfiguration] = useState<Record<DirectApiProvider, boolean | null>>(() => directApiRecord(() => null));
   const [apiModelLists, setApiModelLists] = useState<Record<DirectApiProvider, ChatGptPlanModel[]>>(() => directApiRecord(() => []));
   const apiConfigured = isDirectApiProvider(provider) ? apiConfiguration[provider] : null;
   const activeApiModels = isDirectApiProvider(provider) ? apiModelLists[provider] : null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !directApiSupported) {
+      setApiConfiguration(directApiRecord(() => false));
+      setApiModelLists(directApiRecord(() => []));
+      return;
+    }
+    setApiConfiguration(directApiRecord(() => null));
     const controller = new AbortController();
     for (const api of directApiProviders) void directApiRequest<{ configured: boolean }>(api, "status", {}, controller.signal)
       .then(({ configured }) => {
@@ -47,7 +52,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           { ...current, [api]: [{ slug: previous, displayName: previous }] });
       }).catch(() => {});
     return () => controller.abort();
-  }, [enabled]);
+  }, [enabled, directApiSupported]);
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
   const [model, setModel] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -141,7 +146,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
 
   function select(next: StudyProvider) {
-    if (isDirectApiProvider(next) && (!apiConfiguration[next] || !apiModelLists[next].length)) return;
+    if (isDirectApiProvider(next) && (!directApiSupported || !apiConfiguration[next] || !apiModelLists[next].length)) return;
     if (next === provider || (next === "chatgpt" && !chatReady)) return;
     cancel();
     setError("");
@@ -153,6 +158,10 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     cache.current = null;
     setWeb(false);
   }
+
+  useEffect(() => {
+    if (!directApiSupported) setProvider(current => isDirectApiProvider(current) ? "ollama" : current);
+  }, [directApiSupported]);
 
   useEffect(() => {
     if (!chatReady) setProvider((current) => current === "chatgpt" ? "ollama" : current);
@@ -359,7 +368,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     }, loading, error, pending, provisional, stage, ask, cancel, sourceBlocked,
     messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
     savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
-    apiConfigured, apiConfiguration, apiModelLists,
+    directApiSupported, apiConfigured, apiConfiguration, apiModelLists,
     setApiModels: (api: DirectApiProvider, items: ChatGptPlanModel[]) => {
       if (provider === api) cancel();
       setApiModelLists(current => ({ ...current, [api]: items }));

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: "Retry only an already reviewed private Windows release (vX.Y.Z)"
+        description: "Retry only an already reviewed private release (vX.Y.Z)"
         required: true
         type: string
 
@@ -38,7 +38,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve the exact successful private Windows release
+      - name: Resolve the exact successful private runtime release
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,7 +46,7 @@ jobs:
           TRIGGER_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/public-windows-assets"
+          mkdir "$RUNNER_TEMP/public-runtime-assets"
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
             [[ "$TRIGGER_RUN" =~ ^[0-9]+$ ]]
             run="$TRIGGER_RUN"
@@ -95,14 +95,19 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/private-release.json"
           zip="StudyApp-Local-Windows-Stable-$tag.zip"
           setup="StudyApp-Local-Windows-Setup-$tag.exe"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$zip" --pattern "$zip.sha256" --pattern "$setup" --pattern "$setup.sha256" \
-            --dir "$RUNNER_TEMP/public-windows-assets"
-          python3 scripts/verify-public-release.py private "$RUNNER_TEMP/private-release.json" "$RUNNER_TEMP/public-windows-assets" "$tag" "$sha"
+          linux="StudyApp-Local-Linux-$tag.tar.gz"
+          mac_arm="StudyApp-Local-macOS-Unsigned-$tag-arm64.zip"
+          mac_x64="StudyApp-Local-macOS-Unsigned-$tag-x64.zip"
+          patterns=(--pattern "$zip" --pattern "$zip.sha256" --pattern "$setup" --pattern "$setup.sha256")
+          if jq -e --arg linux "$linux" 'any(.assets[]; .name == $linux)' "$RUNNER_TEMP/private-release.json" >/dev/null; then
+            patterns+=(--pattern "$linux" --pattern "$linux.sha256" --pattern "$mac_arm" --pattern "$mac_arm.sha256" --pattern "$mac_x64" --pattern "$mac_x64.sha256")
+          fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" "${patterns[@]}" --dir "$RUNNER_TEMP/public-runtime-assets"
+          python3 scripts/verify-public-release.py private "$RUNNER_TEMP/private-release.json" "$RUNNER_TEMP/public-runtime-assets" "$tag" "$sha"
           echo "PUBLIC_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
           echo "REVIEWED_SOURCE_SHA=$sha" >> "$GITHUB_ENV"
           echo "should_publish=true" >> "$GITHUB_OUTPUT"
-      - name: Publish only Windows runtime assets to the empty distribution repository
+      - name: Publish only verified runtime assets to the empty distribution repository
         if: steps.resolve.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.STUDYAPP_PUBLIC_RELEASE_TOKEN }}
@@ -137,10 +142,19 @@ jobs:
           PY
           zip="StudyApp-Local-Windows-Stable-$tag.zip"
           setup="StudyApp-Local-Windows-Setup-$tag.exe"
-          directory="$RUNNER_TEMP/public-windows-assets"
-          gh release create "$tag" "$directory/$zip" "$directory/$zip.sha256" "$directory/$setup" "$directory/$setup.sha256" \
-            --repo "$repo" --target "$target" --draft --latest=false --title "StudyApp $tag for Windows" \
-            --notes "Windows installer and portable ZIP. Install the setup to get started (requires Python 3); older installations can migrate manually to the public update feed. SHA-256 files verify the exact downloads."
+          directory="$RUNNER_TEMP/public-runtime-assets"
+          linux="StudyApp-Local-Linux-$tag.tar.gz"
+          mac_arm="StudyApp-Local-macOS-Unsigned-$tag-arm64.zip"
+          mac_x64="StudyApp-Local-macOS-Unsigned-$tag-x64.zip"
+          assets=("$directory/$zip" "$directory/$zip.sha256" "$directory/$setup" "$directory/$setup.sha256")
+          notes="Windows installer and portable ZIP. Install setup to get started (requires Python 3); older installations can migrate manually to the public update feed. SHA-256 files verify the exact downloads."
+          if test -f "$directory/$linux"; then
+            assets+=("$directory/$linux" "$directory/$linux.sha256" "$directory/$mac_arm" "$directory/$mac_arm.sha256" "$directory/$mac_x64" "$directory/$mac_x64.sha256")
+            notes="$notes Linux portable package and unsigned, not notarized macOS Intel/Apple Silicon preview bundles require Python 3.12+; verify checksums and read the enclosed README. macOS Gatekeeper may block the preview; do not bypass it. Some Windows-only features are unavailable; update these portable editions manually."
+          fi
+          gh release create "$tag" "${assets[@]}" \
+            --repo "$repo" --target "$target" --draft --latest=false --title "StudyApp $tag" \
+            --notes "$notes"
           gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | [.id,.tag_name] | @tsv' > "$RUNNER_TEMP/public-release-rows"
           id="$(awk -F '\t' -v tag="$tag" '$2 == tag { print $1 }' "$RUNNER_TEMP/public-release-rows")"
           [[ "$id" =~ ^[0-9]+$ ]]

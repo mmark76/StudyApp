@@ -1,10 +1,14 @@
+export type DesktopPlatform = "windows" | "linux" | "macos" | "unsupported";
+
 export interface ChatGptPlanConnectionStatus {
   connected: boolean;
   connectionState: "connected" | "disconnected" | "unreadable";
   planUsageAuthorized: boolean;
   preparationRequired?: boolean;
   approvalState?: "idle" | "pending" | "cancelled" | "expired" | "failed";
-  scope: "current-windows-user";
+  scope: "current-windows-user" | "current-desktop-user";
+  desktopPlatform?: DesktopPlatform;
+  chatGptSupported?: boolean;
   connectionId?: string | null;
   revocationUnconfirmed?: boolean;
   message?: string;
@@ -120,6 +124,14 @@ export async function getChatGptPlanConnection(): Promise<ChatGptPlanConnectionS
     throw new Error("Invalid local connection status.");
   }
   return status;
+}
+
+// The loopback status is authoritative; old Windows companions identify
+// themselves through the current-windows-user scope. Never infer Windows from
+// browser user-agent or from the absence of platform information.
+export function reportedDesktopPlatform(status?: ChatGptPlanConnectionStatus | null): DesktopPlatform | undefined {
+  if (status?.desktopPlatform && ["windows", "linux", "macos", "unsupported"].includes(status.desktopPlatform)) return status.desktopPlatform;
+  return status?.scope === "current-windows-user" ? "windows" : undefined;
 }
 
 export async function getChatGptPlanModels(): Promise<ChatGptPlanModel[]> {

@@ -52,6 +52,7 @@ async function openProgress(page: Page) {
 
 test("Local Progress sends only the displayed totals after confirmation and saves a separate note", async ({ page }) => {
   const calls: unknown[] = [];
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
   await page.route("**/api/chatgpt-plan/progress-suggestions", (route) => {
     calls.push(route.request().postDataJSON());
     return route.fulfill({ json: { answer: suggestions } });

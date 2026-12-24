@@ -536,3 +536,53 @@ class GeminiApiKeyVault:
             return True
         except (OSError, CredentialVaultError):
             raise CredentialVaultError("Could not remove the protected Gemini API key locally.") from None
+
+class DesktopWebKeyVault:
+    """Linux Secret Service or macOS Keychain; no local plaintext storage."""
+    def __init__(self, provider="ollama"):
+        if provider not in {"ollama", "tavily", "exa", "brave"}:
+            raise CredentialVaultError("Unknown web-search provider.")
+        self.SERVICE = f"com.markellosecosystem.studyapp.{provider}-web-search"
+
+    def _native(self):
+        from desktop_platform import desktop_name
+        try:
+            if desktop_name() == "linux":
+                from linux_secret_service import LinuxSecretService
+                return LinuxSecretService(service=self.SERVICE)
+            if desktop_name() == "macos":
+                from mac_keychain import MacKeychain
+                return MacKeychain(service=self.SERVICE)
+        except (ImportError, RuntimeError, OSError):
+            pass
+        raise CredentialVaultError("The desktop keyring is unavailable.")
+
+    def _call(self, method, *args):
+        try:
+            return getattr(self._native(), method)(*args)
+        except (RuntimeError, OSError, UnicodeError):
+            raise CredentialVaultError("The desktop keyring operation could not be completed.") from None
+
+    def available(self) -> bool:
+        try:
+            self.exists()
+            return True
+        except CredentialVaultError:
+            return False
+
+    def exists(self) -> bool:
+        return bool(self._call("exists"))
+
+    def store(self, key: str) -> None:
+        self._call("store", normalize_web_key(key))
+
+    def load(self) -> str:
+        return normalize_web_key(self._call("load"))
+
+    def remove(self) -> bool:
+        return bool(self._call("remove"))
+
+
+def create_web_key_vault(provider="ollama"):
+    return OllamaWebKeyVault(provider) if os.name == "nt" else DesktopWebKeyVault(provider)
+

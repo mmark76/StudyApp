@@ -1,3 +1,4 @@
+import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getStudyModeLabel } from "../../i18n/domainLabels";
@@ -12,6 +13,7 @@ import {
 
 export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySession[] }) {
   const { text, language } = useLanguage();
+  const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<"" | "ollama" | "chatgpt" | DirectApiProvider>("");
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState("");
@@ -40,7 +42,8 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
   }, [snapshot]);
 
   async function generate() {
-    if (!snapshot || !active || !provider || request.current || writeActive.current) return;
+    if (!snapshot || !active || !provider || request.current || writeActive.current
+      || ((provider === "chatgpt" || isDirectApiProvider(provider)) && !windowsCloudSupported)) return;
     const apiModel = isDirectApiProvider(provider) ? window.localStorage.getItem(directApiModelPreference(provider)) : null;
     if (isDirectApiProvider(provider) && !apiModel) {
       setError(text(`Select an ${apiName} model in the Talk Bar first.`, `Επίλεξε πρώτα μοντέλο ${apiName} στην Talk Bar.`));
@@ -134,13 +137,13 @@ export function ProgressAiSuggestions({ sessions }: { sessions: readonly StudySe
       <select value={provider} disabled={pending || writing}
         onChange={(event) => {
           const value = event.currentTarget.value;
-          setProvider(isDirectApiProvider(value) || value === "chatgpt" || value === "ollama" ? value : "");
+          setProvider(value === "ollama" || (windowsCloudSupported && (isDirectApiProvider(value) || value === "chatgpt")) ? value : "");
           setDraft(""); setError(""); setNotice("");
         }}>
         <option value="">{text("Choose a provider (optional)", "Επίλεξε πάροχο (προαιρετικό)")}</option>
         <option value="ollama">{text("Ollama (first installed local model)", "Ollama (πρώτο εγκατεστημένο τοπικό μοντέλο)")}</option>
-        <option value="chatgpt">{text("Connected ChatGPT", "Συνδεδεμένο ChatGPT")}</option>
-          {directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
+        {windowsCloudSupported && <option value="chatgpt">{text("Connected ChatGPT", "Συνδεδεμένο ChatGPT")}</option>}
+        {windowsCloudSupported && directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
       </select>
     </label>
     <button className="button secondary" type="button" disabled={!active || !provider || pending || writing}

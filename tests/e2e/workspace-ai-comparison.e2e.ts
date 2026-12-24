@@ -10,6 +10,7 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
           localStorage.setItem("studyapp.language.v1", language);
           localStorage.setItem("studyapp-workspace-theme", width === 390 ? "light" : "dark");
         }, { language, width });
+        if (edition === "local") await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
         await page.goto("/#/workspace-beta");
         await openAiOptions(page);
         if (edition === "web") {
@@ -28,7 +29,8 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
           await expect(directProviders.getByText(provider, { exact: false }).first()).toBeVisible();
         }
         await expect(table.getByText(language === "en" ? "Coming soon" : "Σύντομα", { exact: true })).toHaveCount(0);
-        await expect(table.getByText(language === "en" ? "Windows Local only" : "Μόνο Windows Local", { exact: true })).toHaveCount(edition === "web" ? 4 : 0);
+        await expect(table.getByText(language === "en" ? "Windows Local only" : "Μόνο Windows Local", { exact: true })).toHaveCount(edition === "web" ? 2 : 0);
+        await expect(table.getByText(language === "en" ? "StudyApp Local only" : "Μόνο StudyApp Local", { exact: true })).toHaveCount(edition === "web" ? 2 : 0);
         await expect(table.getByText(language === "en" ? /not the original PDF/u : /όχι το πρωτότυπο PDF/u).first()).toBeVisible();
         await expect(table.getByText(language === "en" ? /billed separately from ChatGPT Plus/u : /χωριστά από το ChatGPT Plus/u)).toBeVisible();
         const scroller = frame.getByRole("region", { name: language === "en" ? "Scrollable comparison table" : "Πίνακας σύγκρισης με κύλιση" });

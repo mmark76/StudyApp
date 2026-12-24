@@ -1,3 +1,4 @@
+import { useWindowsCloudSupport } from "../assistant/useWindowsCloudSupport";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import {
@@ -11,6 +12,7 @@ type Provider = "" | "ollama" | "chatgpt" | DirectApiProvider;
 
 export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   const { text, language } = useLanguage();
+  const windowsCloudSupported = useWindowsCloudSupport();
   const [provider, setProvider] = useState<Provider>("");
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
   const [model, setModel] = useState("");
@@ -42,7 +44,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
   }, [card, text]);
 
   useEffect(() => {
-    if (!provider) return;
+    if (!provider || ((provider === "chatgpt" || isDirectApiProvider(provider)) && !windowsCloudSupported)) return;
     const controller = new AbortController();
     async function load() {
       const savedApiModel = isDirectApiProvider(provider) ? window.localStorage.getItem(directApiModelPreference(provider)) : null;
@@ -64,7 +66,7 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
         : text("Start Ollama and select it again here.", "Εκκίνησε το Ollama και επίλεξέ το ξανά εδώ."));
     });
     return () => controller.abort();
-  }, [provider, text]);
+  }, [provider, text, windowsCloudSupported]);
 
   function selectProvider(value: Provider) {
     request.current?.abort();
@@ -75,11 +77,12 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
     setError("");
     setNotice("");
     setDraft("");
-    setProvider(value);
+    setProvider(value === "ollama" || (windowsCloudSupported && (value === "chatgpt" || isDirectApiProvider(value))) ? value : "");
   }
 
   async function generate() {
-    if (request.current || !provider || !model || !revision || saved || saveActive.current) return;
+    if (request.current || !provider || !model || !revision || saved || saveActive.current
+        || ((provider === "chatgpt" || isDirectApiProvider(provider)) && !windowsCloudSupported)) return;
     setError("");
     setNotice("");
     setDraft("");
@@ -138,8 +141,8 @@ export function ReviewAiExplanation({ card }: { card: Flashcard }) {
         <select value={provider} disabled={saving} onChange={(event) => selectProvider(event.currentTarget.value as Provider)}>
           <option value="">{text("Choose a provider (optional)", "Επίλεξε πάροχο (προαιρετικό)")}</option>
           <option value="ollama">{text("Ollama (local)", "Ollama (τοπικά)")}</option>
-          <option value="chatgpt">ChatGPT</option>
-          {directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
+          {windowsCloudSupported && <option value="chatgpt">ChatGPT</option>}
+          {windowsCloudSupported && directApiProviders.map(api => <option key={api} value={api}>{directApiProviderNames[api]}</option>)}
         </select>
       </label>
       {models.length > 0 && <label>{text("Model for this review", "Μοντέλο για αυτή την επανάληψη")}

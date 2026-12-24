@@ -1,3 +1,4 @@
+import { useWindowsCloudSupport } from "./useWindowsCloudSupport";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { isStudyAppLocalEdition, directApiProviders, directApiProviderMetadata, directApiProviderNames } from "../../infrastructure/local-companion/localCompanionClient";
@@ -25,8 +26,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "In ChatGPT (external assistant)", el: "Στο ChatGPT (εξωτερικός βοηθός)" },
       { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
       { en: "Selected provider’s cloud via Windows Local; direct official API", el: "Cloud επιλεγμένου παρόχου μέσω Windows Local· απευθείας επίσημο API" },
-      { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
-      { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
+      { en: "On your computer (StudyApp Local desktop)", el: "Στον υπολογιστή σου (StudyApp Local για υπολογιστές)" },
+      { en: "On your computer (StudyApp Local desktop)", el: "Στον υπολογιστή σου (StudyApp Local για υπολογιστές)" },
     ],
   },
   {
@@ -114,6 +115,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
 export function AssistantComparisonPage() {
   const { text } = useLanguage();
   const localEdition = isStudyAppLocalEdition();
+  const windowsCloudSupported = useWindowsCloudSupport();
   return (
     <div className="assistant-comparison-page stack-lg">
       <header className="assistant-comparison-hero">
@@ -139,12 +141,12 @@ export function AssistantComparisonPage() {
               <th scope="col">{text("Parameter", "Παράμετρος")}</th>
               {AI_COMPARISON_GROUPS.map((column, index) => (
                 <th scope="col" key={column}>
-                  <span className="assistant-comparison-status available">{index === 0 || localEdition
-                    ? text("Available", "Διαθέσιμο") : text("Windows Local only", "Μόνο Windows Local")}</span>
+                  <span className="assistant-comparison-status available">{index === 0 || (index >= 3 && localEdition) || ((index === 1 || index === 2) && windowsCloudSupported)
+                    ? text("Available", "Διαθέσιμο") : index >= 3 ? text("StudyApp Local only", "Μόνο StudyApp Local") : text("Windows Local only", "Μόνο Windows Local")}</span>
                   <strong>{index === 2 ? text("3–13. Cloud API connections (11)", "3–13. Συνδέσεις cloud API (11)") : `${index > 2 ? index + directApiProviders.length : index + 1}. ${column}`}</strong>
                   <span className="assistant-comparison-location">{index === 0
                     ? text("External · Web and Local", "Εξωτερικό · Web και Local")
-                    : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
+                    : index >= 3 ? text("StudyApp Local · Windows, Linux, macOS", "StudyApp Local · Windows, Linux, macOS") : text("StudyApp Local only · Windows", "Μόνο StudyApp Local · Windows")}</span>
                 </th>
               ))}
             </tr>

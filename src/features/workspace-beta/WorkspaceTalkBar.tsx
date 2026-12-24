@@ -154,7 +154,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             }}>
               <option value="ollama">Ollama</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
-              {directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]}</option>)}
+              {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]}</option>)}
               <option value="lm-studio">LM Studio</option>
             </select>}
             <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : text("Run command", "Εκτέλεση εντολής")}

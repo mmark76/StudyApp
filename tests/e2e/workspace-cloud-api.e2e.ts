@@ -18,6 +18,7 @@ for (const [provider, label, modelId, catalogOnly] of [
   const loadedStatus = runpod ? "Models loaded" : catalogOnly ? "Key configured" : "Verified";
   const saveButton = runpod ? "Save endpoint & key" : "Save API key";
   const removeButton = runpod ? "Remove endpoint & key" : "Remove API key";
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } }));
   await page.route(`**/api/${provider}/*`, (route) => {
     const action = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
     const body = route.request().postDataJSON();
@@ -130,3 +131,28 @@ for (const [provider, label, modelId, catalogOnly] of [
   expect(localCalls).toBe(0);
   expect(cloudCalls).toBe(0);
 });
+
+for (const desktopPlatform of ["linux", "macos"] as const) {
+  test(`Portable ${desktopPlatform} hides all eleven direct cloud APIs and makes no provider requests`, async ({ page }) => {
+    const directCalls: string[] = [];
+    await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: {
+      connected: false, connectionState: "disconnected", planUsageAuthorized: false,
+      scope: "current-desktop-user", desktopPlatform, chatGptSupported: false,
+    } }));
+    await page.route("**/api/*-api/*", route => {
+      directCalls.push(route.request().url());
+      return route.fulfill({ json: { configured: false } });
+    });
+    await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["local-model"], webReady: false } }));
+    await page.goto("/#/workspace-beta");
+    await expect(page.getByRole("link", { name: "Downloads", exact: true })).toBeVisible();
+    const provider = page.getByLabel("AI provider");
+    await expect(provider.locator('option[value$="-api"]')).toHaveCount(0);
+    await expect(provider.locator('option[value="chatgpt"]')).toBeDisabled();
+    await expect(provider.locator('option[value="ollama"]')).toBeEnabled();
+    await expect(provider.locator('option[value="lm-studio"]')).toBeEnabled();
+    const panel = await openConnections(page);
+    await expect(panel.locator('button[aria-controls$="-api"]')).toHaveCount(0);
+    expect(directCalls).toEqual([]);
+  });
+}

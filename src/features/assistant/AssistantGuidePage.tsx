@@ -1,7 +1,8 @@
+import { useWindowsCloudSupport } from "./useWindowsCloudSupport";
 import { Link } from "react-router-dom";
 import { getStudyAppAssistantUrl } from "./assistantDestination";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { isStudyAppLocalEdition, directApiProviders, directApiProviderNames, directApiProviderMetadata } from "../../infrastructure/local-companion/localCompanionClient";
+import { directApiProviders, directApiProviderNames, directApiProviderMetadata } from "../../infrastructure/local-companion/localCompanionClient";
 
 function isWorkspaceAiFrame(): boolean {
   return typeof window !== "undefined" && window.name === "studyapp-workspace-ai";
@@ -9,7 +10,7 @@ function isWorkspaceAiFrame(): boolean {
 
 export function AssistantGuidePage() {
   const { text } = useLanguage();
-  const localEdition = isStudyAppLocalEdition();
+  const windowsCloudSupported = useWindowsCloudSupport();
 
   if (isWorkspaceAiFrame()) {
     return (
@@ -35,11 +36,11 @@ export function AssistantGuidePage() {
               </div>
               <p>{text("Available only in StudyApp Local (Windows download required).", "Διαθέσιμο μόνο στο StudyApp Local (απαιτείται λήψη για Windows).")}</p>
               <Link className="button secondary ai-studio-open-action" to="/local-chatgpt-plan">
-                {localEdition
+                {windowsCloudSupported
                   ? text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")
                   : text("Download the app to use", "Κατέβασε την εφαρμογή για χρήση")}
               </Link>
-              {localEdition ? (
+              {windowsCloudSupported ? (
                 <p>{text("Chat and attach PDF or text files with + (BETA).", "Συνομιλία και προσθήκη PDF ή αρχείων κειμένου με + (BETA).")}</p>
               ) : null}
             </section>
@@ -54,7 +55,7 @@ export function AssistantGuidePage() {
               <section className="ai-studio-option" key={label}>
                 <div className="ai-studio-option-heading">
                   <strong>{label}</strong>
-                  <span className="assistant-comparison-status available">{text("Windows Local only", "Μόνο Windows Local")}</span>
+                  <span className="assistant-comparison-status available">{label.endsWith(". Ollama") || label.endsWith(". LM Studio") ? text("StudyApp Local desktop", "StudyApp Local για υπολογιστές") : text("Windows Local only", "Μόνο Windows Local")}</span>
                 </div>
                 <p>{detail}</p>
               </section>
@@ -73,8 +74,8 @@ export function AssistantGuidePage() {
           <h2>{text("AI Assistant", "Βοηθός AI")}</h2>
           <p>
             {text(
-              "Open the StudyApp AI Assistant in ChatGPT or compare fourteen in-app AI connections for Windows Local.",
-              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε δεκατέσσερις συνδέσεις AI για Windows Local.",
+              "Open the StudyApp AI Assistant in ChatGPT or compare fourteen in-app AI connections. Direct cloud APIs and ChatGPT sign-in require Windows Local; local models also work in Linux and macOS packages.",
+              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε δεκατέσσερις συνδέσεις AI. Τα απευθείας cloud API και η σύνδεση ChatGPT απαιτούν Windows Local· τα τοπικά μοντέλα λειτουργούν και στα πακέτα Linux και macOS.",
             )}
           </p>
           <div className="button-row">
@@ -133,7 +134,7 @@ export function AssistantGuidePage() {
           ["LM Studio", text("Local model chat and selected-file questions. Optional approved web search; dedicated AI tools have different support.", "Τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία. Προαιρετική εγκεκριμένη αναζήτηση ιστού· τα ειδικά εργαλεία AI έχουν διαφορετική υποστήριξη.")],
         ].map(([label, detail]) => (
           <article className="assistant-guide-card" key={label}>
-            <p className="eyebrow">{text("Windows Local only", "Μόνο Windows Local")}</p>
+            <p className="eyebrow">{label === "Ollama" || label === "LM Studio" ? text("StudyApp Local desktop", "StudyApp Local για υπολογιστές") : text("Windows Local only", "Μόνο Windows Local")}</p>
             <h3>{label}</h3>
             <p>{detail}</p>
           </article>
