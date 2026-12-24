@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+  const directApi = provider === "openai-api";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
@@ -25,7 +26,10 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
 
   async function generate() {
     if (!ready || provider === "lm-studio" || (provider === "ollama" && !model) || request.current || saveInProgress.current || file.size > MAX_STUDY_PDF_BYTES) return;
-    if (provider === "chatgpt" && !window.confirm(text(
+    if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
+        `Send up to five readable excerpts, the title and excerpt locations from “${file.name}” to OpenAI API? Charges may apply. No original file or chat history is sent.`,
+        `Να σταλούν αναγνώσιμα αποσπάσματα (έως πέντε), ο τίτλος και οι θέσεις τους από «${file.name}» στο OpenAI API; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+      ) : text(
       `Send up to five readable excerpts and the file title of “${file.name}” to your connected ChatGPT account to create draft flashcards? The original file is not uploaded; excerpts may contain all the text of a short file. Review before saving.`,
       `Να σταλούν έως πέντε αναγνώσιμα αποσπάσματα και ο τίτλος του αρχείου «${file.name}» στο συνδεδεμένο ChatGPT για πρόχειρες κάρτες; Το πρωτότυπο αρχείο δεν αποστέλλεται· τα αποσπάσματα μπορεί να περιέχουν όλο το κείμενο ενός μικρού αρχείου. Ελέγχεις τις κάρτες πριν τις αποθηκεύσεις.`))) return;
     const controller = new AbortController();
@@ -44,8 +48,8 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       }));
       controller.signal.throwIfAborted();
       if (!passages.length) throw new Error("No readable selected text");
-      const { answer } = provider === "chatgpt"
-        ? await generateChatGptPlanFlashcards(passages, language, model, controller.signal)
+      const { answer } = provider === "chatgpt" || directApi
+        ? await generateChatGptPlanFlashcards(passages, language, model, controller.signal, directApi)
         : await askLocalModel("ollama", { model: model!, message: flashcardPrompt(language),
           agent: false, passages, pdfOverview: "sampled" }, controller.signal);
       const cards = readAiFlashcardDrafts(answer, passages);
