@@ -1,3 +1,4 @@
+import { isDirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 import {
   useEffect,
   useRef,
@@ -684,7 +685,7 @@ export function WorkspaceBetaPage() {
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
     const aiProps = { file: toolSource, provider: talk.provider, model: talk.model,
-      connected: talk.provider === "openai-api" ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
+      connected: isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
     const usesStudySource = selectedTool && ["learning-goals", "summary", "key-points", "important-terms", "quiz", "flashcards"].includes(selectedTool.id);
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -777,7 +778,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls apiConfigured={talk.apiConfigured} apiSettings={(onVerified) => <OpenAiApiSettings configured={talk.apiConfigured} onStatus={talk.setApiConfigured} onModels={talk.setApiModels} onVerified={onVerified} />} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls apiConfiguration={talk.apiConfiguration} apiSettings={(provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} />} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -933,6 +934,8 @@ export function WorkspaceBetaPage() {
               <a className="workspace-beta-ai-option" href={getStudyAppAssistantUrl()} rel="noopener noreferrer" target="_blank"><strong>StudyApp AI Assistant</strong><p>{text("Open the dedicated assistant in ChatGPT. StudyApp does not send your material.", "Άνοιξε τον ειδικό βοηθό στο ChatGPT. Το StudyApp δεν στέλνει το υλικό σου.")}</p></a>
               <button className="workspace-beta-ai-option" type="button" onClick={() => selectWorkspaceView("local")}><strong>{text("Sign in with ChatGPT", "Σύνδεση με ChatGPT")}</strong><p>{localEdition ? text("Connect to use the Talk Bar.", "Συνδέσου για να χρησιμοποιήσεις την Talk Bar.") : text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
               <button className="workspace-beta-ai-option" disabled type="button"><strong>OpenAI API</strong><p>{text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
+              <button className="workspace-beta-ai-option" disabled type="button"><strong>Claude API</strong><p>{text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
+              <button className="workspace-beta-ai-option" disabled type="button"><strong>Gemini API</strong><p>{text("Available in Windows Local only", "Διαθέσιμο μόνο στο Windows Local")}</p></button>
               <button className="workspace-beta-nav-link" type="button" onClick={(event) => openInfoModal("/ai-assistant-comparison", event.currentTarget)}>{text("Compare AI options", "Σύγκριση επιλογών AI")}</button>
             </div> : workspaceView === "local" ? (localEdition
               ? <LocalChatGptConnectionControls connection={localConnection} onRemoved={afterLocalDisconnect} />
@@ -979,7 +982,7 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
                         provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : talk.provider === "openai-api" ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
+                        ready={talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
                         openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}

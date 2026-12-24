@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { AI_OPTION_COLUMNS, AI_OPTION_COMPARISON_ROWS, AssistantComparisonPage } from "../src/features/assistant/AssistantComparisonPage";
 
 describe("AI options comparison page", () => {
-  it("compares all five actual options and ends with user cost", () => {
-    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Ollama", "LM Studio"]);
+  it("compares all seven actual options and ends with user cost", () => {
+    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Ollama", "LM Studio"]);
     expect(AI_OPTION_COMPARISON_ROWS.at(-1)?.label).toEqual({ en: "Cost for the user", el: "Κόστος για τον χρήστη" });
     for (const row of AI_OPTION_COMPARISON_ROWS) {
-      expect(row.cells).toHaveLength(5);
+      expect(row.cells).toHaveLength(7);
       expect(row.label.en.length).toBeGreaterThan(0);
       expect(row.label.el.length).toBeGreaterThan(0);
       for (const cell of row.cells) {

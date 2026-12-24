@@ -27,6 +27,8 @@ import local_stream
 import managed_ollama
 from local_model import LocalModelError, embeddings, lm_studio_reply
 from openai_direct import OpenAiDirect
+from claude_direct import ClaudeDirect
+from gemini_direct import GeminiDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -45,6 +47,8 @@ CALLBACK_URL = f"http://{HOST}:{PORT}{CALLBACK_PATH}"
 DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "MarkellosStudyApp" / "chatgpt-plan"
 CONNECTION = ChatGptPlanConnection(CredentialVault(), DATA_ROOT)
 OPENAI_API = OpenAiDirect()
+CLAUDE_API = ClaudeDirect()
+GEMINI_API = GeminiDirect()
 CHAT_HISTORY = chat_history.ChatHistory(DATA_ROOT.parent)
 OLLAMA_RUNNER = managed_ollama.Runner(studyapp_ollama.local_only)
 
@@ -228,20 +232,22 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     local_stream.serve(self, run_id, path.split("/")[3], body)
                 return
-            if path.startswith("/api/openai-api/"):
+            if path.startswith(("/api/openai-api/", "/api/claude-api/", "/api/gemini-api/")):
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"
                         or self.headers.get_content_type() != "application/json"):
                     self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
                     return
-                action = path.removeprefix("/api/openai-api/")
+                provider = path.split("/")[2]
+                action = path.removeprefix(f"/api/{provider}/")
+                adapter, label = {"openai-api": (OPENAI_API, "OpenAI API"), "claude-api": (CLAUDE_API, "Claude API"), "gemini-api": (GEMINI_API, "Gemini API")}[provider]
                 if action in {"save", "remove"} and os.name != "nt":
-                    self._json({"error": "OpenAI API key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
+                    self._json({"error": f"{label} key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
                     return
                 try:
-                    self._json(OPENAI_API.handle(action, self._read_json(40_000)))
+                    self._json(adapter.handle(action, self._read_json(40_000)))
                 except CredentialVaultError:
-                    self._json({"error": "The OpenAI API key is missing, invalid, or unavailable on this Windows account."},
+                    self._json({"error": f"The {label} key is missing, invalid, or unavailable on this Windows account."},
                                HTTPStatus.BAD_REQUEST)
                 return
             if path in {"/api/local-model/ollama/runner/status", "/api/local-model/ollama/runner/start", "/api/local-model/ollama/runner/stop"}:

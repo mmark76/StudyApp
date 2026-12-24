@@ -5,13 +5,15 @@ import { isStudyAppLocalEdition } from "../../infrastructure/local-companion/loc
 type LocalizedCopy = { en: string; el: string };
 type ComparisonRow = {
   label: LocalizedCopy;
-  cells: readonly [LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy];
+  cells: readonly [LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy, LocalizedCopy];
 };
 
 export const AI_OPTION_COLUMNS = [
   "Custom GPT / Plugin",
   "Sign in with ChatGPT",
   "OpenAI API",
+  "Claude API",
+  "Gemini API",
   "Ollama",
   "LM Studio",
 ] as const;
@@ -23,6 +25,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "In ChatGPT (external assistant)", el: "Στο ChatGPT (εξωτερικός βοηθός)" },
       { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
       { en: "OpenAI cloud via Windows Local", el: "Cloud της OpenAI μέσω Windows Local" },
+      { en: "Anthropic cloud via Windows Local", el: "Cloud της Anthropic μέσω Windows Local" },
+      { en: "Google cloud via Windows Local", el: "Cloud της Google μέσω Windows Local" },
       { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
       { en: "On your computer (Windows Local)", el: "Στον υπολογιστή σου (Windows Local)" },
     ],
@@ -33,6 +37,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Your ChatGPT account; feature access depends on plan", el: "Δικός σου λογαριασμός ChatGPT· πρόσβαση ανάλογα με το πλάνο" },
       { en: "Eligible ChatGPT account and plan or credits", el: "Επιλέξιμος λογαριασμός ChatGPT και πλάνο ή credits" },
       { en: "Your own OpenAI API key and API billing", el: "Δικό σου κλειδί OpenAI API και χρέωση API" },
+      { en: "Your own Claude API key and API billing", el: "Δικό σου κλειδί Claude API και χρέωση API" },
+      { en: "Your own Gemini API key and API billing", el: "Δικό σου κλειδί Gemini API και χρέωση API" },
       { en: "Installed Ollama and a suitable local model", el: "Εγκατεστημένο Ollama και κατάλληλο τοπικό μοντέλο" },
       { en: "Installed LM Studio and a loaded local model/server", el: "Εγκατεστημένο LM Studio και φορτωμένο τοπικό μοντέλο/server" },
     ],
@@ -42,6 +48,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
     cells: [
       { en: "Ask in ChatGPT; manually return results", el: "Ερωτήσεις στο ChatGPT· χειροκίνητη επιστροφή αποτελεσμάτων" },
       { en: "In-app questions; recent chat context only with approval", el: "Ερωτήσεις στην εφαρμογή· πρόσφατο ιστορικό μόνο με έγκριση" },
+      { en: "In-app questions; approve each message; no files or previous messages", el: "Ερωτήσεις στην εφαρμογή· έγκριση κάθε μηνύματος· χωρίς αρχεία ή προηγούμενα μηνύματα" },
+      { en: "In-app questions; approve each message; no files or previous messages", el: "Ερωτήσεις στην εφαρμογή· έγκριση κάθε μηνύματος· χωρίς αρχεία ή προηγούμενα μηνύματα" },
       { en: "In-app questions; approve each message; no files or previous messages", el: "Ερωτήσεις στην εφαρμογή· έγκριση κάθε μηνύματος· χωρίς αρχεία ή προηγούμενα μηνύματα" },
       { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
       { en: "Local chat and relevant excerpts from selected files", el: "Τοπική συνομιλία και σχετικά αποσπάσματα επιλεγμένων αρχείων" },
@@ -53,6 +61,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "Choose and upload material yourself in ChatGPT", el: "Επιλέγεις και ανεβάζεις το υλικό στο ChatGPT" },
       { en: "Original PDF after explicit approval; other supported files: extracted readable text", el: "Πρωτότυπο PDF μετά από ρητή έγκριση· άλλα υποστηριζόμενα αρχεία: εξαγόμενο αναγνώσιμο κείμενο" },
       { en: "All extracted readable text in batches after approval; not the original PDF", el: "Όλο το εξαγόμενο αναγνώσιμο κείμενο σε ομάδες μετά από έγκριση· όχι το πρωτότυπο PDF" },
+      { en: "All extracted readable text in batches after approval; not the original PDF", el: "Όλο το εξαγόμενο αναγνώσιμο κείμενο σε ομάδες μετά από έγκριση· όχι το πρωτότυπο PDF" },
+      { en: "All extracted readable text in batches after approval; not the original PDF", el: "Όλο το εξαγόμενο αναγνώσιμο κείμενο σε ομάδες μετά από έγκριση· όχι το πρωτότυπο PDF" },
       { en: "All readable extracted text processed locally in batches", el: "Όλο το αναγνώσιμο εξαγόμενο κείμενο σε τοπικές ομάδες επεξεργασίας" },
       { en: "Dedicated Summary tool not supported; ask questions on selected excerpts", el: "Δεν υποστηρίζεται το ειδικό εργαλείο περίληψης· ερωτήσεις σε επιλεγμένα αποσπάσματα" },
     ],
@@ -61,6 +71,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
     label: { en: "Other AI study tools", el: "Άλλα εργαλεία μελέτης AI" },
     cells: [
       { en: "Generate results in ChatGPT and import supported formats manually", el: "Δημιουργία στο ChatGPT και χειροκίνητη εισαγωγή υποστηριζόμενων μορφών" },
+      { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
+      { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
       { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
       { en: "In-app goals, key points, terms, cards, quizzes and roadmaps; tool-specific input limits", el: "Στόχοι, βασικά σημεία, όροι, κάρτες, κουίζ και χάρτες στην εφαρμογή· όρια εισόδου ανά εργαλείο" },
       { en: "In-app goals, points, terms, quizzes and roadmaps use samples; Flashcards use readable text in batches", el: "Στόχοι, σημεία, όροι, κουίζ και χάρτες με δείγματα· Flashcards με αναγνώσιμο κείμενο σε ομάδες" },
@@ -73,6 +85,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "StudyApp sends no material when opening the assistant; you decide what to share", el: "Το StudyApp δεν στέλνει υλικό στο άνοιγμα του βοηθού· εσύ επιλέγεις τι μοιράζεσαι" },
       { en: "Explicit approval for sending source material; no automatic full Library access", el: "Ρητή έγκριση για αποστολή υλικού· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
       { en: "Explicit approval for each cloud request or generation; no automatic full Library access", el: "Ρητή έγκριση κάθε αιτήματος ή δημιουργίας στο cloud· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
+      { en: "Explicit approval for each cloud request or generation; no automatic full Library access", el: "Ρητή έγκριση κάθε αιτήματος ή δημιουργίας στο cloud· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
+      { en: "Explicit approval for each cloud request or generation; no automatic full Library access", el: "Ρητή έγκριση κάθε αιτήματος ή δημιουργίας στο cloud· όχι αυτόματη πρόσβαση σε όλη τη Βιβλιοθήκη" },
       { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
       { en: "Inference and selected-file content stay local; optional web search is separate", el: "Η επεξεργασία AI και το υλικό παραμένουν τοπικά· ξεχωριστή προαιρετική αναζήτηση ιστού" },
     ],
@@ -81,6 +95,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
     label: { en: "Online web search", el: "Διαδικτυακή αναζήτηση" },
     cells: [
       { en: "In ChatGPT if available for your account", el: "Στο ChatGPT αν διατίθεται στον λογαριασμό σου" },
+      { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
+      { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
       { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
       { en: "StudyApp Search web control not available", el: "Το Search web του StudyApp δεν διατίθεται" },
       { en: "Optional separate search provider/key; only the exact approved query is sent", el: "Προαιρετικός ξεχωριστός πάροχος/κλειδί· αποστέλλεται μόνο το ακριβές εγκεκριμένο ερώτημα" },
@@ -93,6 +109,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "ChatGPT account, model and plan limits", el: "Όρια λογαριασμού, μοντέλου και πλάνου ChatGPT" },
       { en: "Eligible plan usage, model and file/tool limits", el: "Χρήση επιλέξιμου πλάνου, όρια μοντέλου και αρχείων/εργαλείων" },
       { en: "API rate/usage limits, model and file/tool limits", el: "Όρια ρυθμού/χρήσης API, μοντέλου και αρχείων/εργαλείων" },
+      { en: "API rate/usage limits, model and file/tool limits", el: "Όρια ρυθμού/χρήσης API, μοντέλου και αρχείων/εργαλείων" },
+      { en: "API rate/usage limits, model and file/tool limits", el: "Όρια ρυθμού/χρήσης API, μοντέλου και αρχείων/εργαλείων" },
       { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
       { en: "Hardware, model, context and tool limits", el: "Όρια υλικού υπολογιστή, μοντέλου, παραθύρου κειμένου και εργαλείων" },
     ],
@@ -103,6 +121,8 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "According to your ChatGPT plan", el: "Σύμφωνα με το πλάνο ChatGPT σου" },
       { en: "According to your eligible plan or available credits", el: "Σύμφωνα με το επιλέξιμο πλάνο ή τα διαθέσιμα credits σου" },
       { en: "OpenAI API usage billed separately from ChatGPT Plus; your API account pays", el: "Χρέωση χρήσης OpenAI API χωριστά από το ChatGPT Plus· πληρώνει ο λογαριασμός API σου" },
+      { en: "Claude API usage according to your Anthropic API account", el: "Χρέωση Claude API σύμφωνα με τον λογαριασμό Anthropic API σου" },
+      { en: "Gemini API usage according to your Google AI API tier and limits", el: "Χρέωση Gemini API σύμφωνα με το πλάνο και όρια Google AI API σου" },
       { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
       { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
     ],
@@ -118,8 +138,8 @@ export function AssistantComparisonPage() {
         <p className="eyebrow">{text("AI options", "Επιλογές AI")}</p>
         <h2>{text("Compare AI options", "Σύγκριση επιλογών AI")}</h2>
         <p>{text(
-          "Five AI options. The external assistant opens in ChatGPT; the four in-app connections require StudyApp Local for Windows.",
-          "Πέντε επιλογές AI. Ο εξωτερικός βοηθός ανοίγει στο ChatGPT· οι τέσσερις συνδέσεις μέσα στην εφαρμογή απαιτούν StudyApp Local για Windows.",
+          "Seven AI options. The external assistant opens in ChatGPT; the six in-app connections require StudyApp Local for Windows.",
+          "Επτά επιλογές AI. Ο εξωτερικός βοηθός ανοίγει στο ChatGPT· οι έξι συνδέσεις μέσα στην εφαρμογή απαιτούν StudyApp Local για Windows.",
         )}</p>
         <div className="button-row">
           <Link className="button secondary" to="/ai-assistant-guide">
@@ -128,7 +148,7 @@ export function AssistantComparisonPage() {
         </div>
       </header>
 
-      <p className="assistant-comparison-scroll-hint">{text("Scroll sideways to compare all five options.", "Κάνε οριζόντια κύλιση για να συγκρίνεις και τις πέντε επιλογές.")}</p>
+      <p className="assistant-comparison-scroll-hint">{text("Scroll sideways to compare all seven options.", "Κάνε οριζόντια κύλιση για να συγκρίνεις και τις επτά επιλογές.")}</p>
       <div className="assistant-comparison-table-wrap" role="region" tabIndex={0}
         aria-label={text("Scrollable comparison table", "Πίνακας σύγκρισης με κύλιση")}>
         <table className="assistant-comparison-table" aria-label={text("Comparison of StudyApp AI options", "Σύγκριση επιλογών AI του StudyApp")}>

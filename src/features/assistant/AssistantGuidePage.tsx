@@ -45,8 +45,10 @@ export function AssistantGuidePage() {
             </section>
             {[
               ["3. OpenAI API", text("Your own OpenAI API key and separate API billing.", "Δικό σου κλειδί OpenAI API και ξεχωριστή χρέωση API.")],
-              ["4. Ollama", text("Optional local models on your computer.", "Προαιρετικά τοπικά μοντέλα στον υπολογιστή σου.")],
-              ["5. LM Studio", text("Optional local model chat and selected-file questions.", "Προαιρετική τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία.")],
+              ["4. Claude API", text("Your own Anthropic API key.", "Δικό σου κλειδί Anthropic API.")],
+              ["5. Gemini API", text("Your own Google AI API key.", "Δικό σου κλειδί Google AI API.")],
+              ["6. Ollama", text("Optional local models on your computer.", "Προαιρετικά τοπικά μοντέλα στον υπολογιστή σου.")],
+              ["7. LM Studio", text("Optional local model chat and selected-file questions.", "Προαιρετική τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία.")],
             ].map(([label, detail]) => (
               <section className="ai-studio-option" key={label}>
                 <div className="ai-studio-option-heading">
@@ -70,8 +72,8 @@ export function AssistantGuidePage() {
           <h2>{text("AI Assistant", "Βοηθός AI")}</h2>
           <p>
             {text(
-              "Open the StudyApp AI Assistant in ChatGPT or compare four in-app AI connections for Windows Local.",
-              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε τέσσερις συνδέσεις AI για Windows Local.",
+              "Open the StudyApp AI Assistant in ChatGPT or compare six in-app AI connections for Windows Local.",
+              "Άνοιξε τον Βοηθό AI του StudyApp στο ChatGPT ή σύγκρινε έξι συνδέσεις AI για Windows Local.",
             )}
           </p>
           <div className="button-row">
@@ -123,6 +125,8 @@ export function AssistantGuidePage() {
 
         {[
           ["OpenAI API", text("Your own API key. OpenAI API usage is billed separately from ChatGPT plans. Approve cloud requests before sending.", "Δικό σου κλειδί API. Η χρήση OpenAI API χρεώνεται χωριστά από τα πλάνα ChatGPT. Ενέκρινε τα αιτήματα πριν αποσταλούν στο cloud.")],
+          ["Claude API", text("Your own Anthropic API key. Approve cloud requests; provider charges may apply.", "Δικό σου κλειδί Anthropic API. Έγκριση αιτημάτων cloud· ενδέχεται να υπάρξουν χρεώσεις.")],
+          ["Gemini API", text("Your own Google AI API key. Approve cloud requests; provider charges may apply.", "Δικό σου κλειδί Google AI API. Έγκριση αιτημάτων cloud· ενδέχεται να υπάρξουν χρεώσεις.")],
           ["Ollama", text("Local models and dedicated study tools. Optional web search requires separate approval and a provider key.", "Τοπικά μοντέλα και ειδικά εργαλεία μελέτης. Η προαιρετική αναζήτηση ιστού απαιτεί ξεχωριστή έγκριση και κλειδί παρόχου.")],
           ["LM Studio", text("Local model chat and selected-file questions. Optional approved web search; dedicated AI tools have different support.", "Τοπική συνομιλία και ερωτήσεις για επιλεγμένα αρχεία. Προαιρετική εγκεκριμένη αναζήτηση ιστού· τα ειδικά εργαλεία AI έχουν διαφορετική υποστήριξη.")],
         ].map(([label, detail]) => (
