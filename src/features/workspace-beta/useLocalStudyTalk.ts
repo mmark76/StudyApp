@@ -36,7 +36,12 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     if (!enabled) return;
     const controller = new AbortController();
     void openAiApiRequest<{ configured: boolean }>("status", {}, controller.signal)
-      .then(({ configured }) => { if (!controller.signal.aborted) setApiConfigured(configured); }).catch(() => {});
+      .then(({ configured }) => {
+        if (controller.signal.aborted) return;
+        setApiConfigured(configured);
+        const previous = configured ? window.localStorage.getItem("studyapp.openai-api.model") : null;
+        if (previous) setApiModels((current) => current.length ? current : [{ slug: previous, displayName: previous }]);
+      }).catch(() => {});
     return () => controller.abort();
   }, [enabled]);
   const [models, setModels] = useState<ChatGptPlanModel[]>([]);
