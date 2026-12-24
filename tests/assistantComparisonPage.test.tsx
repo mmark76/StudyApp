@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { AI_OPTION_COLUMNS, AI_COMPARISON_GROUPS, AI_OPTION_COMPARISON_ROWS, AssistantComparisonPage } from "../src/features/assistant/AssistantComparisonPage";
 
 describe("AI options comparison page", () => {
-  it("groups fourteen actual options without redundant columns and ends with user cost", () => {
-    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "Ollama", "LM Studio"]);
+  it("groups fifteen actual options without redundant columns and ends with user cost", () => {
+    expect(AI_OPTION_COLUMNS).toEqual(["Custom GPT / Plugin", "Sign in with ChatGPT", "OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "RunPod API", "Ollama", "LM Studio"]);
     expect(AI_COMPARISON_GROUPS).toHaveLength(5);
     expect(AI_OPTION_COMPARISON_ROWS.at(-1)?.label).toEqual({ en: "Cost for the user", el: "Κόστος για τον χρήστη" });
     for (const row of AI_OPTION_COMPARISON_ROWS) {
@@ -23,8 +23,9 @@ describe("AI options comparison page", () => {
     const markup = renderToStaticMarkup(<MemoryRouter><AssistantComparisonPage /></MemoryRouter>);
     expect(markup).toContain("Compare AI options");
     AI_OPTION_COLUMNS.forEach(column => expect(markup).toContain(column));
-    expect(markup).toContain("3–12. Direct cloud APIs (10)");
+    expect(markup).toContain("3–13. Cloud API connections (11)");
     expect(markup).toContain("Supported model catalog only");
+    expect(markup).toContain("successful listing does not test inference");
     expect(markup).toContain("Authenticated text-model listing");
     expect(markup).toContain("StudyApp Local only · Windows");
     expect(markup).not.toContain("Coming soon");

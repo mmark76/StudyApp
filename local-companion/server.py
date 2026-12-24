@@ -30,6 +30,7 @@ from openai_direct import OpenAiDirect
 from claude_direct import ClaudeDirect
 from gemini_direct import GeminiDirect
 from compatible_cloud_direct import CompatibleCloudDirect
+from runpod_direct import RunPodDirect
 from credential_vault import CredentialVault, CredentialVaultError
 from browser_session import BrowserSession
 from openai_connection import ChatGptConnectionError, ChatGptConnectionSetupRequired, ChatGptModelUnavailable, ChatGptProviderFailure, ChatGptPlanConnection
@@ -55,6 +56,7 @@ DIRECT_APIS = {
     "openai-api": (OPENAI_API, "OpenAI API"),
     "claude-api": (CLAUDE_API, "Claude API"),
     "gemini-api": (GEMINI_API, "Gemini API"),
+    "runpod-api": (RunPodDirect(), "RunPod API"),
     **{f"{provider}-api": (CompatibleCloudDirect(provider), label)
        for provider, label in (
            ("grok", "Grok API"), ("deepseek", "DeepSeek API"), ("qwen", "Qwen API"),
@@ -278,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
                 provider = path.split("/")[2]
                 action = path.removeprefix(f"/api/{provider}/")
                 adapter, label = DIRECT_APIS[provider]
-                if action in {"save", "remove"} and os.name != "nt":
+                if (action in {"save", "remove"} or (provider == "runpod-api" and action != "status")) and os.name != "nt":
                     self._json({"error": f"{label} key setup requires Windows Local."}, HTTPStatus.FORBIDDEN)
                     return
                 try:

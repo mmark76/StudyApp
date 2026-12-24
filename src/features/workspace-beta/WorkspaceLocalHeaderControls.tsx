@@ -159,8 +159,8 @@ export function WorkspaceLocalHeaderControls({ localEdition, apiConfiguration, a
   // even when the separate ChatGPT sign-in status cannot be checked.
   const apiStatus = (api: DirectApiProvider) => apiStopped ? text("Unavailable", "Μη διαθέσιμο")
     : apiConfiguration?.[api] == null ? (serverOnline ? text("Not checked", "Δεν ελέγχθηκε") : text("Unavailable", "Μη διαθέσιμο"))
-    : !apiConfiguration?.[api] ? text("Key required", "Απαιτείται κλειδί")
-    : apiVerified[api] ? text("Verified", "Επιβεβαιωμένο") : text("Key configured", "Κλειδί ρυθμισμένο");
+    : !apiConfiguration?.[api] ? (api === "runpod-api" ? text("Endpoint & key required", "Απαιτούνται endpoint και κλειδί") : text("Key required", "Απαιτείται κλειδί"))
+    : apiVerified[api] ? (api === "runpod-api" ? text("Models loaded", "Μοντέλα φορτωμένα") : text("Verified", "Επιβεβαιωμένο")) : (api === "runpod-api" ? text("Endpoint configured", "Endpoint ρυθμισμένο") : text("Key configured", "Κλειδί ρυθμισμένο"));
 
   const connectionLabel = text("Connections", "Συνδέσεις");
   // The compact indicator is explicitly the Local Server's status, never an

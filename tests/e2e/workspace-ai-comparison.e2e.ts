@@ -4,7 +4,7 @@ import { webTest, openAiOptions } from "./workspace-dashboard";
 for (const [edition, test] of [["local", localTest], ["web", webTest]] as const) {
   for (const language of ["en", "el"] as const) {
     for (const width of [1440, 390]) {
-      test(`AI options compare fourteen AI options by connection type: ${edition} ${language} ${width}`, async ({ page }) => {
+      test(`AI options compare fifteen AI options by connection type: ${edition} ${language} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript(({ language, width }) => {
           localStorage.setItem("studyapp.language.v1", language);
@@ -22,9 +22,9 @@ for (const [edition, test] of [["local", localTest], ["web", webTest]] as const)
         for (const provider of ["Custom GPT / Plugin", "Sign in with ChatGPT", "Ollama", "LM Studio"]) {
           await expect(table.getByRole("columnheader", { name: new RegExp(provider.replace("/", "\\/"), "u") })).toBeVisible();
         }
-        const directProviders = frame.getByRole("region", { name: language === "en" ? "Direct cloud API providers (10)" : "Απευθείας πάροχοι cloud API (10)" });
-        await expect(directProviders.getByRole("listitem")).toHaveCount(10);
-        for (const provider of ["OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API"]) {
+        const directProviders = frame.getByRole("region", { name: language === "en" ? "Cloud API connections (11)" : "Συνδέσεις cloud API (11)" });
+        await expect(directProviders.getByRole("listitem")).toHaveCount(11);
+        for (const provider of ["OpenAI API", "Claude API", "Gemini API", "Grok API", "DeepSeek API", "Qwen API", "Kimi API", "Mistral API", "MiniMax API", "GLM API", "RunPod API"]) {
           await expect(directProviders.getByText(provider, { exact: false }).first()).toBeVisible();
         }
         await expect(table.getByText(language === "en" ? "Coming soon" : "Σύντομα", { exact: true })).toHaveCount(0);
