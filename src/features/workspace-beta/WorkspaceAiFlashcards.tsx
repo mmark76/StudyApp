@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-  const directApi = provider === "openai-api";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { askLocalModel, generateChatGptPlanFlashcards, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { savePracticeFlashcardBatch } from "../content-import/practiceContentRepository";
@@ -7,8 +6,9 @@ import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileE
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { flashcardPrompt, pickFlashcardExcerpts, readAiFlashcardDrafts, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
+export function WorkspaceAiFlashcards({ file, provider, ready, model, connectionId, openFlashcards }: { file: File; provider: "ollama" | "chatgpt" | "lm-studio" | "openai-api"; ready: boolean; model?: string; connectionId?: string | null; openFlashcards: () => void }) {
   const { language, text } = useLanguage();
+  const directApi = provider === "openai-api";
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<{ cards: AiFlashcardDraft[]; passages: LocalPdfExcerpt[] } | null>(null);
