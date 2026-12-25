@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import socket
 from pathlib import Path
 import tempfile
 import threading
@@ -150,23 +151,42 @@ class OutputEndpointTests(unittest.TestCase):
         self.temp.cleanup()
 
     def post(self, action, body, site="same-origin", origin=None, host=None, mime="application/json"):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        headers = {"Content-Type": mime, "Origin": origin or f"http://127.0.0.1:{self.port}", "Sec-Fetch-Site": site}
-        if host is not None:
-            headers["Host"] = host
-        try:
-            connection.request("POST", f"/api/study-output/{action}", json.dumps(body), headers)
-            response = connection.getresponse()
-            return response.status, json.loads(response.read())
-        finally:
-            connection.close()
+        # Send the complete small request in one write. HTTPConnection.request
+        # writes headers and body separately; a handler may reject the headers
+        # and close the connection before Windows receives the second write.
+        # This preserves actual loopback HTTP, payload and 403 assertions.
+        payload = json.dumps(body).encode("utf-8")
+        headers = {
+            "Host": host or f"127.0.0.1:{self.port}",
+            "Content-Type": mime,
+            "Origin": origin or f"http://127.0.0.1:{self.port}",
+            "Sec-Fetch-Site": site,
+            "Content-Length": str(len(payload)),
+            "Connection": "close",
+        }
+        request = (f"POST /api/study-output/{action} HTTP/1.1\r\n"
+                   + "".join(f"{key}: {value}\r\n" for key, value in headers.items())
+                   + "\r\n").encode("ascii") + payload
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as connection:
+            connection.sendall(request)
+            with http.client.HTTPResponse(connection) as response:
+                response.begin()
+                return response.status, json.loads(response.read())
 
     def test_only_same_origin_explicit_operations_write_to_disk(self):
-        for action in ("capability", "prepare", "write"):
-            self.assertEqual(self.post(action, {}, site="cross-site")[0], 403)
-            self.assertEqual(self.post(action, {}, origin="https://elsewhere.example")[0], 403)
-            self.assertEqual(self.post(action, {}, host="elsewhere.example")[0], 403)
-            self.assertEqual(self.post(action, {}, mime="text/plain")[0], 403)
+        # These payloads would succeed for a trusted caller. Verify rejection
+        # and absence of any side effect with each untrusted header.
+        rejected_bodies = {
+            "capability": {},
+            "prepare": {"tool": "quizzes"},
+            "write": {"tool": "quizzes", "id": ID, "title": "Rejected output", "content": SAMPLES["quizzes"]},
+        }
+        for action, payload in rejected_bodies.items():
+            self.assertEqual(self.post(action, payload, site="cross-site")[0], 403)
+            self.assertEqual(self.post(action, payload, origin="https://elsewhere.example")[0], 403)
+            self.assertEqual(self.post(action, payload, host="elsewhere.example")[0], 403)
+            self.assertEqual(self.post(action, payload, mime="text/plain")[0], 403)
+            self.assertFalse((self.documents / "StudyApp").exists())
         self.assertEqual(self.post("capability", {}), (200, {"supported": True}))
         self.assertEqual(self.post("capability", {"tool": "quizzes"})[0], 400)
         self.assertEqual(self.post("prepare", {"tool": "../App"})[0], 400)
