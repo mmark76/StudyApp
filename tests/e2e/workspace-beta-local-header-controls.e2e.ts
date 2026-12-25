@@ -143,6 +143,7 @@ test("Local runner status is independent, refreshes safely and does not change t
   await expect(lmUnavailable).toBeVisible();
   await expect(ollamaAvailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "on");
   await expect(lmUnavailable.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "neutral");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("qwen3:4b");
   await openConnections(page);
   await lmUnavailable.click();
@@ -224,6 +225,7 @@ test("selected unavailable local providers offer direct header recovery without 
       : { state: external ? "external" : "off" } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const quick = page.locator(".studyapp-header-quick-start");
   await expect(quick).toHaveText("Start Ollama");
   expect(actions).toEqual([]);

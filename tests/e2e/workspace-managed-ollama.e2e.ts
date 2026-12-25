@@ -62,6 +62,7 @@ test("Add Model is compact, local only, consent-gated, cancellable, and refreshe
       phase: state === "running" ? "downloading" : "finished", completed: 25, total: 100 } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const controls = page.locator(".studyapp-talk-models");
   const shortcut = controls.getByRole("button", { name: "Add Model", exact: true });
   const ollamaDetails = page.locator("#studyapp-header-ollama");

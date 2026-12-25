@@ -229,6 +229,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
     {providerStartNeeded && !(expanded && open === selectedLocal) && (selectedLocal === "ollama" && windowsFeatures
       ? <button className="studyapp-header-pill studyapp-header-quick-start" type="button" disabled={quickBusy} onClick={() => void quickStartOllama()}>{quickBusy ? text("Starting Ollama…", "Εκκίνηση Ollama…") : text("Start Ollama", "Εκκίνηση Ollama")}</button>
       : <button className="studyapp-header-pill studyapp-header-quick-start" type="button" onClick={() => showConnection(selectedLocal === "ollama" ? "ollama" : "lm-studio")}>{selectedLocal === "ollama" ? text("Ollama start help", "Βοήθεια εκκίνησης Ollama") : text("LM Studio start help", "Βοήθεια εκκίνησης LM Studio")}</button>)}
+    {localEdition && serverOnline && moodle && !moodle.session && <button className="studyapp-header-pill studyapp-moodle-promo" type="button" onClick={() => showConnection("moodle")}>{text("Connect to Moodle", "Σύνδεση στο Moodle")}</button>}
     <button className="studyapp-header-pill studyapp-connections-trigger" type="button" ref={trigger}
       aria-expanded={expanded} aria-controls="studyapp-connections-panel"
       aria-label={`${connectionLabel} · ${compactStatus}`} title={`${connectionLabel} · ${compactStatus}`}

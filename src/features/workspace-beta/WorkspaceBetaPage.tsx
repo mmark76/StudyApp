@@ -697,8 +697,8 @@ export function WorkspaceBetaPage() {
 
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
-    const aiProps = { file: toolSource, provider: talk.provider, model: talk.model,
-      connected: isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
+    const aiProps = { file: toolSource, provider: talk.provider, model: talk.providerSelected ? talk.model : "",
+      connected: talk.providerSelected && (isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured) : Boolean(localChatReady)), connectionId: chatGptPlanConnection?.connectionId };
     const usesStudySource = selectedTool && ["learning-goals", "summary", "key-points", "important-terms", "quiz", "flashcards"].includes(selectedTool.id);
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -791,7 +791,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && windowsFeatures && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls moodle={moodle} selectedProvider={talk.provider} ollamaAddModelRequest={ollamaAddModelRequest} onOllamaModelsAdded={() => { if (talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} webDisconnected={talk.webDisconnected} onWebConnectionChange={talk.changeWebConnection} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls moodle={moodle} selectedProvider={talk.providerSelected ? talk.provider : undefined} ollamaAddModelRequest={ollamaAddModelRequest} onOllamaModelsAdded={() => { if (talk.providerSelected && talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} webDisconnected={talk.webDisconnected} onWebConnectionChange={talk.changeWebConnection} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -994,8 +994,8 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "quiz" && <WorkspaceAiQuiz {...aiProps} openQuiz={openManualTool} />}
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
-                        provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
+                        provider={talk.provider} model={talk.providerSelected ? talk.model || undefined : undefined} connectionId={chatGptPlanConnection?.connectionId}
+                        ready={talk.providerSelected && (talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model))}
                         openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}

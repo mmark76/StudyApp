@@ -3147,3 +3147,10 @@ body:has(.workspace-panel-embed-shell),
   margin-block: .5rem;
 }
 .workspace-beta-import-dialog .workspace-beta-calendar-agenda li { flex-wrap: wrap; }
+
+.workspace-beta-header .studyapp-header-pill.studyapp-moodle-promo {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.workspace-beta-header .studyapp-header-pill.studyapp-moodle-promo:hover { background: color-mix(in srgb, currentColor 12%, transparent); }

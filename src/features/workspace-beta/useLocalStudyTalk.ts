@@ -27,8 +27,12 @@ export const providerNames: Record<StudyProvider, string> = { ollama: "Ollama", 
 
 export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connectionId?: string | null, directApiSupported = false) {
   const { text } = useLanguage();
-  const [selectedProvider, setProvider] = useState<StudyProvider>("ollama");
-  const provider = (selectedProvider === "chatgpt" && !chatReady) || (isDirectApiProvider(selectedProvider) && !directApiSupported) ? "ollama" : selectedProvider;
+  const [selectedProvider, setProvider] = useState<StudyProvider | null>(null);
+  const providerSelected = selectedProvider !== null && !(selectedProvider === "chatgpt" && !chatReady) &&
+    !(isDirectApiProvider(selectedProvider) && !directApiSupported);
+  // Keep the internal provider discriminant typed for existing tool props.
+  // Never discover models, restore provider history or send a request until explicitly selected.
+  const provider: StudyProvider = providerSelected && selectedProvider ? selectedProvider : "ollama";
   const [apiConfiguration, setApiConfiguration] = useState<Record<DirectApiProvider, boolean | null>>(() => directApiRecord(() => null));
   const [apiModelLists, setApiModelLists] = useState<Record<DirectApiProvider, ChatGptPlanModel[]>>(() => directApiRecord(() => []));
   const apiConfigured = isDirectApiProvider(provider) ? apiConfiguration[provider] : null;
@@ -71,7 +75,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   // An explicit Disconnect suspends the selected search provider for this browser session; the key is retained.
   const [disconnectedWebProviders, setDisconnectedWebProviders] = useState<Partial<Record<WebSearchProvider, boolean>>>({});
   const webDisconnected = webKeyConfigured === true && disconnectedWebProviders[webProvider] === true;
-  const webReady = provider !== "chatgpt" && !isDirectApiProvider(provider) && webKeyConfigured === true && !webDisconnected;
+  const webReady = providerSelected && provider !== "chatgpt" && !isDirectApiProvider(provider) && webKeyConfigured === true && !webDisconnected;
   const webStatusRevision = useRef(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
@@ -110,18 +114,18 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   const request = useRef<AbortController | null>(null);
   const activeScope = useRef("");
   const cache: PdfIndexRef = useRef(null);
-  const scope = `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}`;
+  const scope = providerSelected ? `${provider}:${provider === "chatgpt" ? connectionId ?? "" : ""}` : "unselected";
   activeScope.current = scope;
-  const archive = useChatHistoryArchive(enabled && !isDirectApiProvider(provider), isDirectApiProvider(provider) ? "ollama" : provider, connectionId);
+  const archive = useChatHistoryArchive(enabled && providerSelected && !isDirectApiProvider(provider), isDirectApiProvider(provider) ? "ollama" : provider, connectionId);
   const [resumeScope, setResumeScope] = useState("");
   const [historyNotice, setHistoryNotice] = useState("");
   const resumeKey = archive ? scope + ":" + archive.generation : "";
   const savedContextResumed = Boolean(resumeKey && resumeScope === resumeKey);
   useEffect(() => { setResumeScope(""); setHistoryNotice(""); }, [scope, archive?.generation]);
 
-  const liveTurns = useMemo(() => provider === "chatgpt"
+  const liveTurns = useMemo(() => !providerSelected ? [] : provider === "chatgpt"
     ? history.chatgpt.filter((turn) => turn.connectionId === (connectionId ?? undefined)) : history[provider],
-  [history, provider, connectionId]);
+  [history, provider, providerSelected, connectionId]);
   const savedTurns = useMemo<Turn[]>(() => {
     const liveIds = new Set(liveTurns.map((turn) => turn.archiveId));
     return (archive?.turns ?? []).filter((pair) => !liveIds.has(pair.id)).map((pair) => ({
@@ -129,7 +133,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
       contextEligible: true, connectionId: provider === "chatgpt" ? connectionId ?? undefined : undefined,
     }));
   }, [archive, liveTurns, provider, connectionId]);
-  const visibleMessages = useMemo(() => [...savedTurns, ...liveTurns], [savedTurns, liveTurns]);
+  const visibleMessages = useMemo(() => providerSelected ? [...savedTurns, ...liveTurns] : [], [savedTurns, liveTurns, providerSelected]);
   function turnsForContext() {
     return savedContextResumed ? [...savedTurns, ...liveTurns] : liveTurns;
   }
@@ -155,24 +159,26 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   function select(next: StudyProvider) {
     if (isDirectApiProvider(next) && (!directApiSupported || !apiConfiguration[next] || !apiModelLists[next].length)) return;
-    if (next === provider || (next === "chatgpt" && !chatReady)) return;
+    if ((providerSelected && next === provider) || (next === "chatgpt" && !chatReady)) return;
     cancel();
     setError("");
     setProvider(next);
     setModels([]);
     setModel("");
-    setFiles([]);
-    setFileError("");
-    cache.current = null;
+    if (providerSelected || next === "chatgpt" || isDirectApiProvider(next)) {
+      setFiles([]);
+      setFileError("");
+      cache.current = null;
+    }
     setWeb(false);
   }
 
   useEffect(() => {
-    if (!directApiSupported) setProvider(current => isDirectApiProvider(current) ? "ollama" : current);
+    if (!directApiSupported) setProvider(current => isDirectApiProvider(current) ? null : current);
   }, [directApiSupported]);
 
   useEffect(() => {
-    if (!chatReady) setProvider((current) => current === "chatgpt" ? "ollama" : current);
+    if (!chatReady) setProvider((current) => current === "chatgpt" ? null : current);
     setHistory((previous) => ({ ...previous, chatgpt: [] }));
     setChatContextDecision(null);
   }, [chatReady, connectionId]);
@@ -186,7 +192,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   useEffect(() => {
     setModels([]);
     setModel("");
-    if (!enabled) { setWebKeyConfigured(null); return; }
+    if (!enabled) { setWebKeyConfigured(null); setLoading(false); return; }
+    if (!providerSelected) { setLoading(false); setError(""); setWeb(false); return; }
     if (isDirectApiProvider(provider)) {
       const previous = window.localStorage.getItem(directApiModelPreference(provider));
       setModels(activeApiModels ?? []);
@@ -218,7 +225,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         : text(`Check that ${providerNames[provider]} is connected.`, `Έλεγξε τη σύνδεση του ${providerNames[provider]}.`));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, provider, refresh, scope, text, activeApiModels]);
+  }, [enabled, provider, providerSelected, refresh, scope, text, activeApiModels]);
 
   function clearFiles() {
     cache.current = null;
@@ -257,9 +264,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setChatContextDecision({ connectionId, allowed: agreed });
   }
 
-  const sourceBlocked = isDirectApiProvider(provider) ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady));
+  const sourceBlocked = !providerSelected || (isDirectApiProvider(provider) ? !apiConfigured : provider !== "chatgpt" && Boolean(fileError || (web && !webReady)));
   async function ask(question: string, onAccepted: () => void, onFailed: () => void) {
-    if (request.current || loading || sourceBlocked || !model || !question) return;
+    if (!providerSelected || request.current || loading || sourceBlocked || !model || !question) return;
     if (isDirectApiProvider(provider) && !window.confirm(provider === "runpod-api" ? text(
       "Send only this message to your configured RunPod endpoint? This may wake billable workers. No files or previous messages will be sent.",
       "Να σταλεί μόνο αυτό το μήνυμα στο ρυθμισμένο RunPod endpoint σου; Μπορεί να ενεργοποιηθούν χρεώσιμοι workers. Δεν θα σταλούν αρχεία ή προηγούμενα μηνύματα.") : text(
@@ -370,12 +377,13 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   }
 
   return {
-    provider, select, composer, models, model, setModel: (value: string) => {
+    provider, providerSelected, select, composer, models, model, setModel: (value: string) => {
+      if (!providerSelected) return;
       if (isDirectApiProvider(provider)) window.localStorage.setItem(directApiModelPreference(provider), value);
       setModel(value);
     }, loading, error, pending, provisional, stage, ask, cancel, sourceBlocked,
-    messages: visibleMessages, historyNotice, hasSavedHistory: savedTurns.length > 0,
-    savedContextResumed, changeSavedContext, refreshModels: () => { setError(""); setRefresh((value) => value + 1); },
+    messages: visibleMessages, historyNotice, hasSavedHistory: providerSelected && savedTurns.length > 0,
+    savedContextResumed, changeSavedContext, refreshModels: () => { if (!providerSelected) return; setError(""); setRefresh((value) => value + 1); },
     directApiSupported, apiConfigured, apiConfiguration, apiModelLists,
     setApiModels: (api: DirectApiProvider, items: ChatGptPlanModel[]) => {
       if (provider === api) cancel();

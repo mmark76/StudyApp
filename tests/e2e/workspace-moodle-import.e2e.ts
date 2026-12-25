@@ -42,16 +42,16 @@ test("Moodle connects, imports real file bytes via companion path, syncs calenda
   const sources = page.locator(".studyapp-left-tools");
   await expect(sources.getByRole("button")).toHaveText(["Import from this device", "Import from cloud", "Import from Moodle"]);
   expect(requests).toEqual([]);
-  await openConnections(page);
+  await page.getByRole("button", { name: "Connect to Moodle", exact: true }).click();
   const panel = page.getByRole("region", { name: "Connection status and controls" });
   const rows = panel.locator(".studyapp-header-disclosure > button");
   await expect(rows.nth(1)).toHaveAccessibleName("Moodle · Disconnected");
-  await rows.nth(1).click();
   const connection = panel.getByRole("region", { name: "Moodle", exact: true });
   await connection.getByLabel("Moodle URL").fill(site);
   await connection.getByLabel("API token").fill(token);
   await connection.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(rows.nth(1)).toHaveAccessibleName("Moodle · Connected");
+  await expect(page.getByRole("button", { name: "Connect to Moodle", exact: true })).toHaveCount(0);
   await expect.poll(() => calendarCount).toBe(1);
   await page.keyboard.press("Escape");
   await sources.getByRole("button", { name: "Import from Moodle" }).click();
@@ -77,6 +77,7 @@ test("Moodle connects, imports real file bytes via companion path, syncs calenda
   await openConnections(page);
   await rows.nth(1).click();
   await connection.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Connect to Moodle", exact: true })).toBeVisible();
   await expect(rows.nth(1)).toHaveAccessibleName("Moodle · Disconnected");
   expect(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).not.toContain(token);
 });
