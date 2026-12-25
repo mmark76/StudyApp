@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 const repositoryUrl = "https://github.com/mmark76/StudyApp-Releases";
 
-const screenshots = Object.fromEntries(["workspace", "quiz", "roadmap"].map(name => {
+const screenshots = Object.fromEntries(["workspace", "quiz", "roadmap", "connections", "summary", "flashcards", "calendar"].map(name => {
   const bytes = readFileSync(new URL(`../ops/screenshots/${name}.webp`, import.meta.url));
   if (bytes.length > 96 * 1024 || bytes.length < 20 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP" || bytes.readUInt32LE(4) !== bytes.length - 8) throw new Error("Invalid preview image.");
   return [`__STUDYAPP_SCREENSHOT_${name.toUpperCase()}__`, `data:image/webp;base64,${bytes.toString("base64")}`];
@@ -21,6 +21,14 @@ const languageCopy = {
     "QUIZ_CAPTION": "Quiz",
     "ROADMAP_ALT": "An example study roadmap for photosynthesis in StudyApp",
     "ROADMAP_CAPTION": "Study Roadmaps",
+    "CONNECTIONS_ALT": "StudyApp connection controls for the local server, Moodle and AI providers",
+    "CONNECTIONS_CAPTION": "Connections · Local and cloud AI",
+    "SUMMARY_ALT": "An example source-grounded study summary on photosynthesis",
+    "SUMMARY_CAPTION": "Summary of uploaded material",
+    "FLASHCARDS_ALT": "Example flashcards about photosynthesis",
+    "FLASHCARDS_CAPTION": "Flashcards",
+    "CALENDAR_ALT": "StudyApp calendar showing sample study priorities and deadlines",
+    "CALENDAR_CAPTION": "Priorities & Calendar",
     "PREVIEW_NOTE": "Actual desktop interface with illustrative study material and example results.",
     "COPYRIGHT": "© 2026 Markellos Markides. All rights reserved.",
     "CANONICAL": "https://studyapp.markellosecosystem.com/",
@@ -52,6 +60,14 @@ const languageCopy = {
     "QUIZ_CAPTION": "Κουίζ",
     "ROADMAP_ALT": "Παράδειγμα χάρτη μελέτης για τη φωτοσύνθεση στο StudyApp",
     "ROADMAP_CAPTION": "Χάρτες μελέτης",
+    "CONNECTIONS_ALT": "Ρυθμίσεις σύνδεσης StudyApp για τον τοπικό διακομιστή, Moodle και παρόχους AI",
+    "CONNECTIONS_CAPTION": "Συνδέσεις · Τοπική και cloud AI",
+    "SUMMARY_ALT": "Παράδειγμα περίληψης της φωτοσύνθεσης με αναφορές πηγών",
+    "SUMMARY_CAPTION": "Περίληψη υλικού",
+    "FLASHCARDS_ALT": "Ενδεικτικές κάρτες μελέτης για τη φωτοσύνθεση",
+    "FLASHCARDS_CAPTION": "Κάρτες μελέτης",
+    "CALENDAR_ALT": "Ημερολόγιο StudyApp με ενδεικτικές προτεραιότητες και προθεσμίες",
+    "CALENDAR_CAPTION": "Προτεραιότητες και ημερολόγιο",
     "PREVIEW_NOTE": "Πραγματική εμφάνιση εφαρμογής υπολογιστή με ενδεικτικό υλικό και αποτελέσματα.",
     "COPYRIGHT": "© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.",
     "CANONICAL": "https://studyapp.markellosecosystem.com/el/",

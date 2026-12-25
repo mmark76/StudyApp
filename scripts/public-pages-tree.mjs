@@ -35,12 +35,12 @@ export async function makePublicPagesTree(directory) {
       files["sw.js"] !== await readFile(new URL("../ops/pages-maintenance-sw.js", import.meta.url), "utf8")) {
     throw new Error("Unexpected public landing metadata.");
   }
-  const approvedImages = await Promise.all(["workspace", "quiz", "roadmap"].map(name =>
+  const approvedImages = await Promise.all(["workspace", "quiz", "roadmap", "connections", "summary", "flashcards", "calendar"].map(name =>
     readFile(new URL(`../ops/screenshots/${name}.webp`, import.meta.url))));
   for (const [file, language] of [["index.html", "en"], ["el/index.html", "el"]]) {
     const page = files[file];
     const images = [...page.matchAll(/<img src="data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})" alt="[^"<>]+">/gu)];
-    const validImages = images.length === 3 && (page.match(/<img\b/giu) ?? []).length === 3 &&
+    const validImages = images.length === approvedImages.length && (page.match(/<img\b/giu) ?? []).length === approvedImages.length &&
       images.every(([, encoded], index) => {
         const bytes = Buffer.from(encoded, "base64");
         return bytes.equals(approvedImages[index]) && bytes.length >= 20 && bytes.length <= 96 * 1024 && bytes.toString("base64") === encoded &&
