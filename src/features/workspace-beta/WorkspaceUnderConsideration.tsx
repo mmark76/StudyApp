@@ -7,12 +7,8 @@ import "./WorkspaceUnderConsideration.css";
 const titles = [
   ["Notation and Formula Sheet", "Συμβολισμοί και Τυπολόγιο"],
   ["Video Lessons", "Βιντεομαθήματα"],
-  ["Worked Exercises", "Λυμένες ασκήσεις"],
-  ["Short Exercises", "Σύντομες ασκήσεις"],
-  ["My Submissions", "Οι υποβολές μου"],
+  ["Exercises", "Ασκήσεις"],
   ["Practice Exams", "Προσομοιώσεις εξετάσεων"],
-  ["Related Theory Hints", "Υποδείξεις σχετικής θεωρίας"],
-  ["Review Mistakes", "Επανάληψη λαθών"],
 ] as const;
 
 export function WorkspaceUnderConsideration() {

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 const labels = {
-  en: ["Notation and Formula Sheet", "Video Lessons", "Worked Exercises", "Short Exercises", "My Submissions", "Practice Exams", "Related Theory Hints", "Review Mistakes"],
-  el: ["Συμβολισμοί και Τυπολόγιο", "Βιντεομαθήματα", "Λυμένες ασκήσεις", "Σύντομες ασκήσεις", "Οι υποβολές μου", "Προσομοιώσεις εξετάσεων", "Υποδείξεις σχετικής θεωρίας", "Επανάληψη λαθών"],
+  en: ["Notation and Formula Sheet", "Video Lessons", "Exercises", "Practice Exams"],
+  el: ["Συμβολισμοί και Τυπολόγιο", "Βιντεομαθήματα", "Ασκήσεις", "Προσομοιώσεις εξετάσεων"],
 };
 
 for (const [language, viewport] of [
