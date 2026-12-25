@@ -188,8 +188,7 @@
 }
 
 :root[data-workspace-theme="dark"] .workspace-beta-info-modal-header p,
-:root[data-workspace-theme="dark"] .workspace-beta-info-version,
-:root[data-workspace-theme="dark"] .workspace-beta-info-meta .workspace-beta-info-privacy {
+:root[data-workspace-theme="dark"] .workspace-beta-info-version {
   color: #aaa9a2;
 }
 

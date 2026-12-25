@@ -2004,20 +2004,36 @@ body:has(.workspace-panel-embed-shell),
 .workspace-beta-global-footer {
   display: flex;
   flex: 0 0 auto;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.85rem;
+  gap: 0.12rem;
   padding: 0.38rem 0.75rem;
   border-top: 1px solid #dfdfda;
   background: #fdfdfb;
   color: #74746e;
-  font-size: var(--workspace-type-micro, 10px);
+  font-size: var(--workspace-type-small, 0.7rem);
   line-height: 1.4;
   text-align: center;
 }
 
-.workspace-beta-global-footer > span,
+.workspace-beta-footer-identity {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.1rem 0.85rem;
+  max-inline-size: 100%;
+}
+
+.workspace-beta-footer-privacy {
+  margin: 0;
+  max-inline-size: 100%;
+  font-size: var(--workspace-type-micro, 10px);
+  line-height: 1.4;
+}
+
+.workspace-beta-footer-identity > span,
 .workspace-beta-footer-version {
   color: inherit;
   font-weight: var(--workspace-weight-regular, 400);

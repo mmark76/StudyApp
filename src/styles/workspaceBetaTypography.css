@@ -537,16 +537,3 @@
   font-size: var(--workspace-type-heading);
   font-weight: var(--workspace-weight-heading);
 }
-
-/* About metadata: identity/build first, compact processing disclosure below. */
-.workspace-beta-info-meta .workspace-beta-info-copyright {
-  font-size: var(--workspace-type-body);
-}
-
-.workspace-beta-info-meta .workspace-beta-info-version {
-  font-size: var(--workspace-type-support);
-}
-
-.workspace-beta-info-meta .workspace-beta-info-privacy {
-  font-size: var(--workspace-type-micro);
-}

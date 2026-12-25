@@ -826,9 +826,9 @@ export function WorkspaceBetaPage() {
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy"><WorkspaceMenuIcon name="shield" />{text("Privacy & Analytics", "Απόρρητο & Analytics")}</Link>
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright"><WorkspaceMenuIcon name="copyright" />{text("Copyright protected", "Πνευματικά δικαιώματα")}</Link>
                     <div className="workspace-beta-info-meta">
-                      <p className="workspace-beta-info-copyright">© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
+                      <p>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
+                      <p>{localEdition ? text("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.", "Επιλέγεις πού γίνεται η επεξεργασία του υλικού μελέτης σου: στη συσκευή σου με τοπική AI ή στο cloud με τη ρητή έγκρισή σου.") : text("Use StudyApp Local to choose on-device AI or cloud AI.", "Χρησιμοποίησε το StudyApp Local για να επιλέξεις τοπική AI ή AI στο cloud.")}</p>
                       <small className="workspace-beta-info-version">{__APP_BUILD_ID__}</small>
-                      <p className="workspace-beta-info-privacy">{text("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.", "Επιλέγεις πού γίνεται η επεξεργασία του υλικού μελέτης σου: στη συσκευή σου με τοπική AI ή στο cloud με τη ρητή έγκρισή σου.")}</p>
                     </div>
                   </div>
                 </WorkspaceHoverMenu>
@@ -929,8 +929,11 @@ export function WorkspaceBetaPage() {
               <circle cx="12" cy="12" r="3" />
             </svg>
           </Link>
-          <span>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</span>
-          <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
+          <div className="workspace-beta-footer-identity">
+            <span>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</span>
+            <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
+          </div>
+          {localEdition && <p className="workspace-beta-footer-privacy">{text("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.", "Επιλέγεις πού γίνεται η επεξεργασία του υλικού μελέτης σου: στη συσκευή σου με τοπική AI ή στο cloud με τη ρητή έγκρισή σου.")}</p>}
         </footer>
         {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} data-workspace-view={workspaceView} className={`workspace-beta-tool-dialog${workspaceView === "plugins" && !aiOptionsVisible ? " workspace-beta-plugins-dialog" : ""}`}
           aria-labelledby="workspace-tool-title" onCancel={(event) => { event.preventDefault(); closeTool(); }}>

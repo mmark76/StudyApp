@@ -10,18 +10,16 @@ test("Workspace BETA has one full-width versioned footer below all three panels"
   await expect(footer).toBeVisible();
   await expect(footer).toContainText("© 2026 Markellos Markides. All rights reserved.");
   await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
+  await expect(footer.locator(".workspace-beta-footer-privacy")).toHaveText("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.");
+  expect(await footer.evaluate((element) => {
+    const identity = element.querySelector<HTMLElement>(".workspace-beta-footer-identity")!;
+    const privacy = element.querySelector<HTMLElement>(".workspace-beta-footer-privacy")!;
+    return parseFloat(getComputedStyle(privacy).fontSize) < parseFloat(getComputedStyle(identity).fontSize)
+      && identity.getBoundingClientRect().bottom <= privacy.getBoundingClientRect().top + 1;
+  })).toBe(true);
   await openAbout(page);
   await expect(page.locator(".workspace-beta-info-meta")).toContainText("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.");
   await expect(page.locator(".workspace-beta-info-version")).toHaveText(/^v\d+\.\d+\.\d+_\d{8}_\d{4}_(?:[0-9a-f]{7}|local)$/u);
-  const meta = page.locator(".workspace-beta-info-meta");
-  expect(await meta.evaluate((element) => {
-    const copyright = element.querySelector<HTMLElement>(".workspace-beta-info-copyright")!;
-    const version = element.querySelector<HTMLElement>(".workspace-beta-info-version")!;
-    const privacy = element.querySelector<HTMLElement>(".workspace-beta-info-privacy")!;
-    const size = (node: HTMLElement) => parseFloat(getComputedStyle(node).fontSize);
-    return size(privacy) < size(copyright) && size(privacy) < size(version)
-      && version.getBoundingClientRect().bottom <= privacy.getBoundingClientRect().top + 1;
-  })).toBe(true);
   const [footerBox, mainBox, gridBox] = await Promise.all([footer.boundingBox(), main.boundingBox(), grid.boundingBox()]);
   if (!footerBox || !mainBox || !gridBox) throw new Error("Workspace layout is not measurable");
   expect(Math.abs(footerBox.x - gridBox.x)).toBeLessThan(2);
@@ -47,5 +45,6 @@ test("Workspace footer copyright is localized and stays within a narrow screen",
   const footer = page.locator(".workspace-beta-global-footer");
   await expect(footer).toContainText("© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.");
   await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
+  await expect(footer.locator(".workspace-beta-footer-privacy")).toHaveText("Επιλέγεις πού γίνεται η επεξεργασία του υλικού μελέτης σου: στη συσκευή σου με τοπική AI ή στο cloud με τη ρητή έγκρισή σου.");
   expect(await footer.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 });
