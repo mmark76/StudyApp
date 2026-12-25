@@ -22,7 +22,8 @@ describe("StudyApp download-only site", () => {
     expect(english).toContain("© 2026 Markellos Markides. All rights reserved.");
     expect(greek).toContain("© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.");
     for (const html of [english, greek]) {
-      expect(html.match(/<img src="data:image\/webp;base64,/gu)).toHaveLength(3);
+      expect(html.match(/<img src="data:image\/webp;base64,/gu)).toHaveLength(7);
+      expect(html.match(/<figure class="preview-wide">/gu)).toHaveLength(3);
       expect(html.indexOf('class="landing-copy"')).toBeLessThan(html.indexOf('class="app-preview"'));
     }
     expect(english).toContain("Updating to a newer version");

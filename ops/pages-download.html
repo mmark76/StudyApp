@@ -29,11 +29,11 @@
     main { max-inline-size: 88rem; margin-inline: auto; padding: clamp(2.5rem, 8vh, 5rem) clamp(1rem, 5vw, 3rem) 2rem; }
     .landing-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
     .landing-copy, .app-preview { min-inline-size: 0; }
-    .app-preview { margin-block-start: .45rem; position: sticky; inset-block-start: 2rem; }
+    .app-preview { margin-block-start: .45rem; }
     .app-preview h2 { font-size: 1.1rem; }
     .preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
     .preview-grid figure { margin: 0; min-inline-size: 0; }
-    .preview-grid figure:first-child { grid-column: 1 / -1; }
+    .preview-grid figure.preview-wide { grid-column: 1 / -1; }
     .preview-grid img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .65rem; background: #17191e; box-shadow: 0 4px 16px #0001; }
     .preview-grid figcaption { color: var(--muted); font-size: .85rem; margin-block-start: .3rem; }
     .preview-note { color: var(--muted); font-size: .85rem; margin: .8rem 0 0; }
@@ -105,9 +105,13 @@
     <aside class="app-preview" aria-labelledby="preview-title">
       <h2 id="preview-title">__STUDYAPP_PREVIEW_TITLE__</h2>
       <div class="preview-grid">
-        <figure><img src="__STUDYAPP_SCREENSHOT_WORKSPACE__" alt="__STUDYAPP_WORKSPACE_ALT__"><figcaption>__STUDYAPP_WORKSPACE_CAPTION__</figcaption></figure>
-        <figure><img src="__STUDYAPP_SCREENSHOT_QUIZ__" alt="__STUDYAPP_QUIZ_ALT__"><figcaption>__STUDYAPP_QUIZ_CAPTION__</figcaption></figure>
-        <figure><img src="__STUDYAPP_SCREENSHOT_ROADMAP__" alt="__STUDYAPP_ROADMAP_ALT__"><figcaption>__STUDYAPP_ROADMAP_CAPTION__</figcaption></figure>
+        <figure class="preview-wide"><img src="__STUDYAPP_SCREENSHOT_WORKSPACE__" alt="__STUDYAPP_WORKSPACE_ALT__"><figcaption>__STUDYAPP_WORKSPACE_CAPTION__</figcaption></figure>
+        <figure class="preview-wide"><img src="__STUDYAPP_SCREENSHOT_QUIZ__" alt="__STUDYAPP_QUIZ_ALT__"><figcaption>__STUDYAPP_QUIZ_CAPTION__</figcaption></figure>
+        <figure class="preview-wide"><img src="__STUDYAPP_SCREENSHOT_ROADMAP__" alt="__STUDYAPP_ROADMAP_ALT__"><figcaption>__STUDYAPP_ROADMAP_CAPTION__</figcaption></figure>
+        <figure><img src="__STUDYAPP_SCREENSHOT_CONNECTIONS__" alt="__STUDYAPP_CONNECTIONS_ALT__"><figcaption>__STUDYAPP_CONNECTIONS_CAPTION__</figcaption></figure>
+        <figure><img src="__STUDYAPP_SCREENSHOT_SUMMARY__" alt="__STUDYAPP_SUMMARY_ALT__"><figcaption>__STUDYAPP_SUMMARY_CAPTION__</figcaption></figure>
+        <figure><img src="__STUDYAPP_SCREENSHOT_FLASHCARDS__" alt="__STUDYAPP_FLASHCARDS_ALT__"><figcaption>__STUDYAPP_FLASHCARDS_CAPTION__</figcaption></figure>
+        <figure><img src="__STUDYAPP_SCREENSHOT_CALENDAR__" alt="__STUDYAPP_CALENDAR_ALT__"><figcaption>__STUDYAPP_CALENDAR_CAPTION__</figcaption></figure>
       </div>
       <p class="preview-note">__STUDYAPP_PREVIEW_NOTE__</p>
     </aside>
