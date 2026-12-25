@@ -158,3 +158,27 @@
     text-align: center;
   }
 }
+
+/* Keep whole words readable on desktop; scroll within the table on narrow screens. */
+.workspace-panel-embed-main .important-info-limits-table {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.workspace-panel-embed-main .important-info-limits-table table {
+  table-layout: fixed;
+  min-inline-size: 42rem;
+}
+
+.workspace-panel-embed-main .important-info-limits-table col:nth-child(1),
+.workspace-panel-embed-main .important-info-limits-table col:nth-child(2),
+.workspace-panel-embed-main .important-info-limits-table col:nth-child(3) {
+  width: 20%;
+}
+
+.workspace-panel-embed-main .important-info-limits-table :is(th, td) {
+  padding: 0.48rem 0.55rem;
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: top;
+}

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
 type WorkspaceTheme = "light" | "dark";
@@ -37,7 +37,7 @@ export function WorkspaceThemeToggle({ icon }: { icon?: ReactNode }) {
   const { text } = useLanguage();
   const [theme, setTheme] = useState<WorkspaceTheme>(readWorkspaceTheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute("data-workspace-theme", theme);
     applyThemeToWorkspaceFrames(theme);
 
@@ -57,7 +57,19 @@ export function WorkspaceThemeToggle({ icon }: { icon?: ReactNode }) {
     return () => document.removeEventListener("load", applyThemeOnFrameLoad, true);
   }, [theme]);
 
-  useEffect(() => () => {
+  // Legal pages open in separate same-origin tabs. Theme changes should be
+  // reflected there and in the Workspace without a manual refresh.
+  useEffect(() => {
+    const onThemeStorageChange = (event: StorageEvent) => {
+      if (event.key === WORKSPACE_THEME_STORAGE_KEY || event.key === null) {
+        setTheme(readWorkspaceTheme());
+      }
+    };
+    window.addEventListener("storage", onThemeStorageChange);
+    return () => window.removeEventListener("storage", onThemeStorageChange);
+  }, []);
+
+  useLayoutEffect(() => () => {
     document.documentElement.removeAttribute("data-workspace-theme");
   }, []);
 

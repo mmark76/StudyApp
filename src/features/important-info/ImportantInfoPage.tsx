@@ -151,8 +151,9 @@ export function ImportantInfoPage() {
       <section className="content-panel important-info-section" id="important-info-files">
         <p className="eyebrow">{text("Files and limits", "Αρχεία και όρια")}</p>
         <h3>{text("What StudyApp accepts locally", "Τι δέχεται το StudyApp τοπικά")}</h3>
-        <div className="table-scroll">
+        <div className="table-scroll important-info-limits-table" role="region" aria-label={text("Supported files and limits", "Υποστηριζόμενα αρχεία και όρια")} tabIndex={0}>
           <table>
+            <colgroup><col /><col /><col /><col /></colgroup>
             <thead>
               <tr>
                 <th>{text("Area", "Ενότητα")}</th>
