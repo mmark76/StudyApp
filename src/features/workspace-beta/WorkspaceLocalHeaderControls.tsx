@@ -82,6 +82,19 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
     setExpanded(true);
   }, [ollamaAddModelRequest]);
 
+  // On narrow screens the compact list is deliberately scrollable. When a
+  // disclosure opens, align its row near the top of that list only, so the
+  // first controls are immediately reachable without moving the whole page.
+  useEffect(() => {
+    if (!expanded || !open || !window.matchMedia("(max-width: 640px)").matches) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = root.current?.querySelector<HTMLElement>(".studyapp-connections-panel");
+      const row = root.current?.querySelector<HTMLElement>(`#studyapp-header-${open}`)?.parentElement;
+      if (panel && row) panel.scrollTop += row.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, open]);
+
   function showConnection(key: HeaderMenu) {
     trigger.current?.focus();
     setOpen(key);

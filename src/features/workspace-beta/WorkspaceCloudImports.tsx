@@ -181,7 +181,7 @@ export function WorkspaceImportDialog({ kind, moodle, onClose, onImport }: {
       <label>{text("Download URL", "Διεύθυνση λήψης")}<input type="url" autoComplete="off" required value={url} onChange={event => setUrl(event.target.value)} disabled={busy} /></label>
       <button type="submit" disabled={busy || !moodle.online || !url.trim()}>{text("Download and import", "Λήψη και εισαγωγή")}</button>
     </form> : !session ? <MoodleConnectionPanel moodle={moodle} /> : <>
-      <label>{text("Course", "Μάθημα")}<select value={course} disabled={busy} onChange={event => { setCourse(event.target.value); setFiles([]); setLoaded(false); setError(""); }}>
+      <label>{text("Course", "Μάθημα")}<select aria-label={text("Course", "Μάθημα")} value={course} disabled={busy} onChange={event => { setCourse(event.target.value); setFiles([]); setLoaded(false); setError(""); }}>
         <option value="">{text("Select course", "Επιλέξτε μάθημα")}</option>
         {session.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select></label>
