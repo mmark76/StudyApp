@@ -1,8 +1,10 @@
 import type { LocalDocumentFormat, LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
-import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary } from "../summary/fullDocumentSummary";
+import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary, type SummaryInput } from "../summary/fullDocumentSummary";
+import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES } from "./studyFileLimits";
 
 export type StudyMaterialProgress = { phase: "extract" | "batch"; completed: number; total: number };
+export class IncompleteStudyMaterialError extends Error {}
 export type CompleteStudyMaterial = { passages: LocalPdfExcerpt[]; sections: number };
 
 
@@ -13,20 +15,38 @@ function formatOf(name: string): LocalDocumentFormat | undefined {
   return undefined;
 }
 
-/** All readable sections are partitioned once; no relevance selection or fixed sample. */
-export async function prepareFullStudyMaterial(file: File, signal: AbortSignal, progress: (value: StudyMaterialProgress) => void = () => undefined): Promise<CompleteStudyMaterial> {
+export function supportedStudyFiles(files: readonly File[] | null): files is readonly File[] {
+  return Boolean(files?.length && files.every(file => file.size > 0 && isLocalStudyFileName(file.name))
+    && files.reduce((total, file) => total + file.size, 0) <= MAX_STUDY_PDF_BYTES);
+}
+
+export const studyFileNames = (files: readonly File[]) => files.map(file => file.name).join(", ");
+export const studyFileTitle = (files: readonly File[]) => studyFileNames(files).trim().slice(0, 240);
+export const isLocalStudyProvider = (provider: string): provider is "ollama" | "lm-studio" => provider === "ollama" || provider === "lm-studio";
+
+export function studySummaryInputs(files: readonly File[]): SummaryInput[] {
+  return files.map((file, index) => {
+    const duplicate = files.filter(other => other.name === file.name).length > 1;
+    const prefix = duplicate ? `(${index + 1}) ` : "";
+    return { kind: "file", file: { id: `workspace-source-${index + 1}`, title: (prefix + file.name).trim().slice(0, 240),
+      fileName: file.name, size: file.size, data: file, mimeType: file.type || undefined, createdAt: "" } };
+  });
+}
+
+/** All readable sections of every selected file, preserving source identity and order. */
+export async function prepareFullStudyMaterial(source: File | readonly File[], signal: AbortSignal, progress: (value: StudyMaterialProgress) => void = () => undefined): Promise<CompleteStudyMaterial> {
+  const files = source instanceof File ? [source] : source;
   const limits = { ...DEFAULT_SUMMARY_LIMITS, maxFileBytes: MAX_STUDY_PDF_BYTES, maxJobBytes: MAX_STUDY_PDF_BYTES, maxChunkCharacters: 1000 };
-  const title = file.name.trim().slice(0, 240);
+  const input = studySummaryInputs(files);
   progress({ phase: "extract", completed: 0, total: 0 });
-  const result = await prepareCompleteSummary([{ kind: "file", file: {
-    id: "full-study-source", title, fileName: file.name, size: file.size, data: file, mimeType: file.type || undefined, createdAt: "",
-  } }], value => { if (value.phase === "extract") progress({ phase: "extract", completed: value.completed, total: value.total }); }, limits, signal);
+  const result = await prepareCompleteSummary(input, value => { if (value.phase === "extract") progress({ phase: "extract", completed: value.completed, total: value.total }); }, limits, signal);
   signal.throwIfAborted();
-  if (!result.complete) throw new Error("Some source sections could not be read. Use OCR if needed; no partial draft was generated.");
-  const format = formatOf(file.name);
-  return { sections: result.coverage.length, passages: result.chunks.map(chunk => ({
-    title, page: chunk.page, text: chunk.text, ...(format ? { format } : {}),
-  })) };
+  if (!result.complete) throw new IncompleteStudyMaterialError("Some source sections could not be read. Use OCR if needed; no partial draft was generated.");
+  const formats = new Map(input.map((item, index) => [`S${index + 1}`, formatOf(files[index].name)]));
+  return { sections: result.coverage.length, passages: result.chunks.map(chunk => {
+    const format = formats.get(chunk.sourceId);
+    return { title: chunk.documentTitle, page: chunk.page, text: chunk.text, ...(format ? { format } : {}) };
+  }) };
 }
 
 export const studyBatchCount = (passages: readonly LocalPdfExcerpt[], batchSize: number) => Math.ceil(passages.length / batchSize);

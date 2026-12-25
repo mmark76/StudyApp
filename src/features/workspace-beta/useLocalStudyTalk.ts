@@ -6,7 +6,7 @@ import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
 import { recentTalkContext } from "./talkConversationContext";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
-import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
+import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
 
 export type StudyProvider = LocalRunner | "chatgpt" | DirectApiProvider;
@@ -237,9 +237,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   function chooseFiles(selected: File[]) {
     if (!selected.length) return;
-    if (selected.length > MAX_STUDY_PDFS || selected.some((file) => !isLocalStudyFileName(file.name)) ||
+    if (selected.some((file) => !isLocalStudyFileName(file.name)) ||
         selected.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-      setFileError(text("Choose up to eight PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε έως οκτώ αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
+      setFileError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
       return;
     }
     cache.current = null;
@@ -330,7 +330,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         const contextEligible = !files.length && !selectedPdfs && !web;
         const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
         const batchSize = pdf.overview ? 5 : 3;
-        const total = Math.max(1, Math.ceil(pdf.passages.length / batchSize));
+        const total = Math.max(1, Math.ceil(pdf.passages.length / batchSize), Math.ceil((selectedPdfs?.length ?? 0) / 8));
         const answers: string[] = [];
         const sources: LocalStudySource[] = [];
         for (let index = 0; index < total; index++) {
@@ -341,7 +341,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           const offset = sources.length;
           const result = await streamLocalTalk(provider, {
             model, message: question, agent: false, passages,
-            pdfOverview: total > 1 && pdf.overview ? "sampled" : pdf.overview, selectedPdfs,
+            pdfOverview: total > 1 && pdf.overview ? "sampled" : pdf.overview, selectedPdfs: selectedPdfs?.slice(index * 8, (index + 1) * 8),
             ...(previous.length ? { conversationHistory: previous } : {}),
             ...(webQuery && index === 0 ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
           }, (delta) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { prepareFullStudyMaterial, processStudyBatches, mergeCitedRows, parseCitedBatchRows } from "../src/features/workspace-beta/completeStudyMaterial";
+import { prepareFullStudyMaterial, supportedStudyFiles, processStudyBatches, mergeCitedRows, parseCitedBatchRows } from "../src/features/workspace-beta/completeStudyMaterial";
 import { parseImportantTerms, type ImportantTermDraft } from "../src/features/workspace-beta/generatedImportantTerms";
 
 describe("complete source material batches", () => {
@@ -14,6 +14,23 @@ describe("complete source material batches", () => {
       return "[]";
     }, () => [], () => undefined);
     expect(received.join("")).toBe(source);
+  });
+
+  it("covers every selected text file in order and disambiguates identical names", async () => {
+    const first = "First document content. ".repeat(120);
+    const second = "Second document final distinctive passage.";
+    const files = [new File([first], "same.txt", { type: "text/plain" }), new File([second], "same.txt", { type: "text/plain" })];
+    const material = await prepareFullStudyMaterial(files, new AbortController().signal);
+    expect(material.sections).toBe(2);
+    expect(material.passages.filter(p => p.title === "(1) same.txt").map(p => p.text).join("")).toBe(first);
+    expect(material.passages.at(-1)).toEqual({ title: "(2) same.txt", page: 1, text: second, format: "txt" });
+    await expect(prepareFullStudyMaterial([...files, new File(["  "], "empty.txt")], new AbortController().signal)).rejects.toThrow();
+  });
+
+  it("does not cap course material at eight files", async () => {
+    const files = Array.from({length: 12}, (_, index) => new File(["Document " + index], "file-" + index + ".txt"));
+    expect(supportedStudyFiles(files)).toBe(true);
+    expect((await prepareFullStudyMaterial(files, new AbortController().signal)).passages.map(p => p.title)).toEqual(files.map(f => f.name));
   });
 
   it("retains verified rows and reports invalid evidence, never inventing a reference", () => {

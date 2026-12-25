@@ -137,7 +137,7 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
 test("Local Talk Bar rejects unsupported attachments", async ({ page }) => {
   const tools = page.locator(".studyapp-left-tools");
   await tools.locator('input[type="file"]').setInputFiles({ name: "bad.exe", mimeType: "application/octet-stream", buffer: Buffer.from("Not a study file") });
-  await expect(tools.getByRole("alert")).toContainText("Choose up to eight");
+  await expect(tools.getByRole("alert")).toContainText("Choose readable");
 });
 
 test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({ page }) => {

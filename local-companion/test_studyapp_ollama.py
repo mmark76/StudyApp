@@ -201,6 +201,26 @@ class OllamaTests(unittest.TestCase):
             ollama.complete_summary(body)
         self.assertEqual(error.exception.code, "sampled-summary-citations")
 
+    @patch("local_model.loaded_lm_studio_models", return_value=["local-model"])
+    @patch.object(ollama, "request_runner")
+    def test_lm_studio_full_summary_preserves_source_ids_and_local_endpoint(self, runner, _models):
+        body = {"phase": "extract", "parts": [
+            {"text": "First file", "sourceIds": [1], "location": "page 1"},
+            {"text": "Other file", "sourceIds": [2], "location": "document text"}],
+            "model": "local-model", "language": "en", "final": True}
+        runner.return_value = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+            "summary": {"text": "Summary", "sourceIds": [1, 2]},
+            "mainPoints": [{"text": "Point", "sourceIds": [2]}]})}}]}
+        result = ollama.complete_summary(body, "lm-studio")
+        self.assertEqual(json.loads(result["answer"])["summary"], "Summary [S1] [S2]")
+        args = runner.call_args.args
+        self.assertEqual(args[:2], (1234, "/v1/chat/completions"))
+        self.assertNotIn("tools", args[2])
+        self.assertEqual(json.loads(args[2]["messages"][0]["content"])["sources"], body["parts"])
+        runner.return_value = {"choices": [{"finish_reason": "length", "message": {"content": "{}"}}]}
+        with self.assertRaises(ollama.SampledSummaryFormatError):
+            ollama.complete_summary(body, "lm-studio")
+
     @patch.object(ollama, "local_port")
     def test_full_summary_rejects_bad_inputs_before_contacting_runner(self, port):
         body = {"phase": "extract", "model": "qwen3:4b", "language": "en", "final": False}

@@ -21,8 +21,8 @@ def embed(body: dict) -> dict:
     return {"model": EMBEDDING_MODEL, **result}
 
 
-def complete(model: str, messages: list[dict], *, agent: bool = False, deadline: float | None = None) -> dict:
-    payload = {"model": model, "messages": messages, "stream": False, "max_tokens": 768}
+def complete(model: str, messages: list[dict], *, agent: bool = False, deadline: float | None = None, max_tokens: int = 768) -> dict:
+    payload = {"model": model, "messages": messages, "stream": False, "max_tokens": max_tokens}
     if agent:
         payload["tools"] = [PLAN_TOOL]
         payload["tool_choice"] = "auto"
@@ -75,7 +75,7 @@ def ask(body: dict) -> dict:
         raise LocalModelError("Select a loaded conversation model in LM Studio.")
     messages, sources = study_messages(question, selected, web_query, filenames, body.get("webProvider", "ollama"))
     deadline = talk_deadline()
-    answer = complete(model, messages, agent=agent, deadline=deadline)
+    answer = complete(model, messages, agent=agent, deadline=deadline, max_tokens=4096 if selected and not agent else 768)
     calls = answer.get("tool_calls")
     if calls:
         if not agent:

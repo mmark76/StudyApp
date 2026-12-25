@@ -166,7 +166,7 @@ export function ImportantInfoPage() {
               <tr>
                 <td>{text("Tools · Choose study files", "Tools · Επιλογή αρχείων μελέτης")}</td>
                 <td>PDF · DOCX · PPTX · TXT · Markdown</td>
-                <td>{text("Up to 8 files, 50 MB total", "Έως 8 αρχεία, 50 MB συνολικά")}</td>
+                <td>{text("50 MB total per study job", "50 MB συνολικά ανά εργασία μελέτης")}</td>
                 <td>{text("Scanned PDFs need OCR before the text can be used.", "Τα σαρωμένα PDF χρειάζονται αναγνώριση κειμένου πριν χρησιμοποιηθούν.")}</td>
               </tr>
               <tr>

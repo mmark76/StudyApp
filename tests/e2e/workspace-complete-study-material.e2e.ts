@@ -106,3 +106,136 @@ test("late-batch invalid evidence never publishes a partial Important Terms draf
   expect(count).toBe(3);
   await expect(dialog.getByRole("button", { name: "Save important terms" })).toHaveCount(0);
 });
+
+async function mixedSources() {
+  const { default: JSZip } = await import("jszip");
+  const word = new JSZip();
+  word.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>' + quote(6) + '</w:t></w:r></w:p></w:document>');
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= 4; i++) pdf.addPage().drawText(quote(i), { x: 30, y: 700, size: 12 });
+  return [
+    { name: "lecture.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) },
+    { name: "reading.txt", mimeType: "text/plain", buffer: Buffer.from(quote(5)) },
+    { name: "assignment.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: await word.generateAsync({ type: "nodebuffer" }) },
+  ];
+}
+const groupNames = ["lecture.pdf", "lecture.pdf", "lecture.pdf", "lecture.pdf", "reading.txt", "assignment.docx"];
+for (const provider of ["ollama", "lm-studio", "chatgpt"] as const) {
+  for (const c of cases) test(`${provider}: ${c.title} studies PDF, TXT and DOCX together`, async ({ page }) => {
+    const received: Passage[] = [];
+    let consentCount = 0;
+    await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+    await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+    await page.route("**/api/chatgpt-plan/models", route => route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+    await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: true, connectionState: "connected", planUsageAuthorized: true, connectionId: "multi-material", scope: "current-windows-user", preparationRequired: false } }));
+    const path = provider === "chatgpt" ? "chatgpt-plan/" + c.endpoint : "local-model/" + provider + (provider === "ollama" ? "/ask" : "/study");
+    await page.route("**/api/" + path, route => {
+      const body = route.request().postDataJSON();
+      if (provider === "chatgpt") expect(body.confirmExternalRequest).toBe(true);
+      else expect(body.agent).toBe(false);
+      const passages: Passage[] = body.passages;
+      const offset = received.length;
+      received.push(...passages);
+      expect(passages.length).toBeLessThanOrEqual(c.size);
+      const rows = passages.map((p, index) => c.row({...p, page: offset + index + 1}, index + 1));
+      const answer = c.title === "Study Roadmaps"
+        ? { contents: [], chapters: [], sections: [], concepts: rows.slice(-1), references: [], diagrams: [], keywords: [], keyPhrases: [] }
+        : rows;
+      return route.fulfill({ json: { answer: JSON.stringify(answer) } });
+    });
+    await page.goto("/#/workspace-beta");
+    await page.getByLabel("AI provider").selectOption(provider);
+    if (provider === "chatgpt") await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+    else await page.getByLabel("Model", { exact: true }).selectOption("offline");
+    const input = page.locator(".studyapp-left-tools input[type=file]");
+    await expect(input).toHaveAttribute("multiple", "");
+    await input.setInputFiles(await mixedSources());
+    await openTools(page);
+    await page.getByRole("button", { name: c.title, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: c.title, exact: true });
+    if (c.title !== "Study Roadmaps") await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+    expect(received).toHaveLength(0);
+    page.on("dialog", async consent => {
+      consentCount++;
+      expect(provider).toBe("chatgpt");
+      for (const source of groupNames) expect(consent.message()).toContain(source);
+      expect(received).toHaveLength(0);
+      await consent.accept();
+    });
+    await dialog.getByRole("button", { name: c.create }).click();
+    await expect(dialog.getByRole("button", { name: c.save, exact: true })).toBeVisible();
+    expect(received.map(p => p.title)).toEqual(groupNames);
+    expect(received.map(p => p.page)).toEqual([1, 2, 3, 4, 1, 1]);
+    expect(received.map(p => p.text)).toEqual(Array.from({length: 6}, (_, i) => quote(i + 1)));
+    expect(consentCount).toBe(provider === "chatgpt" ? 1 : 0);
+    await dialog.getByRole("button", { name: c.save, exact: true }).click();
+    await expect(dialog.getByText(/Saved in|saved in|Roadmap saved/).first()).toBeVisible();
+  });
+
+  test(`${provider}: summary considers every selected source`, async ({ page }) => {
+    const received: string[] = [];
+    let consentCount = 0;
+    await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+    await page.route("**/api/local-model/lm-studio/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+    await page.route("**/api/chatgpt-plan/models", route => route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+    await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: true, connectionState: "connected", planUsageAuthorized: true, connectionId: "multi-material", scope: "current-windows-user", preparationRequired: false } }));
+    await page.route("**/api/chatgpt-plan/summarize-pdf", route => { throw new Error("Mixed source summary must not upload original PDF."); });
+    const path = provider === "chatgpt" ? "chatgpt-plan/summarize-parts" : "local-model/" + provider + "/summarize-parts";
+    await page.route("**/api/" + path, route => {
+      const body = route.request().postDataJSON();
+      const parts = body.parts as {text: string; citation?: string; sourceIds?: number[]}[];
+      if (body.phase === "extract") received.push(...parts.map(p => p.text));
+      const citations = provider === "chatgpt"
+        ? body.phase === "extract" ? parts.map(p => p.citation!) : parts.flatMap(p => [...p.text.matchAll(/\[S\d+(?:, p\. \d+)?\]/g)].map(m => m[0]))
+        : parts.flatMap(p => p.sourceIds!.map(id => `[S${id}]`));
+      const refs = [...new Set(citations)];
+      const answer = {summary: "All sources " + refs.join(" "), mainPoints: ["Source-based concept " + refs.at(-1)]};
+      return route.fulfill({json: {answer: JSON.stringify(answer)}});
+    });
+    await page.goto("/#/workspace-beta");
+    await page.getByLabel("AI provider").selectOption(provider);
+    if (provider === "chatgpt") await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+    else await page.getByLabel("Model", { exact: true }).selectOption("offline");
+    await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(await mixedSources());
+    await openTools(page);
+    await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
+    const dialog = page.getByRole("dialog", {name: "Summary of Uploaded Material", exact: true});
+    page.on("dialog", async consent => {
+      consentCount++;
+      expect(provider).toBe("chatgpt");
+      for (const source of groupNames) expect(consent.message()).toContain(source);
+      expect(received).toHaveLength(0);
+      await consent.accept();
+    });
+    await dialog.getByRole("button", {name: "With AI", exact: true}).click();
+    await expect(dialog.getByRole("button", {name: "Save summary", exact: true})).toBeVisible();
+    expect(received).toEqual(Array.from({length: 6}, (_, i) => quote(i + 1)));
+    expect(consentCount).toBe(provider === "chatgpt" ? 1 : 0);
+    await dialog.getByRole("button", {name: "Save summary", exact: true}).click();
+    await expect(dialog.getByText("Saved locally in Library → Summaries.")).toBeVisible();
+  });
+}
+
+test("multiple imports accumulate beyond eight files; each is included before saving", async ({page}) => {
+  const received: string[] = [];
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const passages: Passage[] = route.request().postDataJSON().passages;
+    received.push(...passages.map(p => p.title));
+    return route.fulfill({json:{answer:JSON.stringify(passages.map((p, index) => ({term: p.title, definition: "A distinct source definition.", source: index + 1, quote: p.text}))) }});
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model", {exact: true}).selectOption("offline");
+  const input = page.locator(".studyapp-left-tools input[type=file]");
+  const files = Array.from({length: 12}, (_, index) => ({name: `lesson-${index + 1}.txt`, mimeType: "text/plain", buffer: Buffer.from(quote(index + 1))}));
+  await input.setInputFiles(files.slice(0, 7));
+  await input.setInputFiles(files.slice(7));
+  await openTools(page);
+  await page.getByRole("button", {name:"Important Terms", exact:true}).click();
+  const dialog = page.getByRole("dialog", {name:"Important Terms", exact:true});
+  await dialog.getByRole("button",{name:"With AI",exact:true}).click();
+  await dialog.getByRole("button",{name:"Create important terms with AI"}).click();
+  await expect(dialog.getByRole("button",{name:"Save important terms"})).toBeVisible();
+  expect(received).toEqual(files.map(f=>f.name));
+});

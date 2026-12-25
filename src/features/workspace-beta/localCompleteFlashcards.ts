@@ -1,6 +1,7 @@
 import { LocalCompanionError, type LocalDocumentFormat, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
+import { studySummaryInputs } from "./completeStudyMaterial";
 import { FLASHCARD_EXCERPT_LIMIT, readAiFlashcardDrafts, FlashcardDraftError, type AiFlashcardDraft } from "./localAiFlashcards";
 
 export type FlashcardCoverage = { sections: number; chunks: number; batches: number; emptyBatches: number; duplicates: number };
@@ -43,17 +44,17 @@ function documentFormat(name: string): LocalDocumentFormat | undefined {
 
 /** All readable, complete source chunks go to a model in source order. */
 export function generateLocalCompleteFlashcards(
-  file: File, request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
+  file: File | readonly File[], request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
   onProgress: (progress: FlashcardProgress) => void, signal: AbortSignal,
 ): Promise<CompleteFlashcardDraft>;
 export function generateLocalCompleteFlashcards(
-  file: File, request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
+  file: File | readonly File[], request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
   onProgress: (progress: FlashcardProgress) => void, signal: AbortSignal,
   confirm: (passages: LocalPdfExcerpt[], sections: number, batches: number) => boolean,
 ): Promise<CompleteFlashcardDraft | null>;
 
 export async function generateLocalCompleteFlashcards(
-  file: File,
+  file: File | readonly File[],
   request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
   onProgress: (progress: FlashcardProgress) => void,
   signal: AbortSignal,
@@ -61,23 +62,22 @@ export async function generateLocalCompleteFlashcards(
 ): Promise<CompleteFlashcardDraft | null> {
   const started = Date.now();
   const elapsed = () => Math.floor((Date.now() - started) / 1000);
-  const title = file.name.slice(0, 240);
+  const files = file instanceof File ? [file] : file;
   const onExtract = (progress: SummaryProgress) => {
     if (progress.phase === "extract") onProgress({ phase: "extract", completed: progress.completed, total: progress.total });
   };
   onProgress({ phase: "extract", completed: 0, total: 0 });
-  const job = await prepareCompleteSummary([{ kind: "file", file: {
-    id: "workspace-flashcard-source", title, fileName: file.name, data: file,
-    size: file.size, mimeType: file.type || undefined, createdAt: "",
-  } }], onExtract, limits, signal).catch(() => {
+  const job = await prepareCompleteSummary(studySummaryInputs(files), onExtract, limits, signal).catch(() => {
     signal.throwIfAborted();
     throw new LocalFlashcardBatchError("extraction", 0, 0, elapsed());
   });
   signal.throwIfAborted();
   if (!job.complete) throw new LocalFlashcardCoverageError("incomplete");
-  const format = documentFormat(file.name);
-  const passages: LocalPdfExcerpt[] = job.chunks.map(chunk => ({ title, page: chunk.page, text: chunk.text,
-    ...(format ? { format } : {}) }));
+  const formats = new Map(files.map((item, index) => [`S${index + 1}`, documentFormat(item.name)]));
+  const passages: LocalPdfExcerpt[] = job.chunks.map(chunk => {
+    const format = formats.get(chunk.sourceId);
+    return { title: chunk.documentTitle, page: chunk.page, text: chunk.text, ...(format ? { format } : {}) };
+  });
   const total = Math.ceil(passages.length / FLASHCARD_EXCERPT_LIMIT);
   if (confirm && !confirm(passages, job.coverage.length, total)) return null;
   signal.throwIfAborted();

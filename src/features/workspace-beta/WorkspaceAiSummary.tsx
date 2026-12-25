@@ -7,13 +7,13 @@ import { DEFAULT_SUMMARY_LIMITS, generateCompleteSummary, prepareCompleteSummary
 import { generateLocalCompleteSummary, LOCAL_COMPLETE_SUMMARY_LIMITS } from "../summary/localCompleteSummary";
 import { inspectDirectPdf, originalPdfBase64, parseDirectPdfSummary } from "../summary/directPdfSummary";
 import { formatSummary, saveSummary, type SummaryDraft } from "../summary/summaryService";
-import { isLocalStudyFileName } from "./localStudyFileExtraction";
+import { supportedStudyFiles, studyFileNames, studyFileTitle, studySummaryInputs, isLocalStudyProvider } from "./completeStudyMaterial";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
 export type WorkspaceAiSummaryAction = { start: () => void };
 
 export function WorkspaceAiSummary({ file, provider, model, connected, connectionId, actionRef }: {
-  file: File | null;
+  file: File[] | null;
   provider: StudyProvider;
   model: string;
   connected: boolean;
@@ -51,14 +51,15 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     return () => window.clearInterval(timer);
   }, [pending]);
 
-  const supported = file && isLocalStudyFileName(file.name);
-  const directPdf = provider === "chatgpt" && Boolean(file?.name.toLowerCase().endsWith(".pdf"));
-  const ready = Boolean(supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
+  const supported = supportedStudyFiles(file);
+  const pdfFile = file?.length === 1 && file[0].name.toLowerCase().endsWith(".pdf") ? file[0] : null;
+  const directPdf = provider === "chatgpt" && Boolean(pdfFile);
+  const ready = Boolean(supported && model && (isLocalStudyProvider(provider) || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !supported || !ready || active.current || saveActive.current) return;
     const controller = new AbortController();
-    const local = provider === "ollama";
+    const local = isLocalStudyProvider(provider);
     active.current = controller;
     setPending(true);
     setDraft(null);
@@ -71,14 +72,14 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     try {
       await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
-      if (directPdf) {
+      if (directPdf && pdfFile) {
         if (!connectionId) {
           setError(text("Reconnect ChatGPT before sending a PDF. No file was sent.",
             "Σύνδεσε ξανά το ChatGPT πριν στείλεις PDF. Δεν στάλθηκε αρχείο."));
           return;
         }
         // Only local page-count inspection is needed, not text extraction.
-        const pages = await inspectDirectPdf(file, controller.signal);
+        const pages = await inspectDirectPdf(pdfFile, controller.signal);
         controller.signal.throwIfAborted();
         const agreed = await new Promise<boolean>((resolve) => {
           const finish = (answer: boolean) => {
@@ -99,27 +100,24 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
           return;
         }
         controller.signal.throwIfAborted();
-        const data = await originalPdfBase64(file, controller.signal);
+        const data = await originalPdfBase64(pdfFile, controller.signal);
         controller.signal.throwIfAborted();
         extracted = true;
-        const answer = await summarizeChatGptPdf(file.name.length <= 240 ? file.name : file.name.slice(0, 236) + ".pdf", data,
+        const answer = await summarizeChatGptPdf(pdfFile.name.length <= 240 ? pdfFile.name : pdfFile.name.slice(0, 236) + ".pdf", data,
           pages, language, model, connectionId, controller.signal);
         controller.signal.throwIfAborted();
-        const value = parseDirectPdfSummary(answer.answer, file.name.slice(0, 240), pages);
+        const value = parseDirectPdfSummary(answer.answer, pdfFile.name.slice(0, 240), pages);
         if (active.current === controller) setDraft({
           label: text(`Original PDF sent to ChatGPT (${pages} pages). Review the draft and page references against the source.`,
             `Το πρωτότυπο PDF στάλθηκε στο ChatGPT (${pages} σελίδες). Έλεγξε το πρόχειρο και τις παραπομπές σε σχέση με την πηγή.`),
-          value: { ...value, title: text(`Summary: ${file.name}`, `Περίληψη: ${file.name}`).slice(0, 200) },
+          value: { ...value, title: text(`Summary: ${pdfFile.name}`, `Περίληψη: ${pdfFile.name}`).slice(0, 200) },
         });
         return;
       }
-      const fileTitle = file.name.slice(0, 240);
+      const fileTitle = studyFileTitle(file);
       const limits = local ? LOCAL_COMPLETE_SUMMARY_LIMITS : DEFAULT_SUMMARY_LIMITS;
       const report = (next: SummaryProgress) => { if (active.current === controller) setProgress(next); };
-      const job = await prepareCompleteSummary([{ kind: "file", file: {
-        id: "workspace-summary-source", title: fileTitle, fileName: file.name,
-        data: file, size: file.size, mimeType: file.type || undefined, createdAt: "",
-      } }], report, limits, controller.signal);
+      const job = await prepareCompleteSummary(studySummaryInputs(file), report, limits, controller.signal);
       controller.signal.throwIfAborted();
       if (!job.complete) {
         setError(text("Some pages or sections had no readable text or failed extraction. No summary was generated.",
@@ -129,7 +127,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       extracted = true;
       if (local) {
         const generated = await generateLocalCompleteSummary(job,
-          (request) => summarizeOllamaDocumentParts({ ...request, model, language }, controller.signal),
+          (request) => summarizeOllamaDocumentParts({ ...request, model, language }, controller.signal, provider === "lm-studio" ? "lm-studio" : "ollama"),
           report, controller.signal);
         if (active.current === controller) setDraft({
           label: text(`All ${job.coverage.length} readable pages or sections (${job.chunks.length} chunks) were processed locally. Review the draft against the source.`,
@@ -141,11 +139,11 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
       // This confirmation occurs after local extraction and before any source leaves the computer.
       const characters = job.chunks.reduce((count, item) => count + item.text.length, 0).toLocaleString(language === "el" ? "el-GR" : "en-GB");
       if (!window.confirm(directApi ? text(
-        `Send all extracted text from “${file.name}” to ${apiName}? ${job.coverage.length} pages or sections, ${job.chunks.length} chunks, ${characters} characters, title and locations. Intermediate summaries may also be sent. Charges may apply. No original file or chat history is sent.`,
-        `Να σταλεί όλο το εξαγόμενο κείμενο από «${file.name}» στο ${apiName}; ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} τμήματα, ${characters} χαρακτήρες, τίτλος και θέσεις. Μπορεί να σταλούν ενδιάμεσες περιλήψεις και να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
+        `Send all extracted text from “${studyFileNames(file)}” to ${apiName}? ${job.coverage.length} pages or sections, ${job.chunks.length} chunks, ${characters} characters, title and locations. Intermediate summaries may also be sent. Charges may apply. No original file or chat history is sent.`,
+        `Να σταλεί όλο το εξαγόμενο κείμενο από «${studyFileNames(file)}» στο ${apiName}; ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} τμήματα, ${characters} χαρακτήρες, τίτλος και θέσεις. Μπορεί να σταλούν ενδιάμεσες περιλήψεις και να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
       ) : text(
-        `Send all extracted readable text from “${file.name}” to your connected ChatGPT account for this summary? Scope: ${job.coverage.length} pages or sections, ${job.chunks.length} initial chunks, ${characters} text characters, the filename and source locations. Intermediate summaries may be sent back for combining. The original file is not uploaded; nothing is saved unless you choose Save.`,
-        `Να σταλεί όλο το αναγνώσιμο κείμενο που εξήχθη από «${file.name}» στον συνδεδεμένο λογαριασμό ChatGPT για αυτή την περίληψη; Περιλαμβάνει ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} αρχικά τμήματα, ${characters} χαρακτήρες κειμένου, το όνομα του αρχείου και τις θέσεις πηγών. Ενδιάμεσες περιλήψεις μπορεί να σταλούν ξανά για σύνθεση. Το πρωτότυπο αρχείο δεν αποστέλλεται· τίποτα δεν αποθηκεύεται χωρίς να επιλέξεις Αποθήκευση.`))) {
+        `Send all extracted readable text from “${studyFileNames(file)}” to your connected ChatGPT account for this summary? Scope: ${job.coverage.length} pages or sections, ${job.chunks.length} initial chunks, ${characters} text characters, the filename and source locations. Intermediate summaries may be sent back for combining. The original file is not uploaded; nothing is saved unless you choose Save.`,
+        `Να σταλεί όλο το αναγνώσιμο κείμενο που εξήχθη από «${studyFileNames(file)}» στον συνδεδεμένο λογαριασμό ChatGPT για αυτή την περίληψη; Περιλαμβάνει ${job.coverage.length} σελίδες ή ενότητες, ${job.chunks.length} αρχικά τμήματα, ${characters} χαρακτήρες κειμένου, το όνομα του αρχείου και τις θέσεις πηγών. Ενδιάμεσες περιλήψεις μπορεί να σταλούν ξανά για σύνθεση. Το πρωτότυπο αρχείο δεν αποστέλλεται· τίποτα δεν αποθηκεύεται χωρίς να επιλέξεις Αποθήκευση.`))) {
         setCancelled(true);
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
@@ -178,7 +176,7 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
         setError(`${chatGptError} ${text("No draft was saved.", "Δεν αποθηκεύτηκε πρόχειρο.")}`);
       } else if (local && ((failure instanceof LocalCompanionError && failure.code === "sampled-summary-timeout")
           || (failure instanceof DOMException && failure.name === "TimeoutError"))) {
-        setError(text("Ollama did not finish one summary step within 15 minutes. Try a faster local model. No draft was saved.",
+        setError(text(`${provider === "lm-studio" ? "LM Studio" : "Ollama"} did not finish one summary step within 15 minutes. Try a faster local model. No draft was saved.`,
           "Το Ollama δεν ολοκλήρωσε ένα στάδιο της περίληψης μέσα σε 15 λεπτά. Δοκίμασε ταχύτερο τοπικό μοντέλο. Δεν αποθηκεύτηκε πρόχειρο."));
       } else if (local && failure instanceof LocalCompanionError && failure.code === "local-summary-provider") {
         setError(text("Ollama could not complete a local summary request. Check the local runner and selected model. No draft was saved.",
@@ -225,13 +223,13 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
   return <section className="workspace-beta-study-material" aria-label={text("AI summary", "Περίληψη με AI")}>
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
-      <p>{text("Summary source", "Πηγή περίληψης")}: {file.name}</p>
+      <p>{text("Summary source", "Πηγή περίληψης")}: {studyFileNames(file)}</p>
       <p>{!supported ? text("Choose a supported text document.", "Επίλεξε υποστηριζόμενο έγγραφο κειμένου.")
-        : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
-        : provider === "ollama" ? text("Ollama processes all readable text on this computer in batches. Large documents may take a long time.", "Το Ollama επεξεργάζεται όλο το αναγνώσιμο κείμενο σε ομάδες στον υπολογιστή σου. Τα μεγάλα έγγραφα μπορεί να χρειαστούν αρκετό χρόνο.")
+        : !ready ? text("Select a connected AI provider and model.", "Επίλεξε συνδεδεμένο πάροχο AI και μοντέλο.")
+        : isLocalStudyProvider(provider) ? text("The local AI processes all readable text on this computer in batches. Large documents may take a long time.", "Το τοπικό AI επεξεργάζεται όλο το αναγνώσιμο κείμενο σε ομάδες στον υπολογιστή σου. Τα μεγάλα έγγραφα μπορεί να χρειαστούν αρκετό χρόνο.")
         : directApi ? text(`${apiName} receives all extracted readable text in batches only after confirmation, not the original PDF or image-only text. API charges may apply.`, `Το ${apiName} λαμβάνει σε ομάδες όλο το εξαγόμενο αναγνώσιμο κείμενο μόνο μετά από επιβεβαίωση, όχι το αρχικό PDF ή κείμενο μόνο σε εικόνες. Ενδέχεται να υπάρξει χρέωση.`)
         : directPdf ? text("ChatGPT receives the original PDF only after you agree.", "Το ChatGPT λαμβάνει το πρωτότυπο PDF μόνο αφού συμφωνήσεις.")
-        : text("ChatGPT receives all extracted readable text from this file only after you confirm.", "Το ChatGPT λαμβάνει όλο το αναγνώσιμο κείμενο από αυτό το αρχείο μόνο αφού επιβεβαιώσεις.")}</p>
+        : text("ChatGPT receives all extracted readable text from the selected files only after you confirm.", "Το ChatGPT λαμβάνει όλο το αναγνώσιμο κείμενο από τα επιλεγμένα αρχεία μόνο αφού επιβεβαιώσεις.")}</p>
     </>}
     {pdfConsent && <div role="group" aria-label={text("Cloud PDF consent", "Συγκατάθεση αποστολής PDF")}>
       <p><strong>{text("StudyApp remains a local application, but ChatGPT is a cloud AI provider.",
@@ -245,18 +243,18 @@ export function WorkspaceAiSummary({ file, provider, model, connected, connectio
     </div>}
     {pending && !pdfConsent && <>
       <p role="status">{progress?.phase === "extract" ? text("Reading the selected file locally…", "Ανάγνωση του αρχείου τοπικά…")
-        : provider === "ollama" && progress?.phase === "summarize"
+        : isLocalStudyProvider(provider) && progress?.phase === "summarize"
           ? text(`Preparing a draft summary… Local batches: ${progress.completed}/${progress.total} completed (${progress.total - progress.completed} remaining).`,
             `Δημιουργία πρόχειρης περίληψης… Τοπικές ομάδες: ${progress.completed}/${progress.total} ολοκληρώθηκαν (${progress.total - progress.completed} απομένουν).`)
-        : provider === "ollama" && progress?.phase === "combine"
+        : isLocalStudyProvider(provider) && progress?.phase === "combine"
           ? text(`Combining local summaries: ${progress.completed}/${progress.total} groups completed in this pass.`,
             `Σύνθεση τοπικών περιλήψεων: ${progress.completed}/${progress.total} ομάδες ολοκληρώθηκαν σε αυτό το στάδιο.`)
         : text("Preparing a draft summary…", "Δημιουργία πρόχειρης περίληψης…")}</p>
-      {(provider === "ollama" || directPdf) && <p>{text("Elapsed", "Χρόνος που πέρασε")}: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</p>}
+      {(isLocalStudyProvider(provider) || directPdf) && <p>{text("Elapsed", "Χρόνος που πέρασε")}: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</p>}
       <button type="button" className="button secondary" onClick={() => {
         active.current?.abort(); active.current = null; setPending(false);
         setCancelled(true);
-        setMessage(provider === "ollama"
+        setMessage(isLocalStudyProvider(provider)
           ? text("Cancelled. No further local batches will run; the current model request may still be finishing. Nothing was saved.",
             "Ακυρώθηκε. Δεν θα εκτελεστούν άλλες τοπικές ομάδες· το τρέχον αίτημα του μοντέλου μπορεί ακόμη να ολοκληρώνεται. Δεν αποθηκεύτηκε τίποτα.")
           : directPdf ? text("Cancelled. A PDF already sent cannot be recalled. Nothing was saved.", "Ακυρώθηκε. Τυχόν PDF που στάλθηκε δεν ανακαλείται. Δεν αποθηκεύτηκε τίποτα.")

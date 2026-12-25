@@ -5,13 +5,11 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { askLocalModel, generateChatGptPlanImportantTerms, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { parseImportantTerms, importantTermsPrompt, saveGeneratedImportantTerms, type ImportantTermDraft } from "./generatedImportantTerms";
-import { isLocalStudyFileName } from "./localStudyFileExtraction";
-import { prepareFullStudyMaterial, processStudyBatches, mergeCitedRows, parseCitedBatchRows, studyBatchCount, type StudyMaterialProgress } from "./completeStudyMaterial";
-import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
+import { IncompleteStudyMaterialError, supportedStudyFiles, studyFileNames, studyFileTitle, isLocalStudyProvider, prepareFullStudyMaterial, processStudyBatches, mergeCitedRows, parseCitedBatchRows, studyBatchCount, type StudyMaterialProgress } from "./completeStudyMaterial";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
 export function WorkspaceAiImportantTerms({ file, provider, model, connected, connectionId, openImportantTerms }: {
-  file: File | null; provider: StudyProvider; model: string; connected: boolean;
+  file: File[] | null; provider: StudyProvider; model: string; connected: boolean;
   connectionId?: string | null; openImportantTerms: () => void;
 }) {
   const { text, language } = useLanguage();
@@ -20,6 +18,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
   const directApi = isDirectApiProvider(provider) ? provider : false;
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<{ title: string; terms: ImportantTermDraft[] } | null>(null);
+  const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [rejectedItems, setRejectedItems] = useState(0);
@@ -36,8 +35,8 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
   }, [provider, model, connected, connectionId, file]);
   useEffect(() => { setDraft(null); setSaved(false); setMessage(""); setError(""); }, [file, provider, connectionId, connected, model]);
 
-  const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
-  const ready = Boolean(supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
+  const supported = supportedStudyFiles(file);
+  const ready = Boolean(supported && model && (isLocalStudyProvider(provider) || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !ready || active.current || saveActive.current) return;
@@ -53,13 +52,13 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
     try {
       await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
-      const fileTitle = file.name.trim().slice(0, 240);
+      const fileTitle = studyFileTitle(file);
       const report = (value: StudyMaterialProgress) => { if (active.current === controller) setProgress(value); };
       const { passages, sections } = await prepareFullStudyMaterial(file, controller.signal, report);
       const batches = studyBatchCount(passages, 3);
       if ((provider === "chatgpt" || directApi) && !window.confirm(text(
-        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${fileTitle}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create important terms? ${directApi ? "Charges may apply. " : ""}The original file and chat history are not sent.`,
-        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${fileTitle}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Το πρωτότυπο αρχείο και το ιστορικό δεν αποστέλλονται.`,
+        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create important terms? ${directApi ? "Charges may apply. " : ""}The original files and chat history are not sent.`,
+        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
       ))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
@@ -70,16 +69,16 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
       await processStudyBatches(passages, 3, controller.signal, async batch => {
         const response = provider === "chatgpt" || directApi
           ? await generateChatGptPlanImportantTerms(batch, language, model, controller.signal, directApi)
-          : await askLocalModel("ollama", { model, message: importantTermsPrompt(language), agent: false, passages: batch }, controller.signal);
+          : await askLocalModel(provider === "lm-studio" ? "lm-studio" : "ollama", { model, message: importantTermsPrompt(language), agent: false, passages: batch }, controller.signal);
         return response.answer;
       }, (raw, batch) => parseCitedBatchRows(raw, batch, parseImportantTerms, 6),
       (value, offset) => { rejected += value.rejected; mergeCitedRows(terms, value.rows, offset, item => item.term, seen); }, report);
       if (!terms.length) throw new Error("No supported items found throughout the file.");
-      if (active.current === controller) setRejectedItems(rejected);
+      if (active.current === controller) { setRejectedItems(rejected); setSourceLocations(passages.map(({ title, page }) => ({ title, page }))); }
       if (active.current === controller) setDraft({
         title: text(`Important terms: ${fileTitle}`, `Σημαντικοί όροι: ${fileTitle}`).slice(0, 200), terms });
     } catch (failure) {
-      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
+      if (active.current === controller && !controller.signal.aborted) setError(failure instanceof IncompleteStudyMaterialError ? text("Some pages or sections had no readable text or failed extraction. Use OCR if needed; no partial draft was generated.", "Ορισμένες σελίδες ή ενότητες δεν είχαν αναγνώσιμο κείμενο ή δεν εξήχθησαν. Χρησιμοποίησε OCR αν χρειάζεται· δεν δημιουργήθηκε μερικό προσχέδιο.") : (provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create source-supported important terms. Check the file and selected AI, then try again.",
         "Δεν δημιουργήθηκαν τεκμηριωμένοι σημαντικοί όροι. Έλεγξε το αρχείο και το επιλεγμένο AI και δοκίμασε ξανά."));
     } finally {
@@ -100,12 +99,12 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
   return <section className="workspace-beta-study-material" aria-label={text("AI important terms", "Σημαντικοί όροι με AI")}>
     {!file && <p>{text("Choose a study file in Sources and Tools.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία.")}</p>}
     {file && <>
-      <p>{text("Important terms source", "Πηγή σημαντικών όρων")}: {file.name}</p>
+      <p>{text("Important terms source", "Πηγή σημαντικών όρων")}: {studyFileNames(file)}</p>
       <button type="button" className="button secondary" aria-description={betaDescription} disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create important terms with AI", "Δημιούργησε σημαντικούς όρους με AI")}<FeatureBetaBadge /></button>
       <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
-        : !ready ? text("Select an Ollama model or a connected ChatGPT model.", "Επίλεξε μοντέλο Ollama ή συνδεδεμένο μοντέλο ChatGPT.")
-        : provider === "ollama" ? text("Ollama processes all readable text locally in batches.", "Το Ollama επεξεργάζεται όλο το αναγνώσιμο κείμενο τοπικά σε ομάδες.")
+        : !ready ? text("Select a connected AI provider and model.", "Επίλεξε συνδεδεμένο πάροχο AI και μοντέλο.")
+        : isLocalStudyProvider(provider) ? text("The local AI processes all readable text locally in batches.", "Το τοπικό AI επεξεργάζεται όλο το αναγνώσιμο κείμενο τοπικά σε ομάδες.")
         : text("The selected cloud AI receives all readable text in batches only after confirmation.", "Το επιλεγμένο AI στο cloud λαμβάνει όλο το αναγνώσιμο κείμενο σε ομάδες μόνο αφού επιβεβαιώσεις.")}</p>
     </>}
     {pending && <>
@@ -128,7 +127,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
       {rejectedItems > 0 && <p role="note">{text(`${rejectedItems} candidate items were omitted because their format or source evidence was invalid. All source batches were processed.`, `Παραλείφθηκαν ${rejectedItems} προτεινόμενα στοιχεία με μη έγκυρη μορφή ή τεκμηρίωση. Επεξεργάστηκαν όλες οι ομάδες πηγών.`)}</p>}
       <ol>{draft.terms.map((entry) => <li key={entry.term}>
         <strong>{entry.term}</strong> — {entry.definition}
-        <p>{text("Source excerpt", "Απόσπασμα πηγής")} {entry.source}: {entry.quote}</p>
+        <p>{text("Source excerpt", "Απόσπασμα πηγής")} {entry.source}{file && file.length > 1 && sourceLocations[entry.source - 1] && <> · {sourceLocations[entry.source - 1].title} · {sourceLocations[entry.source - 1].page}</>}: {entry.quote}</p>
       </li>)}</ol>
       <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>{text("Save important terms", "Αποθήκευση σημαντικών όρων")}</button>
       <button type="button" className="button secondary" disabled={saving} onClick={() => setDraft(null)}>{text("Discard important terms", "Απόρριψη σημαντικών όρων")}</button>

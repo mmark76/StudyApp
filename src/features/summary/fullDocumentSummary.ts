@@ -228,7 +228,7 @@ export async function generateCompleteSummary(
       }
       throw error;
     }
-    const parsed = parseGeneratedSummary(answer, job.sources, allowed);
+    const parsed = parseGeneratedSummary(answer, job.sources, new Set([chunk.citation]));
     level.push(JSON.stringify(parsed));
     index += 1;
     onProgress({ phase: "summarize", completed: index, total: queue.length });
@@ -238,7 +238,8 @@ export async function generateCompleteSummary(
     try {
       const parts = items.map((item, index) => asPart(item, "", index));
       const answer = await request("combine", parts);
-      return JSON.stringify(parseGeneratedSummary(answer, job.sources, allowed));
+      const groupCitations = new Set(items.flatMap(item => [...item.matchAll(/\[S\d+(?:,[^\]]*)?\]/gu)].map(match => match[0])).filter(citation => allowed.has(citation)));
+      return JSON.stringify(parseGeneratedSummary(answer, job.sources, groupCitations));
     } catch (error) {
       if (!(error instanceof Error) || !error.message.includes("context window was exceeded") || items.length === 1) throw error;
       const middle = Math.floor(items.length / 2);

@@ -448,7 +448,7 @@ def sampled_summary(port: int, model: str, messages: list[dict], can_disable_thi
     return {"content": validated_sampled_summary(content, source_ids, max_refs, max_points, max_chars)}
 
 
-def complete_summary(body: dict) -> dict:
+def complete_summary(body: dict, runner: str = "ollama") -> dict:
     """One bounded, local-only step. The browser orchestrates the complete document."""
     if set(body) != {"phase", "parts", "model", "language", "final"}:
         raise LocalModelError("Invalid local summary request.")
@@ -514,16 +514,39 @@ def complete_summary(body: dict) -> dict:
         "Do not guess IDs or use page numbers. Keep citation markers out of text fields."
     )
     try:
-        port = local_port()
-        info = check_model(port, model, "completion")
         messages = [{"role": "user", "content": json.dumps({"question": instruction, "sources": parts}, ensure_ascii=False)}]
-        answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"], sorted(source_ids),
-                                 max_tokens=1400 if final else 600, max_refs=8 if final else 6,
-                                 max_points=8 if final else 4, max_chars=12000 if final else 2600)
+        if runner == "lm-studio":
+            from local_model import loaded_lm_studio_models
+            if not isinstance(model, str) or model not in loaded_lm_studio_models():
+                raise LocalModelError("Select a loaded conversation model in LM Studio.")
+            try:
+                result = request_runner(1234, "/v1/chat/completions", {
+                    "model": model, "messages": messages, "stream": False,
+                    "max_tokens": 1400 if final else 600,
+                    "response_format": {"type": "json_schema", "json_schema": {
+                        "name": "study_summary", "strict": True,
+                        "schema": sampled_summary_format(sorted(source_ids), 8 if final else 6, 8 if final else 4)}},
+                }, timeout=SAMPLED_SUMMARY_TIMEOUT)
+            except LocalModelTimeout:
+                raise SampledSummaryTimeout("LM Studio did not finish this summary request within 15 minutes.") from None
+            choices = result.get("choices")
+            choice = choices[0] if isinstance(choices, list) and choices else {}
+            message = choice.get("message", {})
+            content = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(content, str) or not content.strip() or len(content) > 12000 or choice.get("finish_reason") == "length" or message.get("tool_calls"):
+                raise SampledSummaryFormatError("LM Studio did not return a complete summary.", "sampled-summary-incomplete")
+            answer = {"content": validated_sampled_summary(content, sorted(source_ids), 8 if final else 6,
+                              8 if final else 4, 12000 if final else 2600)}
+        else:
+            port = local_port()
+            info = check_model(port, model, "completion")
+            answer = sampled_summary(port, model, messages, "thinking" in info["capabilities"], sorted(source_ids),
+                                     max_tokens=1400 if final else 600, max_refs=8 if final else 6,
+                                     max_points=8 if final else 4, max_chars=12000 if final else 2600)
     except (SampledSummaryTimeout, SampledSummaryFormatError):
         raise
     except LocalModelError:
-        raise SampledSummaryFormatError("Ollama could not complete this local request.", "local-summary-provider") from None
+        raise SampledSummaryFormatError("Local AI could not complete this local request.", "local-summary-provider") from None
     return {"answer": answer["content"]}
 
 

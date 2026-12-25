@@ -197,7 +197,7 @@ export function WorkspaceBetaPage() {
     return () => window.removeEventListener("storage", refreshPreferences);
   }, []);
 
-  const [toolSource, setToolSource] = useState<File | null>(null);
+  const [toolSource, setToolSource] = useState<File[] | null>(null);
   const [toolMode, setToolMode] = useState<"manual" | "ai" | null>(null);
   const summaryAction = useRef<WorkspaceAiSummaryAction>(null);
   const toolDialog = useRef<HTMLDialogElement>(null);
@@ -1000,9 +1000,9 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
                         provider={talk.provider} model={talk.providerSelected ? talk.model || undefined : undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.providerSelected && (talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model))}
+                        ready={talk.providerSelected && (talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : (talk.provider === "ollama" || talk.provider === "lm-studio") && Boolean(talk.model))}
                         openFlashcards={openManualTool} />
-                    : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
+                    : <p>{text("Choose one source file or more on the left to create flashcards.", "Επίλεξε ένα ή περισσότερα αρχεία πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}
               {(!usesStudySource || toolMode === "manual") && <div className="workspace-beta-tool-frame"><iframe
                     key={workspaceView} className="workspace-beta-frame" name="studyapp-workspace-workspace"
