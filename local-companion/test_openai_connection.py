@@ -442,6 +442,10 @@ class LocalConnectionTests(unittest.TestCase):
         self.assertEqual(captured["input"][1]["content"][0], {
             "type": "input_file", "filename": "Example.pdf", "file_data": "data:application/pdf;base64," + data})
         self.assertEqual(len(captured["input"][1]["content"]), 2)
+        instruction = captured["input"][0]["content"]
+        self.assertIn('"pages":[1]', instruction)
+        self.assertIn("from 1 through 4", instruction)
+        self.assertIn("ignore printed page labels", instruction)
         with patch.object(connection, "_models") as models:
             with self.assertRaises(ChatGptConnectionError):
                 connection.summarize_pdf("Example.pdf", data, 4, "en", "available-model", "changed-connection")

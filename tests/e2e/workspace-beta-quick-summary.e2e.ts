@@ -229,7 +229,7 @@ test("ChatGPT sends the original complete PDF exactly once after Agree, not extr
   await page.route("**/api/chatgpt-plan/summarize-pdf", route => {
     calls.push(route.request().postDataJSON());
     return route.fulfill({ json: { answer: JSON.stringify({
-      summary: "First page [S1, p. 1]", mainPoints: [invalidCitation ? "Wrong [S1, p. 3]" : "Evidence [S1, p. 1]"],
+      summary: [{ text: "First page", pages: [1] }], mainPoints: [{ text: invalidCitation ? "Wrong" : "Evidence", pages: [invalidCitation ? 3 : 1] }],
     }) } });
   });
   await page.goto("/#/workspace-beta");
