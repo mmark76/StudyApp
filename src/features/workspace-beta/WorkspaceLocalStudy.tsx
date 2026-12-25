@@ -50,7 +50,7 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange,
             await openLocalStudyFile({ id: String(index), title: file.name, fileName: file.name,
               data: file, size: file.size, mimeType: file.type || undefined, createdAt: "" });
           } catch { setSourceError(text("Could not open the original PDF.", "Δεν ήταν δυνατό το άνοιγμα του πρωτότυπου PDF.")); }
-        }}>{file.name}</button>)}
+        }}>{text(`Open ${file.name}`, `Άνοιγμα ${file.name}`)}</button>)}
       </details>}
       {talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider) && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>

@@ -287,6 +287,10 @@ test("a PDF over 50 MiB is range-read for theory without sending images or origi
     await fs.writeFile(filename, bytes);
     await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(filename);
     await expect(page.getByText("Open original PDFs", {exact:true})).toBeVisible();
+    await page.getByText("Open original PDFs", {exact:true}).click();
+    await expect(page.getByRole("button", {name:"Open large-theory.pdf", exact:true})).toBeVisible();
+    await expect(page.locator(".studyapp-left-tools").getByText("large-theory.pdf", {exact:true})).toHaveCount(1);
+    await page.getByText("Open original PDFs", {exact:true}).click();
     await openTools(page);
     await page.getByRole("button",{name:"Important Terms",exact:true}).click();
     const dialog = page.getByRole("dialog",{name:"Important Terms",exact:true});
