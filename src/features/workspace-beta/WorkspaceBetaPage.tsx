@@ -929,7 +929,7 @@ export function WorkspaceBetaPage() {
               <circle cx="12" cy="12" r="3" />
             </svg>
           </Link>
-          <span>© Markellos Markides</span>
+          <span>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</span>
           <span className="workspace-beta-footer-version">{__APP_BUILD_ID__.split("_")[0]}</span>
         </footer>
         {(workspaceView !== "empty" || aiOptionsVisible) && <dialog ref={toolDialog} data-workspace-view={workspaceView} className={`workspace-beta-tool-dialog${workspaceView === "plugins" && !aiOptionsVisible ? " workspace-beta-plugins-dialog" : ""}`}

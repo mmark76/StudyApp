@@ -8,7 +8,7 @@ test("Workspace BETA has one full-width versioned footer below all three panels"
   const main = page.locator(".workspace-beta-main");
   const grid = page.locator(".workspace-beta-phase-one-grid");
   await expect(footer).toBeVisible();
-  await expect(footer).toContainText("© Markellos Markides");
+  await expect(footer).toContainText("© 2026 Markellos Markides. All rights reserved.");
   await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
   await openAbout(page);
   await expect(page.locator(".workspace-beta-info-meta")).toContainText("Your data stays under your control.");
@@ -28,4 +28,15 @@ test("Workspace BETA footer remains contained on mobile", async ({ page }) => {
   const rect = await footer.boundingBox();
   expect(rect?.x).toBeGreaterThanOrEqual(0);
   expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(392);
+});
+
+
+test("Workspace footer copyright is localized and stays within a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => localStorage.setItem("studyapp.language.v1", "el"));
+  await page.goto("/#/workspace-beta");
+  const footer = page.locator(".workspace-beta-global-footer");
+  await expect(footer).toContainText("© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.");
+  await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
+  expect(await footer.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 });
