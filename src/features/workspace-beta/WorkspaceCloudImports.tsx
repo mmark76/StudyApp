@@ -1,3 +1,4 @@
+import { ConnectionHelp } from "./ConnectionCostBadge";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { validateLocalStudyFile } from "../study-materials/localFilePolicy";
@@ -7,7 +8,8 @@ import type { WorkspacePriority } from "./WorkspacePriorityCalendar";
 
 type Course = { id: number; name: string };
 type MoodleFile = { name: string; url: string; size: number; module: string };
-type Session = { site: string; token: string; courses: Course[] };
+type Session = { site: string; token?: string; remembered?: boolean; courses: Course[] };
+type ConnectionResult = { site: string; courses: Course[]; remembered?: boolean };
 type MoodleEvent = { id: number; title: string; start: number };
 type ImportPayload = { name: string; data: string };
 
@@ -23,7 +25,7 @@ async function request<T>(action: string, input: object, signal?: AbortSignal): 
 }
 
 function credentials(session: Session) {
-  return { site: session.site, token: session.token };
+  return session.remembered ? { site: session.site, useSaved: true } : { site: session.site, token: session.token };
 }
 
 async function unpack(payload: ImportPayload) {
@@ -44,6 +46,8 @@ function localDate(seconds: number) {
 }
 
 export function useMoodleConnector(online: boolean) {
+  const [canRemember, setCanRemember] = useState(false);
+  const [hasSaved, setHasSaved] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [events, setEvents] = useState<WorkspacePriority[]>([]);
   const [error, setError] = useState("");
@@ -54,13 +58,57 @@ export function useMoodleConnector(online: boolean) {
   const active = useRef<Session | null>(null);
   const connectionRequest = useRef<AbortController | null>(null);
   const calendarRequest = useRef<AbortController | null>(null);
-  function disconnect() {
+  function clearConnection() {
     connectionRequest.current?.abort(); connectionRequest.current = null;
     calendarRequest.current?.abort(); calendarRequest.current = null;
     active.current = null; setSession(null); setEvents([]); setLastSync(null);
     setBusy(false); setCalendarBusy(false); setError(""); setCalendarError("");
   }
-  useEffect(() => { if (!online) disconnect(); }, [online]);
+  async function disconnect() {
+    if (!online || busy) return;
+    if (hasSaved || active.current?.remembered) {
+      setBusy(true);
+      try {
+        await request<{ saved: boolean }>("forget", {});
+        setHasSaved(false);
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : "Could not forget Moodle.");
+        setBusy(false);
+        return;
+      }
+    }
+    clearConnection();
+  }
+  useEffect(() => {
+    if (!online) { clearConnection(); setCanRemember(false); setHasSaved(false); return; }
+    const controller = new AbortController();
+    connectionRequest.current = controller; setBusy(true); setError("");
+    // Only the locally protected record can authorize automatic reconnection.
+    // This capability check does not send anything to Moodle.
+    async function restore() {
+      try {
+        const capability = await request<{ supported: boolean; saved: boolean }>("capability", {}, controller.signal);
+        if (controller.signal.aborted) return;
+        setCanRemember(capability.supported === true);
+        setHasSaved(capability.saved === true);
+        if (capability.saved !== true || connectionRequest.current !== controller || active.current) return;
+        const result = await request<ConnectionResult>("resume", {}, controller.signal);
+        if (controller.signal.aborted || connectionRequest.current !== controller || result.remembered !== true) return;
+        const next = { site: result.site, courses: result.courses, remembered: true };
+        active.current = next; setSession(next); void syncCalendar(next);
+      } catch (failure) {
+        if (!controller.signal.aborted && connectionRequest.current === controller) {
+          setError(failure instanceof Error ? failure.message : "Automatic Moodle connection failed.");
+        }
+      } finally {
+        if (connectionRequest.current === controller) { connectionRequest.current = null; setBusy(false); }
+      }
+    }
+    void restore();
+    return () => { controller.abort(); if (connectionRequest.current === controller) connectionRequest.current = null; };
+  // Only react to the local server changing availability, never poll the institution.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
   useEffect(() => () => { connectionRequest.current?.abort(); calendarRequest.current?.abort(); active.current = null; }, []);
   async function syncCalendar(target = active.current) {
     if (!online || !target || target !== active.current || calendarRequest.current) return;
@@ -87,14 +135,15 @@ export function useMoodleConnector(online: boolean) {
       if (calendarRequest.current === controller) { calendarRequest.current = null; setCalendarBusy(false); }
     }
   }
-  async function connect(site: string, token: string) {
+  async function connect(site: string, token: string, remember = false) {
     if (!online || connectionRequest.current || active.current) return;
     const controller = new AbortController();
     connectionRequest.current = controller; setBusy(true); setError("");
     try {
-      const result = await request<{ site: string; courses: Course[] }>("connect", { site: site.trim(), token: token.trim() }, controller.signal);
+      const result = await request<ConnectionResult>("connect", { site: site.trim(), token: token.trim(), ...(canRemember ? { remember } : {}) }, controller.signal);
       if (controller.signal.aborted) return;
-      const next = { site: result.site, token: token.trim(), courses: result.courses };
+      const next: Session = { site: result.site, courses: result.courses, ...(result.remembered ? { remembered: true } : { token: token.trim() }) };
+      setHasSaved(result.remembered === true);
       active.current = next; setSession(next);
       void syncCalendar(next);
     } catch (failure) {
@@ -103,7 +152,7 @@ export function useMoodleConnector(online: boolean) {
       if (connectionRequest.current === controller) { connectionRequest.current = null; setBusy(false); }
     }
   }
-  return { session, online, busy, error, connect, disconnect, isCurrent: (s: Session) => active.current === s,
+  return { session, online, busy, error, canRemember, hasSaved, connect, disconnect, isCurrent: (s: Session) => active.current === s,
     events, calendarBusy, calendarError, lastSync, syncCalendar: () => void syncCalendar() };
 }
 
@@ -113,19 +162,24 @@ export function MoodleConnectionPanel({ moodle }: { moodle: MoodleConnector }) {
   const { text } = useLanguage();
   const [site, setSite] = useState("");
   const [token, setToken] = useState("");
+  const [remember, setRemember] = useState(true);
   if (moodle.session) return <>
     <p>{moodle.session.site} · {moodle.session.courses.length} {text("courses", "μαθήματα")}</p>
-    <p>{text("Connected during this StudyApp session. Only read access is used.", "Σύνδεση για αυτή τη συνεδρία StudyApp. Χρησιμοποιείται μόνο πρόσβαση ανάγνωσης.")}</p>
-    <button type="button" onClick={moodle.disconnect}>{text("Disconnect", "Αποσύνδεση")}</button>
+    <p>{moodle.session.remembered ? text("Automatic connection enabled on this computer.", "Αυτόματη σύνδεση ενεργή σε αυτόν τον υπολογιστή.") : text("Connected for this session.", "Σύνδεση για αυτή τη συνεδρία.")}</p>
+    <button type="button" disabled={moodle.busy} onClick={() => void moodle.disconnect()}>{text("Disconnect", "Αποσύνδεση")}</button>
+    {moodle.error && <p role="alert">{moodle.error}</p>}
   </>;
   return <form className="workspace-beta-moodle-form" onSubmit={(event: FormEvent) => {
     event.preventDefault();
-    void moodle.connect(site, token);
+    void moodle.connect(site, token, moodle.canRemember && remember);
     setToken("");
   }}>
-    <p>{text("Enter your institution's Moodle base URL and a web-service token authorized for your account. Connect reads your courses and calendar. Tokens are held only for this session; no passwords are collected.", "Εισάγετε τη βασική διεύθυνση Moodle του ιδρύματος και εξουσιοδοτημένο token υπηρεσιών ιστού. Η σύνδεση διαβάζει τα μαθήματα και το ημερολόγιο. Το token διατηρείται μόνο για τη συνεδρία· δεν ζητούνται κωδικοί πρόσβασης.")}</p>
+    <ConnectionHelp><p>{text("Enter your institution's Moodle URL and authorized API token. Connect reads courses and calendar only; no passwords are collected.", "Εισάγετε τη διεύθυνση Moodle και εξουσιοδοτημένο API token. Η σύνδεση διαβάζει μόνο μαθήματα και ημερολόγιο· δεν ζητούνται κωδικοί πρόσβασης.")}</p><p>{text("If automatic connection is enabled, Disconnect forgets the protected token.", "Αν ενεργοποιηθεί η αυτόματη σύνδεση, η Αποσύνδεση αφαιρεί το προστατευμένο token.")}</p></ConnectionHelp>
     <label>{text("Moodle URL", "Διεύθυνση Moodle")}<input type="url" required placeholder="https://moodle.example.edu" value={site} onChange={event => setSite(event.target.value)} disabled={moodle.busy || !moodle.online} /></label>
     <label>{text("API token", "Token API")}<input type="password" autoComplete="off" maxLength={512} required value={token} onChange={event => setToken(event.target.value)} disabled={moodle.busy || !moodle.online} /></label>
+    {moodle.canRemember && <label className="workspace-moodle-remember"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={moodle.busy} />{text("Reconnect automatically (encrypted on this computer)", "Αυτόματη σύνδεση (κρυπτογραφημένα στον υπολογιστή)")}</label>}
+    {!moodle.canRemember && <small>{text("Session only.", "Μόνο για τη συνεδρία.")}</small>}
+    {moodle.hasSaved && <button type="button" disabled={moodle.busy || !moodle.online} onClick={() => void moodle.disconnect()}>{text("Forget saved connection", "Αφαίρεση αποθηκευμένης σύνδεσης")}</button>}
     <button type="submit" disabled={!moodle.online || moodle.busy || !site.trim() || !token.trim()}>{moodle.busy ? text("Connecting…", "Σύνδεση…") : text("Connect", "Σύνδεση")}</button>
     {!moodle.online && <p>{text("Start the local server first.", "Εκκινήστε πρώτα τον τοπικό server.")}</p>}
     {moodle.error && <p role="alert">{moodle.error}</p>}

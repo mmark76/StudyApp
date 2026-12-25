@@ -52,6 +52,7 @@ class PortConflictTests(unittest.TestCase):
                 fake_server.serve_forever.side_effect = lambda: events.append("serve")
                 with patch.object(server, "StudyAppLocalServer", return_value=fake_server), \
                      patch.object(server, "CONNECTION") as connection, \
+                     patch.object(server, "start_installed_ollama") as auto_start, \
                      patch.object(server, "windows_features_supported", return_value=True), \
                      patch.dict(server.os.environ, {"STUDYAPP_LOCAL_SUPPRESS_BROWSER": "1"}), \
                      contextlib.redirect_stdout(io.StringIO()):
@@ -62,8 +63,26 @@ class PortConflictTests(unittest.TestCase):
                     connection.prepare_session.side_effect = probe
                     connection.close_session.side_effect = lambda: events.append("close")
                     self.assertEqual(server.main(), 0)
+                    auto_start.assert_called_once_with()
                 self.assertEqual(events, ["probe", "serve", "close"])
                 self.assertEqual([call[0] for call in connection.mock_calls], ["prepare_session", "close_session"])
+
+    def test_optional_ollama_start_reuses_local_server_and_fails_open(self):
+        with patch.object(server, "windows_features_supported", return_value=True), \
+             patch.object(server, "OLLAMA_RUNNER") as runner, \
+             patch.object(server.studyapp_ollama, "local_only", return_value=True) as ready:
+            server.start_installed_ollama()
+            ready.assert_called_once_with(11434)
+            runner.start.assert_not_called()
+            ready.return_value = False
+            server.start_installed_ollama()
+            runner.start.assert_called_once_with()
+            runner.start.side_effect = server.managed_ollama.RunnerError("not installed")
+            server.start_installed_ollama()
+        with patch.object(server, "windows_features_supported", return_value=False), \
+             patch.object(server, "OLLAMA_RUNNER") as runner:
+            server.start_installed_ollama()
+            runner.start.assert_not_called()
 
     def test_bind_failure_does_not_touch_connection(self):
         with patch.object(server, "StudyAppLocalServer", side_effect=OSError(errno.EADDRINUSE, "in use")), \

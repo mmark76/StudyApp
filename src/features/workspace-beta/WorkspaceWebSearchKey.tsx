@@ -173,7 +173,7 @@ export function WorkspaceWebSearchKey({ provider, ready, serverOnline, verified,
       <small>{text(`A saved key takes precedence over ${links.env}. Removing it restores the Environment key if one exists.`,
         `Το αποθηκευμένο κλειδί έχει προτεραιότητα έναντι του ${links.env}. Η αφαίρεσή του επαναφέρει το κλειδί περιβάλλοντος, αν υπάρχει.`)}</small>
     </form>}
-    {checkResult && <small role={checkResult.verified ? "status" : "alert"}>{checkResult.verified
+    {checkResult && <small className="studyapp-connection-result" data-tone={checkResult.verified ? "on" : "error"} role={checkResult.verified ? "status" : "alert"}>{checkResult.verified
       ? text("Connection verified by a test search.", "Η σύνδεση επιβεβαιώθηκε με δοκιμαστική αναζήτηση.")
       : ({
         "key-required": text("A usable API key is required.", "Απαιτείται έγκυρο κλειδί API."),

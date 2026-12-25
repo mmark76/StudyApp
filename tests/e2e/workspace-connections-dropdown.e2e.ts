@@ -32,6 +32,8 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     await expect(header.getByRole("button", { name: "Plugins", exact: true })).toBeVisible();
     await expect(header.getByRole("link", { name: /^Download for Windows/ })).toBeVisible();
     await expect(trigger.locator(".studyapp-header-dot")).toHaveAttribute("data-tone", "on");
+    await expect(trigger).toHaveCSS("border-top-left-radius", "3px");
+    await expect(page.locator(".workspace-beta-talk-input")).toHaveCSS("border-top-left-radius", "3px");
     await expect.poll(() => keyStatusCalls).toBeGreaterThan(0);
 
     await trigger.focus();
@@ -60,7 +62,12 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     await page.keyboard.press("Tab");
     await expect(panel.getByRole("button", { name: "Local Server · On", exact: true })).toBeFocused();
     const webMenu = await openWebSearchMenu(page);
+    const help = webMenu.getByText("Help ?", {exact:true});
+    await expect(help).toBeVisible();
+    await expect(webMenu.getByText(/not a verified online connection/)).not.toBeVisible();
+    await help.click();
     await expect(webMenu.getByText(/not a verified online connection/)).toBeVisible();
+    await help.click();
     await expect(webMenu.getByRole("button", { name: "API Keys" })).toBeVisible();
     expect(keyStatusCalls).toBe(previousKeyChecks);
     await page.keyboard.press("Escape");

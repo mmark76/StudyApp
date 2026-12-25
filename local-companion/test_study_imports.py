@@ -1,5 +1,8 @@
 import base64
 import json
+import os
+import tempfile
+from pathlib import Path
 import time
 import unittest
 from unittest.mock import patch
@@ -35,6 +38,58 @@ class StudyImportsTest(unittest.TestCase):
         self.assertEqual([x.args[2]["wsfunction"] for x in network.call_args_list],
                          ["core_webservice_get_site_info", "core_enrol_get_users_courses"])
         self.assertTrue(all(x.args[0] == self.site + "/webservice/rest/server.php" for x in network.call_args_list))
+
+    def test_remember_resume_and_forget_do_not_return_token(self):
+        responses = [{"userid": 12}, [{"id": 5, "fullname": "Course A"}]]
+        with patch.object(imports, "remember_supported", return_value=True), \
+             patch.object(imports, "MoodleConnectionVault") as vault, \
+             patch.object(imports, "moodle_call", side_effect=responses * 2) as network:
+            record = vault.return_value
+            record.exists.return_value = False
+            self.assertEqual(imports.handle("capability", {"confirmed": True}), {"supported": True, "saved": False})
+            network.assert_not_called()
+            response = imports.handle("connect", {**self.body, "remember": True})
+            self.assertTrue(response["remembered"])
+            self.assertNotIn("token", response)
+            record.store.assert_called_once()
+            record.load.return_value = record.store.call_args.args[0]
+            self.assertEqual(json.loads(record.load.return_value), {"site": self.site, "token": self.body["token"]})
+            resumed = imports.handle("resume", {"confirmed": True})
+            self.assertEqual(response, resumed)
+            self.assertNotIn(self.body["token"], json.dumps(resumed))
+            with self.assertRaises(imports.ImportErrorSafe):
+                imports.credentials({"useSaved": True, "site": "https://other.example"})
+            with self.assertRaises(imports.ImportErrorSafe):
+                imports.credentials({"useSaved": True, "site": self.site, "token": "override"})
+            self.assertEqual(imports.credentials({"useSaved": True, "site": self.site}), (self.site, self.body["token"]))
+            imports.handle("forget", {"confirmed": True})
+            record.remove.assert_called_once_with()
+
+    def test_failed_connection_does_not_store_and_portable_does_not_offer_remember(self):
+        with patch.object(imports, "remember_supported", return_value=True), \
+             patch.object(imports, "MoodleConnectionVault") as vault, \
+             patch.object(imports, "moodle_call", side_effect=imports.ImportErrorSafe("denied")):
+            with self.assertRaises(imports.ImportErrorSafe):
+                imports.handle("connect", {**self.body, "remember": True})
+            vault.assert_not_called()
+        with patch.object(imports, "remember_supported", return_value=False), \
+             patch.object(imports, "MoodleConnectionVault") as vault:
+            self.assertEqual(imports.handle("capability", {"confirmed": True}), {"supported": False, "saved": False})
+            with self.assertRaises(imports.ImportErrorSafe):
+                imports.handle("resume", {"confirmed": True})
+            vault.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows DPAPI only")
+    def test_native_moodle_vault_encrypts_and_removes_record(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"LOCALAPPDATA": root}):
+            vault = imports.MoodleConnectionVault()
+            value = json.dumps({"site": self.site, "token": self.body["token"]})
+            vault.store(value)
+            path = Path(root) / "MarkellosStudyApp" / "credentials" / "moodle.connection.dpapi"
+            self.assertNotIn(self.body["token"].encode(), path.read_bytes())
+            self.assertEqual(vault.load(), value)
+            self.assertTrue(vault.remove())
+            self.assertFalse(vault.exists())
 
     def test_file_import_rechecks_course_and_rejects_foreign_paths(self):
         good = self.site + "/pluginfile.php/42/mod_resource/content/1/lecture.pdf"

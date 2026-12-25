@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
-import { ConnectionCostBadge, ConnectionCostDetail, directApiCosts, webSearchCosts, type ConnectionCost } from "./ConnectionCostBadge";
+import { ConnectionCostBadge, ConnectionCostDetail, ConnectionHelp, directApiCosts, webSearchCosts, type ConnectionCost } from "./ConnectionCostBadge";
 import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnectionControls";
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
@@ -158,7 +158,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
     catch { setStartSetup("error"); }
   }
 
-  function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
+  function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode, help?: ReactNode) {
     const beta = key === "moodle" || key === "web-search" || directApiProviders.some(api => api === key);
     const cost: ConnectionCost | undefined = key === "web-search" ? webSearchCosts[webProvider]
       : key === "ollama" || key === "lm-studio" ? "local"
@@ -171,7 +171,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
         <span className="studyapp-header-dot" data-tone={active ? "on" : "neutral"} aria-hidden="true" />
         <strong>{label}{beta && <FeatureBetaBadge />}{cost && <ConnectionCostBadge cost={cost} />}</strong><span className="studyapp-header-state">{state}</span><span className="studyapp-header-chevron" aria-hidden="true">⌄</span>
       </button>
-      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{cost && <ConnectionCostDetail cost={cost} provider={key === "web-search" ? webProvider : key} />}{content}</section>
+      <section id={`studyapp-header-${key}`} aria-label={key === "chat" ? "ChatGPT" : label} hidden={!expanded || open !== key} className="studyapp-header-details workspace-beta-local-header-control">{content}{(help || (cost && !directApiProviders.some(api => api === key))) && <ConnectionHelp>{cost && <ConnectionCostDetail cost={cost} provider={key === "web-search" ? webProvider : key} />}{help}</ConnectionHelp>}</section>
     </div>;
   }
 
@@ -184,7 +184,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
       : value.state === "empty" ? text("No models", "Χωρίς μοντέλα")
       : text("Unavailable", "Μη διαθέσιμο");
     return disclosure(key, name, state, serverOnline && value.state === "available", <>
-      <strong>{name} · {state}</strong>
+      <strong className="studyapp-connection-result" data-tone={value.state === "available" ? "on" : "neutral"}>{name} · {state}</strong>
       {!localEdition ? <p>{text("Open StudyApp Local to check this provider.", "Άνοιξε το StudyApp Local για τον έλεγχο του παρόχου.")}</p>
         : !serverOnline ? <p>{text("StudyApp Local server must be available first.", "Πρέπει πρώτα να είναι διαθέσιμος ο τοπικός server του StudyApp.")}</p>
         : <>
@@ -198,11 +198,12 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
           {key === "ollama" && quickError && value.state === "unavailable" && <p role="alert">{text("Could not start Ollama. Check the dedicated server below.", "Δεν έγινε η εκκίνηση Ollama. Έλεγξε τον ξεχωριστό server παρακάτω.")}</p>}
           {key === "ollama" && windowsFeatures &&
             <WorkspaceOllamaRunner visible={expanded && open === "ollama"} addModelRequest={ollamaAddModelRequest} onChange={providerStatus.refresh} onModelsAdded={() => { providerStatus.refresh(); onOllamaModelsAdded?.(); }} />}
-          <button type="button" disabled={providerStatus.checking}
+          <button className="studyapp-connection-check" type="button" disabled={providerStatus.checking}
             onClick={providerStatus.refresh}>{providerStatus.checking ? text("Checking…", "Έλεγχος…") : text("Check connection", "Έλεγχος σύνδεσης")}</button>
-          <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>
-          {key === "lm-studio" && <p>{text("Disconnect LM Link for fully local processing.", "Αποσύνδεσε το LM Link για πλήρως τοπική επεξεργασία.")}</p>}
         </>}
+    </>, <>
+      <p>{text("Model availability is checked without sending a question or loading a model.", "Ελέγχεται η διαθεσιμότητα μοντέλων χωρίς αποστολή ερώτησης ή φόρτωση μοντέλου.")}</p>
+          {key === "lm-studio" && <p>{text("Disconnect LM Link for fully local processing.", "Αποσύνδεσε το LM Link για πλήρως τοπική επεξεργασία.")}</p>}
     </>);
   }
 
@@ -278,7 +279,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}
       {stopState === "error" && <p role="alert">{text("The stop could not be confirmed.", "Η διακοπή δεν επιβεβαιώθηκε.")}</p>}
     </>)}
-    {localEdition && moodle && disclosure("moodle", "Moodle", serverOnline ? (moodle.session ? text("Connected", "Συνδεδεμένο") : text("Disconnected", "Αποσυνδεδεμένο")) : text("Unavailable", "Μη διαθέσιμο"), Boolean(serverOnline && moodle.session), <MoodleConnectionPanel moodle={moodle} />)}
+    {localEdition && moodle && disclosure("moodle", "Moodle", serverOnline ? (moodle.session ? text("Connected", "Συνδεδεμένο") : moodle.busy ? text("Connecting…", "Σύνδεση…") : text("Disconnected", "Αποσυνδεδεμένο")) : text("Unavailable", "Μη διαθέσιμο"), Boolean(serverOnline && moodle.session), <MoodleConnectionPanel moodle={moodle} />)}
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>
@@ -297,10 +298,11 @@ export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedPro
           {webSearchProviders.map(provider => <option key={provider} value={provider}>{webSearchProviderNames[provider]}</option>)}
         </select>
       </label>
+      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} verified={webVerified} disconnected={webDisconnected} onVerified={verified => { setVerifiedWebProvider(verified ? webProvider : null); if (verified) onWebConnectionChange(webProvider, true); }} onDisconnect={() => { setVerifiedWebProvider(null); onWebConnectionChange(webProvider, false); }} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
+    </>, <>
       <p>{text(`Ollama and LM Studio share the optional ${webSearchProviderNames[webProvider]} online search service. A configured key alone is not a verified online connection. Use Connect to verify online; Disconnect disables web search without removing the key.`, `Το Ollama και το LM Studio χρησιμοποιούν την προαιρετική διαδικτυακή υπηρεσία αναζήτησης ${webSearchProviderNames[webProvider]}. Το ρυθμισμένο κλειδί δεν σημαίνει επιβεβαιωμένη σύνδεση. Χρησιμοποίησε τη Σύνδεση για διαδικτυακή επαλήθευση· η Αποσύνδεση απενεργοποιεί την αναζήτηση χωρίς αφαίρεση του κλειδιού.`)}</p>
       <p>{text("Use your own provider key. The provider’s terms, usage limits and possible charges apply. There is no automatic switch to another provider.", "Χρησιμοποίησε το δικό σου κλειδί παρόχου. Ισχύουν οι όροι, τα όρια χρήσης και οι πιθανές χρεώσεις του παρόχου. Δεν γίνεται αυτόματη μετάβαση σε άλλον πάροχο.")}</p>
       <p>{text("Manage the key below. Opening this menu does not send a web query or verify a key online.", "Διαχειρίσου το κλειδί παρακάτω. Το άνοιγμα αυτού του μενού δεν στέλνει ερώτημα ούτε επαληθεύει το κλειδί στο διαδίκτυο.")}</p>
-      <WorkspaceWebSearchKey key={webProvider} provider={webProvider} ready={webKeyConfigured === true} serverOnline={serverOnline} verified={webVerified} disconnected={webDisconnected} onVerified={verified => { setVerifiedWebProvider(verified ? webProvider : null); if (verified) onWebConnectionChange(webProvider, true); }} onDisconnect={() => { setVerifiedWebProvider(null); onWebConnectionChange(webProvider, false); }} onStatus={onWebKeyStatus} disabled={webSearchPending} visible={expanded && open === "web-search"} />
     </>)}
     {(!localEdition || directApiSupported) && directApiProviders.map(api => <Fragment key={api}>
       {localEdition && apiSettings ? disclosure(api, directApiProviderNames[api], apiStatus(api),

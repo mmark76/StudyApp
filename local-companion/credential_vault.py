@@ -586,3 +586,113 @@ class DesktopWebKeyVault:
 def create_web_key_vault(provider="ollama"):
     return OllamaWebKeyVault(provider) if os.name == "nt" else DesktopWebKeyVault(provider)
 
+
+
+class MoodleConnectionVault:
+    """Fixed separate current-user DPAPI record; never stores plaintext."""
+
+    def __init__(self) -> None:
+        local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        self._app_root = local_app_data / "MarkellosStudyApp"
+        self._directory = self._app_root / "credentials"
+        self._path = self._directory / "moodle.connection.dpapi"
+
+    @staticmethod
+    def _reparse(info: os.stat_result) -> bool:
+        return bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+    def _parent_ready(self, *, create: bool = False) -> bool:
+        for folder in (self._app_root, self._directory):
+            if create:
+                folder.mkdir(exist_ok=True)
+            try:
+                info = folder.lstat()
+            except FileNotFoundError:
+                return False
+            if not stat.S_ISDIR(info.st_mode) or self._reparse(info):
+                raise CredentialVaultError("The local Moodle credential folder is unavailable.")
+        return True
+
+    def _entry(self) -> os.stat_result | None:
+        if not self._parent_ready():
+            return None
+        try:
+            return self._path.lstat()
+        except FileNotFoundError:
+            return None
+
+    def _regular(self, info: os.stat_result) -> None:
+        if not stat.S_ISREG(info.st_mode) or self._reparse(info) or info.st_nlink != 1:
+            raise CredentialVaultError("The local Moodle credential file is unavailable.")
+
+    def exists(self) -> bool:
+        info = self._entry()
+        if info is None:
+            return False
+        self._regular(info)
+        return True
+
+    def store(self, record: str) -> None:
+        if not isinstance(record, str) or not 1 <= len(record) <= 10000:
+            raise CredentialVaultError("Invalid Moodle connection record.")
+        try:
+            protected = WindowsDpapi(description="StudyApp Local Moodle connection").protect(("moodle\x00" + record).encode("utf-8"))
+            if not protected or len(protected) > MAX_PROTECTED_WEB_KEY_BYTES:
+                raise CredentialVaultError("Could not protect the Moodle connection.")
+            if not self._parent_ready(create=True):
+                raise CredentialVaultError("The local Moodle credential folder is unavailable.")
+            existing = self._entry()
+            if existing is not None:
+                self._regular(existing)
+            fd, name = tempfile.mkstemp(prefix=".moodle-connection-", suffix=".tmp", dir=self._directory)
+            temporary = Path(name)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(protected)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                # Atomic replacement of this one fixed, regular credential file.
+                existing = self._entry()
+                if existing is not None:
+                    self._regular(existing)
+                os.replace(temporary, self._path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        except (OSError, UnicodeError, CredentialVaultError):
+            raise CredentialVaultError("Could not save the protected Moodle connection locally.") from None
+
+    def load(self) -> str:
+        try:
+            info = self._entry()
+            if info is None:
+                raise CredentialVaultError("No Moodle connection is stored.")
+            self._regular(info)
+            if not 0 < info.st_size <= MAX_PROTECTED_WEB_KEY_BYTES:
+                raise CredentialVaultError("Invalid local Moodle credential.")
+            with self._path.open("rb") as stream:
+                opened = os.fstat(stream.fileno())
+                self._regular(opened)
+                if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns) != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
+                    raise CredentialVaultError("Local Moodle credential changed.")
+                protected = stream.read(MAX_PROTECTED_WEB_KEY_BYTES + 1)
+            if len(protected) != info.st_size:
+                raise CredentialVaultError("Invalid local Moodle credential.")
+            record = WindowsDpapi(description="StudyApp Local Moodle connection").unprotect(protected).decode("utf-8")
+            prefix, separator, value = record.partition("\x00")
+            if prefix != "moodle" or not separator or not 1 <= len(value) <= 10000:
+                raise CredentialVaultError("Invalid Moodle connection record.")
+            return value
+        except (OSError, UnicodeError, CredentialVaultError):
+            raise CredentialVaultError("The protected Moodle connection is unavailable.") from None
+
+    def remove(self) -> bool:
+        try:
+            info = self._entry()
+            if info is None:
+                return False
+            self._regular(info)
+            self._path.unlink()
+            return True
+        except (OSError, CredentialVaultError):
+            raise CredentialVaultError("Could not remove the protected Moodle connection locally.") from None
+

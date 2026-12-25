@@ -1,18 +1,20 @@
 """Read-only, user-initiated Moodle and HTTPS cloud file imports.
 
-No credentials or documents are stored here. Moodle tokens are sent only to
+Remembered credentials are optionally protected by Windows DPAPI. Moodle tokens are sent only to
 the selected site's official REST/file endpoints. Do not follow Moodle redirects.
 """
 import base64
 import http.client
 import ipaddress
 import json
+import os
 import re
 import socket
 import ssl
 import time
 from email.message import Message
 from urllib.parse import urlsplit, urlunsplit, urlencode, unquote, urljoin
+from credential_vault import MoodleConnectionVault, CredentialVaultError
 
 MAX_FILE = 50 * 1024 * 1024
 MAX_JSON = 8 * 1024 * 1024
@@ -105,7 +107,28 @@ def site_url(value):
     return urlunsplit(("https", p.hostname, p.path.rstrip("/"), "", ""))
 
 
+def remember_supported():
+    return os.name == "nt"
+
+
+def saved_credentials():
+    if not remember_supported():
+        raise ImportErrorSafe("Automatic Moodle connection is not available on this platform.")
+    try:
+        record = json.loads(MoodleConnectionVault().load())
+        if not isinstance(record, dict) or set(record) != {"site", "token"}:
+            raise ValueError()
+        return credentials(record)
+    except (CredentialVaultError, ValueError, UnicodeError, OSError):
+        raise ImportErrorSafe("The saved Moodle connection is unavailable. Reconnect or forget it.") from None
+
+
 def credentials(body):
+    if body.get("useSaved") is True:
+        site, token = saved_credentials()
+        if "token" in body or site_url(body.get("site")) != site:
+            raise ImportErrorSafe("The selected Moodle site does not match the saved connection.")
+        return site, token
     site = site_url(body.get("site"))
     token = body.get("token")
     if not isinstance(token, str) or not 1 <= len(token) <= 512 or not re.fullmatch(r"[A-Za-z0-9._~-]+", token):
@@ -190,6 +213,24 @@ def file_result(data, mime, filename):
 def handle(action, body):
     if body.get("confirmed") is not True:
         raise ImportErrorSafe("Confirm the requested network operation first.")
+    if action == "capability":
+        if set(body) != {"confirmed"}:
+            raise ImportErrorSafe("Invalid Moodle capability request.")
+        if not remember_supported():
+            return {"supported": False, "saved": False}
+        try:
+            return {"supported": True, "saved": MoodleConnectionVault().exists()}
+        except (CredentialVaultError, OSError):
+            raise ImportErrorSafe("The saved Moodle connection could not be checked.") from None
+    if action == "forget":
+        if set(body) != {"confirmed"}:
+            raise ImportErrorSafe("Invalid Moodle disconnect request.")
+        if remember_supported():
+            try:
+                MoodleConnectionVault().remove()
+            except (CredentialVaultError, OSError):
+                raise ImportErrorSafe("The saved Moodle connection could not be removed.") from None
+        return {"saved": False}
     if action == "cloud":
         url = body.get("url")
         p = https_url(url)
@@ -198,8 +239,13 @@ def handle(action, body):
         message["Content-Disposition"] = disposition
         name = message.get_filename() or unquote(p.path.rsplit("/", 1)[-1])
         return file_result(data, mime, name)
-    site, token = credentials(body)
-    if action == "connect":
+    if action == "resume":
+        if set(body) != {"confirmed"}:
+            raise ImportErrorSafe("Reconnect only to the saved Moodle site.")
+        site, token = saved_credentials()
+    else:
+        site, token = credentials(body)
+    if action in ("connect", "resume"):
         info = moodle_call(site, token, "core_webservice_get_site_info")
         if not isinstance(info, dict):
             raise ImportErrorSafe("Moodle did not confirm the connection.")
@@ -207,8 +253,24 @@ def handle(action, body):
         result = moodle_call(site, token, "core_enrol_get_users_courses", userid=user)
         if not isinstance(result, list):
             raise ImportErrorSafe("Moodle did not return your courses.")
-        return {"site": site, "courses": [{"id": c["id"], "name": str(c.get("fullname") or c.get("shortname") or "Course")[:200]}
+        response = {"site": site, "courses": [{"id": c["id"], "name": str(c.get("fullname") or c.get("shortname") or "Course")[:200]}
                 for c in result[:1000] if isinstance(c, dict) and type(c.get("id")) is int and c["id"] > 0]}
+        if action == "resume":
+            return {**response, "remembered": True}
+        if body.get("remember") is True:
+            if not remember_supported():
+                raise ImportErrorSafe("Automatic Moodle connection is not available on this platform.")
+            try:
+                MoodleConnectionVault().store(json.dumps({"site": site, "token": token}, separators=(",", ":")))
+            except (CredentialVaultError, OSError):
+                raise ImportErrorSafe("The Moodle connection could not be saved securely. Try without automatic connection.") from None
+            return {**response, "remembered": True}
+        if body.get("remember") is False and remember_supported():
+            try:
+                MoodleConnectionVault().remove()
+            except (CredentialVaultError, OSError):
+                raise ImportErrorSafe("The previous saved Moodle connection could not be removed.") from None
+        return response
     if action == "calendar":
         now = int(time.time())
         start, end = body.get("start"), body.get("end")
