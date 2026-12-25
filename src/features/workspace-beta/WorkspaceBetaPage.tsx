@@ -723,33 +723,41 @@ export function WorkspaceBetaPage() {
           toolsPanelExpanded ? panelTrack(2) : "3rem",
         ];
     const phaseOneGridStyle = { gridTemplateColumns: phaseOneTracks.join(" ") } satisfies CSSProperties;
+    const renderWorkspaceTool = (tool: typeof workspaceTools[number]) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => {
+      selectWorkspaceView(tool.id, event.currentTarget);
+      closeWorkspaceMenu(event.currentTarget);
+    }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><WorkspaceMenuIcon name={tool.icon} /><span>{text(tool.english, tool.greek)}</span></button>;
+    const knowledgeIds = new Set(["learning-goals", "key-points", "important-terms", "summary"]);
     const toolsBody = (
       <div className="workspace-beta-tools-body">
-        <div className="workspace-beta-tools-grid">
+        <div className="workspace-beta-tools-grid workspace-beta-grouped-tools">
+          <h4 className="workspace-beta-tool-group-heading" data-tool-group="sources">{text("Source & PDF Tools", "Εργαλεία πηγών και PDF")}</h4>
           <button type="button" title={text("Find excerpts in selected PDFs with LM Studio.", "Βρες αποσπάσματα σε επιλεγμένα PDF με LM Studio.")} onClick={(event) => {
             selectWorkspaceView("pdf-search", event.currentTarget);
             closeWorkspaceMenu(event.currentTarget);
           }}><WorkspaceMenuIcon name="document" /><span>{text("Search selected PDFs", "Αναζήτηση σε επιλεγμένα PDF")}</span></button>
-          {workspaceTools.map((tool) => <button className={workspaceView === tool.id ? "is-selected" : undefined} key={tool.id} onClick={(event) => { selectWorkspaceView(tool.id, event.currentTarget); closeWorkspaceMenu(event.currentTarget); }} title={text(tool.descriptionEnglish, tool.descriptionGreek)} type="button"><WorkspaceMenuIcon name={tool.icon} /><span>{text(tool.english, tool.greek)}</span></button>)}
-          <button type="button" className={workspaceView === "roadmap" ? "is-selected" : undefined} onClick={(event) => {
-            selectWorkspaceView("roadmap", event.currentTarget);
-            closeWorkspaceMenu(event.currentTarget);
-          }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
-          {(!localEdition || (writerEnabled && windowsFeatures)) && <button type="button" onClick={(event) => {
-            selectWorkspaceView("writer", event.currentTarget);
-            closeWorkspaceMenu(event.currentTarget);
-          }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>}
-        </div>
-        {(!localEdition || pdfEnabled) && <div className="workspace-beta-tools-availability">
-          <button className="workspace-beta-nav-link" onClick={(event) => {
+          {(!localEdition || pdfEnabled) && <button className="workspace-beta-nav-link" onClick={(event) => {
             const trigger = event.currentTarget;
             const summary = trigger.closest("details")?.querySelector("summary");
             closeWorkspaceMenu(trigger);
             openInfoModal("/tools", summary ?? trigger);
-          }} type="button">
-            <WorkspaceMenuIcon name="split" />{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}
-          </button>
-        </div>}
+          }} type="button"><WorkspaceMenuIcon name="split" /><span>{text("Split PDF Tool", "Εργαλείο χωρισμού PDF")}</span></button>}
+          <h4 className="workspace-beta-tool-group-heading" data-tool-group="knowledge">{text("Study & Understanding", "Μελέτη και κατανόηση")}</h4>
+          {workspaceTools.filter(tool => knowledgeIds.has(tool.id)).map(renderWorkspaceTool)}
+          <button type="button" className={workspaceView === "roadmap" ? "is-selected" : undefined} onClick={(event) => {
+            selectWorkspaceView("roadmap", event.currentTarget);
+            closeWorkspaceMenu(event.currentTarget);
+          }}><WorkspaceMenuIcon name="list" /><span>{text("Study Roadmaps", "Χάρτες μελέτης")}</span></button>
+          <h4 className="workspace-beta-tool-group-heading" data-tool-group="practice">{text("Practice & Progress", "Εξάσκηση και πρόοδος")}</h4>
+          {workspaceTools.filter(tool => !knowledgeIds.has(tool.id)).map(renderWorkspaceTool)}
+          {(!localEdition || (writerEnabled && windowsFeatures)) && <>
+            <h4 className="workspace-beta-tool-group-heading" data-tool-group="writing">{text("Writing", "Συγγραφή")}</h4>
+            <button type="button" onClick={(event) => {
+              selectWorkspaceView("writer", event.currentTarget);
+              closeWorkspaceMenu(event.currentTarget);
+            }}><WorkspaceMenuIcon name="edit" /><span>Writer &amp; Translator</span></button>
+          </>}
+        </div>
       </div>
     );
 
