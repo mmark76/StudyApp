@@ -346,6 +346,41 @@
 }
 
 
+/* Information surfaces must inherit the same reading scale as the Workspace.
+   These pages previously let unstyled nested text inherit the full root size. */
+.workspace-panel-embed-main :is(.local-installation-guide, .important-info-page, .legal-page, .analytics-choice-panel) {
+  font-size: var(--workspace-type-body);
+  line-height: 1.45;
+}
+
+.workspace-panel-embed-main .important-info-hero h2 {
+  font-size: var(--workspace-type-heading);
+  font-weight: var(--workspace-weight-heading);
+}
+
+.workspace-panel-embed-main .important-info-page .content-panel .eyebrow {
+  font-size: var(--workspace-type-micro);
+}
+
+.workspace-panel-embed-main .local-installation-guide .local-installation-guide-server-notice :is(p, strong),
+.workspace-panel-embed-main .local-installation-guide .local-installation-guide-steps :is(h4, p),
+.workspace-panel-embed-main .local-installation-guide .instructions-case > p:not(.eyebrow),
+.workspace-panel-embed-main .important-info-page :is(th, td),
+.workspace-panel-embed-main .legal-page .page-heading > p:not(.eyebrow, .muted),
+.workspace-panel-embed-main .legal-page .content-panel h3,
+.workspace-panel-embed-main .legal-page .content-panel p:not(.eyebrow),
+.workspace-panel-embed-main .analytics-choice-panel h3,
+.workspace-panel-embed-main .analytics-choice-panel p:not(.eyebrow) {
+  font-size: var(--workspace-type-body);
+  line-height: 1.45;
+}
+
+.workspace-panel-embed-main .local-installation-guide .local-installation-guide-steps > li > span,
+.workspace-panel-embed-main .legal-page .page-heading > .muted,
+.workspace-panel-embed-main .legal-page-theme-control .workspace-beta-theme-toggle {
+  font-size: var(--workspace-type-small);
+}
+
 .workspace-panel-embed-main .important-info-page .content-panel h3,
 .workspace-panel-embed-main .important-info-page .content-panel h4,
 .workspace-panel-embed-main .important-info-page .important-info-callout strong,

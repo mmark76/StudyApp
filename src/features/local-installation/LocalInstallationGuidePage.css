@@ -13,9 +13,6 @@
   margin: 0;
 }
 
-.local-installation-guide-server-notice strong:last-child {
-  font-size: 1.02em;
-}
 
 .local-installation-guide-steps {
   display: grid;
@@ -50,7 +47,7 @@
 
 .local-installation-guide-steps h4 {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: var(--workspace-type-body, 0.94rem);
 }
 
 .local-installation-guide-steps p {

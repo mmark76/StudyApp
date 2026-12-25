@@ -1088,3 +1088,64 @@
 .workspace-beta-functional-shell .workspace-beta-header .studyapp-header-details :is(input, select) { border-radius: 3px !important; }
 .workspace-beta-moodle-form .workspace-moodle-remember { display: flex; align-items: center; gap: .35rem; }
 .workspace-beta-moodle-form .workspace-moodle-remember input { inline-size: auto; }
+
+/* Compact, subdued API credential actions. Text and action semantics stay the same. */
+.workspace-beta-functional-shell .studyapp-talk-web-key-form .button[data-api-action] {
+  min-height: 1.28rem !important;
+  padding-block: .1rem !important;
+  border-radius: 3px !important;
+  border-color: var(--api-action-border);
+  background: var(--api-action-bg);
+  color: var(--api-action-ink);
+}
+.studyapp-talk-web-key-form .button[data-api-action="save"] {
+  --api-action-bg: #dcebe1;
+  --api-action-border: #b4cfbf;
+  --api-action-ink: #304b3b;
+  --api-action-hover: #cbe0d2;
+}
+.studyapp-talk-web-key-form .button[data-api-action="remove"] {
+  --api-action-bg: #eddddd;
+  --api-action-border: #d5b9b9;
+  --api-action-ink: #623e3e;
+  --api-action-hover: #e3caca;
+}
+.studyapp-talk-web-key-form .button[data-api-action="models"] {
+  --api-action-bg: #dce8f3;
+  --api-action-border: #b6cadd;
+  --api-action-ink: #30455b;
+  --api-action-hover: #c9ddec;
+}
+:root[data-workspace-theme="dark"] .studyapp-talk-web-key-form .button[data-api-action="save"] {
+  --api-action-bg: #30483b;
+  --api-action-border: #587362;
+  --api-action-ink: #dcebe1;
+  --api-action-hover: #3b5747;
+}
+:root[data-workspace-theme="dark"] .studyapp-talk-web-key-form .button[data-api-action="remove"] {
+  --api-action-bg: #4b3535;
+  --api-action-border: #785858;
+  --api-action-ink: #f0dada;
+  --api-action-hover: #5c4141;
+}
+:root[data-workspace-theme="dark"] .studyapp-talk-web-key-form .button[data-api-action="models"] {
+  --api-action-bg: #344755;
+  --api-action-border: #5a7688;
+  --api-action-ink: #dce8f3;
+  --api-action-hover: #3f5666;
+}
+.workspace-beta-functional-shell .studyapp-talk-web-key-form .button[data-api-action]:hover:not(:disabled) {
+  background: var(--api-action-hover);
+  color: var(--api-action-ink);
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .workspace-beta-functional-shell .studyapp-talk-web-key-form .button[data-api-action] { min-height: 44px !important; }
+}
+@media (forced-colors: active) {
+  .workspace-beta-functional-shell .studyapp-talk-web-key-form .button[data-api-action],
+  .workspace-beta-functional-shell .studyapp-talk-web-key-form .button[data-api-action]:hover:not(:disabled) {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+}

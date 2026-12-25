@@ -730,3 +730,32 @@
   background: var(--workspace-action-highlight);
   color: var(--workspace-action-highlight-text);
 }
+
+/* Legal information opens in its own tab; use the same compact theme control. */
+.legal-page-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+}
+
+.legal-page-theme-control .workspace-beta-theme-toggle {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--slate-300);
+  border-radius: 0.15rem;
+  background: var(--surface);
+  color: var(--navy-900);
+  font: inherit;
+  font-weight: var(--workspace-weight-control, 700);
+  cursor: pointer;
+}
+
+.legal-page-theme-control .workspace-beta-theme-toggle:hover {
+  background: var(--slate-100);
+}
+
+.legal-page-theme-control .workspace-beta-theme-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
