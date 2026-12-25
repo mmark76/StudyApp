@@ -21,7 +21,7 @@ COMPANION = {
     "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",
     "studyapp-local-protocol.ps1", "uninstall-studyapp-local-launcher.ps1",
 }
-OPTIONAL_COMPANION = {"openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py", "chat_history.py", "study_outputs.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py", "desktop_platform.py", "easy_start.py"}
+OPTIONAL_COMPANION = {"study_imports.py", "openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py", "chat_history.py", "study_outputs.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py", "desktop_platform.py", "easy_start.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
 OPTIONAL_TOP = {"Configure StudyApp Start.bat", "Easy Start StudyApp.bat", "StudyApp Start.bat"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",

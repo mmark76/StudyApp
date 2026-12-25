@@ -90,8 +90,8 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   await page.goto("/#/workspace-beta");
   const studio = page.getByRole("region", { name: "Workspace", exact: true });
   await openLocalChat(page);
-  await expect(studio.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
-  await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "Choose files", exact: true })).toBeVisible();
+  await expect(studio.getByRole("button", { name: "Import from this device", exact: true })).toHaveCount(0);
+  await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "Import from this device", exact: true })).toBeVisible();
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);

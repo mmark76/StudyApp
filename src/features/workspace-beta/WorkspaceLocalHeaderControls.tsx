@@ -6,11 +6,13 @@ import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnect
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
+import { MoodleConnectionPanel, type MoodleConnector } from "./WorkspaceCloudImports";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart, managedOllamaAction, directApiProviders, directApiProviderNames, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
+  moodle?: MoodleConnector;
   selectedProvider?: string;
   onOllamaModelsAdded?: () => void;
   ollamaAddModelRequest?: number;
@@ -33,10 +35,10 @@ interface Props {
   setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
 }
 
-type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
+type HeaderMenu = "local" | "moodle" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, webDisconnected, onWebConnectionChange, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, webDisconnected, onWebConnectionChange, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
   const { status, busy, refresh } = connection;
@@ -144,7 +146,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
   }
 
   function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
-    const beta = key === "web-search" || directApiProviders.some(api => api === key);
+    const beta = key === "moodle" || key === "web-search" || directApiProviders.some(api => api === key);
     const cost: ConnectionCost | undefined = key === "web-search" ? webSearchCosts[webProvider]
       : key === "ollama" || key === "lm-studio" ? "local"
       : key === "chat" ? "plan-dependent"
@@ -262,6 +264,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}
       {stopState === "error" && <p role="alert">{text("The stop could not be confirmed.", "Η διακοπή δεν επιβεβαιώθηκε.")}</p>}
     </>)}
+    {localEdition && moodle && disclosure("moodle", "Moodle", serverOnline ? (moodle.session ? text("Connected", "Συνδεδεμένο") : text("Disconnected", "Αποσυνδεδεμένο")) : text("Unavailable", "Μη διαθέσιμο"), Boolean(serverOnline && moodle.session), <MoodleConnectionPanel moodle={moodle} />)}
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>

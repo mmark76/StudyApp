@@ -10,7 +10,7 @@ for (const width of [1440, 390]) {
     const right = page.locator(".workspace-beta-phase-tools");
     const center = page.locator(".workspace-beta-phase-workspace");
     await expect(left.getByRole("heading", { name: "Sources & Material" })).toBeVisible();
-    await expect(upper.getByRole("button", { name: "Choose files" })).toBeVisible();
+    await expect(upper.getByRole("button", { name: "Import from this device" })).toBeVisible();
     await expect(lower.getByRole("heading", { name: "Priorities & Calendar" })).toBeVisible();
     await expect(lower.getByRole("button", { name: "Calendar" })).toBeVisible();
     await expect(lower).toHaveCSS("border-top-width", "1px");

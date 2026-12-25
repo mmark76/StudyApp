@@ -11,7 +11,7 @@ const requiredCompanionFiles = [
   "openai_connection.py",
   "openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py",
   "requirements-chatgpt-plan.txt",
-  "server.py",
+  "server.py", "study_imports.py",
   "writer_plugin.py",
   "local_update.py",
   "legacy_cleanup.py",

@@ -102,7 +102,7 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
   ];
   await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
   const tools = page.locator(".studyapp-left-tools");
-  await expect(tools.getByRole("button", { name: "Choose files" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Import from this device" })).toBeVisible();
   await tools.locator('input[type="file"]').setInputFiles(files);
   await page.route("**/api/local-model/ollama/stream", async (route) => {
     const body = route.request().postDataJSON();

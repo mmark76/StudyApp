@@ -22,6 +22,7 @@ import local_update
 import legacy_cleanup
 import chat_history
 import study_outputs
+import study_imports
 import writer_plugin
 from desktop_platform import desktop_name, profile_data_root
 import studyapp_lm_study
@@ -264,6 +265,19 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "This feature is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
             return
         try:
+            if path in {"/api/study-import/" + action for action in ("connect", "files", "download", "calendar", "cloud")}:
+                if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
+                        or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                        or self.headers.get_content_type() != "application/json"):
+                    self._json({"error": "A same-origin JSON request is required."}, HTTPStatus.FORBIDDEN)
+                    return
+                try:
+                    self._json(study_imports.handle(path.rsplit("/", 1)[-1], self._read_json(40_000)))
+                except study_imports.ImportErrorSafe as error:
+                    self._json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+                except (TypeError, ValueError, UnicodeError, OSError):
+                    self._json({"error": "The import could not be completed."}, HTTPStatus.BAD_REQUEST)
+                return
             if path in {"/api/study-output/capability", "/api/study-output/prepare", "/api/study-output/write"}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"
