@@ -1,0 +1,58 @@
+.workspace-beta-phase-one .workspace-beta-side-header-actions:has(.workspace-source-guide-trigger) {
+  display: flex;
+  align-items: center;
+}
+.workspace-source-guide-trigger {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 44px;
+  border: 0;
+  border-radius: .35rem;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--workspace-type-heading);
+  cursor: pointer;
+}
+.workspace-source-guide-trigger:hover { background: var(--workspace-action-highlight); color: var(--workspace-action-highlight-text); }
+.workspace-source-guide-trigger:focus-visible, .workspace-source-guide-dialog button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.workspace-source-guide-dialog {
+  box-sizing: border-box;
+  inline-size: min(27rem, 432px, calc(100vw - 1rem));
+  max-block-size: min(82dvh, calc(100dvh - 1rem));
+  padding: 0;
+  border: 1px solid var(--slate-300);
+  border-radius: .65rem;
+  background: var(--input-background);
+  color: var(--navy-900);
+  font: inherit;
+  font-size: var(--workspace-type-body);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace-source-guide-dialog::backdrop { background: rgb(0 0 0 / .36); }
+.workspace-source-guide-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding: .65rem .8rem;
+  border-block-end: 1px solid var(--slate-300);
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--input-background);
+  z-index: 1;
+}
+.workspace-source-guide-dialog h3 { margin: 0; font-size: var(--workspace-type-heading); font-weight: var(--workspace-weight-heading); }
+.workspace-source-guide-dialog button { min-block-size: 2rem; padding: .3rem .6rem; border: 1px solid var(--slate-300); border-radius: .35rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.workspace-source-guide-content { padding: .65rem .85rem; line-height: 1.45; overflow-wrap: anywhere; }
+.workspace-source-guide-content p { margin: .25rem 0 .45rem; }
+.workspace-source-guide-content ol { padding-inline-start: 1.3rem; margin-block: .6rem; }
+.workspace-source-guide-content li { margin-block: .35rem; }
+@media (max-width: 760px) {
+  .workspace-source-guide-trigger { inline-size: 44px; }
+  .workspace-source-guide-dialog button { min-block-size: 44px; }
+}

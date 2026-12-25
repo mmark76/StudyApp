@@ -15,7 +15,7 @@ export async function makePublicPagesTree(directory) {
       const stat = await lstat(file);
       if (stat.isDirectory() && path === "el") {
         found.push(...await walk(file, path + "/"));
-      } else if (stat.isFile() && paths.includes(path) && stat.size <= 64 * 1024) {
+      } else if (stat.isFile() && paths.includes(path) && stat.size <= (path.endsWith(".html") ? 400 : 64) * 1024) {
         found.push(path);
       } else {
         throw new Error("Unexpected public landing entry: " + path);
@@ -35,9 +35,18 @@ export async function makePublicPagesTree(directory) {
       files["sw.js"] !== await readFile(new URL("../ops/pages-maintenance-sw.js", import.meta.url), "utf8")) {
     throw new Error("Unexpected public landing metadata.");
   }
+  const approvedImages = await Promise.all(["workspace", "quiz", "roadmap"].map(name =>
+    readFile(new URL(`../ops/screenshots/${name}.webp`, import.meta.url))));
   for (const [file, language] of [["index.html", "en"], ["el/index.html", "el"]]) {
     const page = files[file];
-    if (!page.includes('<html lang="' + language + '">') ||
+    const images = [...page.matchAll(/<img src="data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})" alt="[^"<>]+">/gu)];
+    const validImages = images.length === 3 && (page.match(/<img\b/giu) ?? []).length === 3 &&
+      images.every(([, encoded], index) => {
+        const bytes = Buffer.from(encoded, "base64");
+        return bytes.equals(approvedImages[index]) && bytes.length >= 20 && bytes.length <= 96 * 1024 && bytes.toString("base64") === encoded &&
+          bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" && bytes.readUInt32LE(4) === bytes.length - 8;
+      });
+    if (!validImages || !page.includes('<html lang="' + language + '">') ||
         !page.includes("https://github.com/mmark76/StudyApp-Releases/releases/download/") ||
         !page.includes(legacyWorkspaceScript) ||
         /__STUDYAPP_|<script|<iframe|github\.com\/mmark76\/StudyApp\//iu.test(page.replace(legacyWorkspaceScript, ""))) {

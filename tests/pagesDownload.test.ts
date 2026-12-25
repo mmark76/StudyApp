@@ -19,6 +19,12 @@ describe("StudyApp download-only site", () => {
     const greek = renderDownloadPage(template, release, "el");
     expect(english).toContain('<html lang="en">');
     expect(english).toContain('href="/el/">Ελληνικά</a>');
+    expect(english).toContain("© 2026 Markellos Markides. All rights reserved.");
+    expect(greek).toContain("© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.");
+    for (const html of [english, greek]) {
+      expect(html.match(/<img src="data:image\/webp;base64,/gu)).toHaveLength(3);
+      expect(html.indexOf('class="landing-copy"')).toBeLessThan(html.indexOf('class="app-preview"'));
+    }
     expect(english).toContain("Updating to a newer version");
     expect(english).toContain('aria-labelledby="migration"');
     expect(english).toContain("Already using StudyApp? One-time update required");
@@ -104,6 +110,9 @@ describe("StudyApp download-only site", () => {
         greek.replace('window.location.hash === "#/workspace-beta"', 'true'),
         greek.replace(/<script>.*?<\/script>/u, ""),
         greek.replace("</body>", '<script src="/other.js"></script></body>'),
+        greek.replace(/<img src="data:image\/webp;base64,[A-Za-z0-9+/=]+"/u, '<img src="https://example.com/image.webp"'),
+        greek.replace(/data:image\/webp;base64,[A-Za-z0-9+/=]+/u, 'data:image/webp;base64,AAAA'),
+        greek.replace("</body>", '<img src="https://example.com/image.webp" alt="Unexpected"></body>'),
         greek.replace("</body>", greek.match(/<script>.*?<\/script>/u)![0] + "</body>"),
       ]) {
         await writeFile(greekPath, tampered);

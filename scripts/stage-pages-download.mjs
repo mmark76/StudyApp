@@ -1,12 +1,28 @@
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const repositoryUrl = "https://github.com/mmark76/StudyApp-Releases";
 
+const screenshots = Object.fromEntries(["workspace", "quiz", "roadmap"].map(name => {
+  const bytes = readFileSync(new URL(`../ops/screenshots/${name}.webp`, import.meta.url));
+  if (bytes.length > 96 * 1024 || bytes.length < 20 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP" || bytes.readUInt32LE(4) !== bytes.length - 8) throw new Error("Invalid preview image.");
+  return [`__STUDYAPP_SCREENSHOT_${name.toUpperCase()}__`, `data:image/webp;base64,${bytes.toString("base64")}`];
+}));
+
 const languageCopy = {
   "en": {
     "LANGUAGE": "en",
+    "PREVIEW_TITLE": "Inside StudyApp",
+    "WORKSPACE_ALT": "StudyApp desktop workspace with a Connect to Moodle button, source imports and study tools",
+    "WORKSPACE_CAPTION": "Workspace · Connect to Moodle (BETA)",
+    "QUIZ_ALT": "An example multiple-choice quiz about photosynthesis in StudyApp",
+    "QUIZ_CAPTION": "Quiz",
+    "ROADMAP_ALT": "An example study roadmap for photosynthesis in StudyApp",
+    "ROADMAP_CAPTION": "Study Roadmaps",
+    "PREVIEW_NOTE": "Actual desktop interface with illustrative study material and example results.",
+    "COPYRIGHT": "© 2026 Markellos Markides. All rights reserved.",
     "CANONICAL": "https://studyapp.markellosecosystem.com/",
     "LANGUAGE_LABEL": "Language",
     "LANGUAGE_LINKS": "<span lang=\"en\" aria-current=\"page\">English</span><a lang=\"el\" hreflang=\"el\" href=\"/el/\">Ελληνικά</a>",
@@ -29,6 +45,15 @@ const languageCopy = {
   },
   "el": {
     "LANGUAGE": "el",
+    "PREVIEW_TITLE": "Μια ματιά στο StudyApp",
+    "WORKSPACE_ALT": "Ο χώρος μελέτης StudyApp με κουμπί σύνδεσης Moodle, εισαγωγή πηγών και εργαλεία",
+    "WORKSPACE_CAPTION": "Χώρος μελέτης · Σύνδεση Moodle (BETA)",
+    "QUIZ_ALT": "Παράδειγμα κουίζ πολλαπλής επιλογής για τη φωτοσύνθεση στο StudyApp",
+    "QUIZ_CAPTION": "Κουίζ",
+    "ROADMAP_ALT": "Παράδειγμα χάρτη μελέτης για τη φωτοσύνθεση στο StudyApp",
+    "ROADMAP_CAPTION": "Χάρτες μελέτης",
+    "PREVIEW_NOTE": "Πραγματική εμφάνιση εφαρμογής υπολογιστή με ενδεικτικό υλικό και αποτελέσματα.",
+    "COPYRIGHT": "© 2026 Markellos Markides. Με επιφύλαξη παντός δικαιώματος.",
     "CANONICAL": "https://studyapp.markellosecosystem.com/el/",
     "LANGUAGE_LABEL": "Γλώσσα",
     "LANGUAGE_LINKS": "<a lang=\"en\" hreflang=\"en\" href=\"/\">English</a><span lang=\"el\" aria-current=\"page\">Ελληνικά</span>",
@@ -99,6 +124,7 @@ export function renderDownloadPage(template, release, language = "en") {
   };
   const platforms = hasPortable ? `<section aria-labelledby="portable-platforms"><h2 id="portable-platforms">${lines.heading}</h2><ul>${portableAssets.map((name, index) => `<li><a href="${base}/${name}">${[lines.linux, lines.arm, lines.intel][index]}</a> · <a href="${base}/${name}.sha256" aria-label="${[lines.linux, lines.arm, lines.intel][index]} ${lines.sum}">${lines.sum}</a></li>`).join("")}</ul><p>${lines.note}</p><p class="secondary">${lines.mac}</p></section>` : "";
   const values = {
+    ...screenshots,
     __STUDYAPP_PORTABLE_PLATFORMS__: platforms,
     __STUDYAPP_WINDOWS_ZIP__: download,
     __STUDYAPP_WINDOWS_SETUP__: installer,
