@@ -65,6 +65,7 @@ await requireFile(join(root, "Easy Start StudyApp.bat"));
 await requireFile(join(root, "Start Ollama for StudyApp.bat"));
 await requireFile(join(root, "Stop StudyApp Local Server.bat"));
 await requireFile(join(root, "Configure StudyApp Start.bat"));
+await requireFile(join(root, "installer", "StudyApp Desktop.ico"));
 for (const file of requiredCompanionFiles) {
   await requireFile(join(root, "local-companion", file));
 }
@@ -106,6 +107,7 @@ await cp(join(root, "Easy Start StudyApp.bat"), join(output, "Easy Start StudyAp
 await cp(join(root, "Start Ollama for StudyApp.bat"), join(output, "Start Ollama for StudyApp.bat"));
 await cp(join(root, "Stop StudyApp Local Server.bat"), join(output, "Stop StudyApp Local Server.bat"));
 await cp(join(root, "Configure StudyApp Start.bat"), join(output, "Configure StudyApp Start.bat"));
+await cp(join(root, "installer", "StudyApp Desktop.ico"), join(output, "StudyApp Desktop.ico"));
 
 const version = (await readFile(join(root, "VERSION"), "utf8")).trim();
 await writeFile(

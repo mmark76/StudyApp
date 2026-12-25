@@ -13,6 +13,9 @@ import re
 import socket
 import subprocess
 import sys
+import stat
+import time
+import uuid
 
 SCHEME = "studyapp-start"
 REGISTRY_KEY = r"Software\Classes\studyapp-start"
@@ -22,6 +25,8 @@ OWNER = "StudyApp Start-only v1"
 LINK_NAME = "StudyApp Local.lnk"
 LAUNCHER = "Start StudyApp Local.bat"
 CONFIGURE_BAT = "Configure StudyApp Start.bat"
+DESKTOP_ICON = "StudyApp Desktop.ico"
+STABLE_LAUNCHER = "StudyApp Start.bat"
 
 
 class StartError(Exception):
@@ -170,7 +175,16 @@ foreach ($entry in $entries) {
         $shortcut.TargetPath = $env:STUDYAPP_START_TARGET
         $shortcut.WorkingDirectory = $env:STUDYAPP_START_ROOT
         $shortcut.Description = 'Start StudyApp Local'
+        if ($env:STUDYAPP_START_ICON) { $shortcut.IconLocation = $env:STUDYAPP_START_ICON + ',0' }
         $shortcut.Save()
+    } elseif ($env:STUDYAPP_START_ACTION -eq 'enable' -and $entry.Exists -and $env:STUDYAPP_START_ICON) {
+        $shortcut = $shell.CreateShortcut($entry.Path)
+        if ($shortcut.TargetPath -eq $env:STUDYAPP_START_TARGET -and
+            $shortcut.WorkingDirectory -eq $env:STUDYAPP_START_ROOT -and -not $shortcut.Arguments -and
+            ([string]$shortcut.IconLocation).Trim() -in @('', ',0', ', 0')) {
+            $shortcut.IconLocation = $env:STUDYAPP_START_ICON + ',0'
+            $shortcut.Save()
+        }
     } elseif ($env:STUDYAPP_START_ACTION -eq 'remove' -and $entry.Exists) {
         Remove-Item -LiteralPath $entry.Path -ErrorAction Stop
     }
@@ -184,6 +198,9 @@ def shortcuts(root: Path, enable: bool, test_folders: tuple[Path, ...] | None = 
     env = dict(os.environ, STUDYAPP_START_TARGET=str(root / LAUNCHER),
                STUDYAPP_START_ROOT=str(root), STUDYAPP_START_ACTION="enable" if enable else "remove")
     env.pop("STUDYAPP_START_TEST_FOLDERS", None)
+    env.pop("STUDYAPP_START_ICON", None)
+    if enable and (root / DESKTOP_ICON).is_file() and not (root / DESKTOP_ICON).is_symlink():
+        env["STUDYAPP_START_ICON"] = str(root / DESKTOP_ICON)
     if test_folders:
         env["STUDYAPP_START_TEST_FOLDERS"] = os.pathsep.join(map(str, test_folders))
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -192,6 +209,107 @@ def shortcuts(root: Path, enable: bool, test_folders: tuple[Path, ...] | None = 
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode:
         raise StartError("The shortcuts could not be configured. Existing unrecognised shortcuts were not overwritten.")
+
+
+# A managed update may introduce this icon into an older installation. Keep
+# the verified bytes at the original root, so a future update or rollback
+# does not break the shortcut. Never overwrite a distinct existing file.
+def normal_file(path: Path) -> bool:
+    try:
+        info = path.lstat()
+        return stat.S_ISREG(info.st_mode) and not (getattr(info, "st_file_attributes", 0) & 0x400)
+    except OSError:
+        return False
+
+
+def install_desktop_icon(root: Path, active: Path) -> Path | None:
+    try:
+        source, destination = active / DESKTOP_ICON, root / DESKTOP_ICON
+        if not normal_file(source) or source.stat().st_size > 32768:
+            return None
+        data = source.read_bytes()
+        if data[:4] != b"\x00\x00\x01\x00":
+            return None
+        if not destination.exists() and not destination.is_symlink():
+            temporary = root / (".studyapp-icon-" + uuid.uuid4().hex)
+            try:
+                with temporary.open("xb") as stream:
+                    stream.write(data)
+                # Windows rename fails rather than replaces when a competing
+                # destination appears. This code only runs on Windows.
+                if os.name == "nt":
+                    temporary.rename(destination)
+                else:
+                    os.link(temporary, destination)
+            finally:
+                temporary.unlink(missing_ok=True)
+        if normal_file(destination) and destination.stat().st_size == len(data) and destination.read_bytes() == data:
+            return destination
+    except OSError:
+        pass
+    return None
+
+
+REFRESH_ICON_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+$folders = if ($env:STUDYAPP_START_TEST_FOLDERS) {
+    $env:STUDYAPP_START_TEST_FOLDERS.Split([IO.Path]::PathSeparator)
+} else {
+    @($shell.SpecialFolders.Item('Desktop'), $shell.SpecialFolders.Item('Programs'))
+}
+foreach ($folder in $folders) {
+    foreach ($name in @('StudyApp.lnk', 'StudyApp Local.lnk')) {
+        try {
+            $path = Join-Path $folder $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+            if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            $shortcut = $shell.CreateShortcut($path)
+            $target = $shortcut.TargetPath
+            if ($target -notin @((Join-Path $env:STUDYAPP_START_ROOT 'Start StudyApp Local.bat'),
+                                (Join-Path $env:STUDYAPP_START_ROOT 'StudyApp Start.bat')) -or
+                $shortcut.WorkingDirectory -ne $env:STUDYAPP_START_ROOT -or $shortcut.Arguments -or
+                ([string]$shortcut.IconLocation).Trim() -notin @('', ',0', ', 0')) { continue }
+            $shortcut.IconLocation = $env:STUDYAPP_START_ICON + ',0'
+            $shortcut.Save()
+        } catch { continue }
+    }
+}
+"""
+
+
+def refresh_desktop_icons(root: Path, active: Path, test_folders: tuple[Path, ...] | None = None):
+    icon = install_desktop_icon(root, active)
+    if icon is None or os.name != "nt":
+        return
+    env = dict(os.environ, STUDYAPP_START_ROOT=str(root), STUDYAPP_START_ICON=str(icon))
+    env.pop("STUDYAPP_START_TEST_FOLDERS", None)
+    if test_folders:
+        env["STUDYAPP_START_TEST_FOLDERS"] = os.pathsep.join(map(str, test_folders))
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command", REFRESH_ICON_SCRIPT],
+                   env=env, capture_output=True, timeout=15, check=False,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def refresh_after_managed_activation(active: Path, managed_home: str):
+    """Only update existing default-icon shortcuts after a verified update is active."""
+    if os.name != "nt":
+        return
+    try:
+        root = app_home(active / "local-companion/start_launcher.py")
+        if root != Path(managed_home).resolve() or active.parent != root / ".studyapp-versions":
+            return
+        marker = active.parent / "active"
+        # Trial starts before the original launcher commits the active marker.
+        # Wait off the startup thread; a failed trial never changes a shortcut.
+        for _ in range(40):
+            if normal_file(marker) and marker.stat().st_size <= 64 and marker.read_text(encoding="ascii").strip() == active.name:
+                refresh_desktop_icons(root, active)
+                return
+            time.sleep(.25)
+    except (OSError, ValueError, UnicodeError, StartError, subprocess.SubprocessError):
+        return
 
 
 def message(text: str, flags: int = 0x40) -> int:

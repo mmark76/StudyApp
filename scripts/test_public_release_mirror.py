@@ -65,6 +65,23 @@ class MirrorTests(unittest.TestCase):
         self.assertIn("StudyApp Start.bat", mirror.OPTIONAL_TOP)
         self.assertIn("Configure StudyApp Start.bat", mirror.OPTIONAL_TOP)
 
+    def test_new_windows_releases_require_desktop_icon(self):
+        new_tag = "v1.7.35"
+        path = self.directory / self.names[0]
+        self.fixture()
+        # Rewrite the fixture release marker with the new release identity.
+        with ZipFile(path) as old:
+            files = {entry.filename: old.read(entry) for entry in old.infolist()}
+        files[f"{mirror.ROOT}/RELEASE.txt"] = f"product=StudyApp Local Windows\nversion={new_tag[1:]}\nsource_sha={PRIVATE}\n".encode()
+        with ZipFile(path, "w") as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        with self.assertRaisesRegex(ValueError, "icon missing"):
+            mirror.verify_windows_zip(path, new_tag, PRIVATE)
+        with ZipFile(path, "a") as archive:
+            archive.write(Path(__file__).parent.parent / "installer/StudyApp Desktop.ico", f"{mirror.ROOT}/StudyApp Desktop.ico")
+        mirror.verify_windows_zip(path, new_tag, PRIVATE)
+
     def test_windows_start_launcher_requires_the_complete_optional_pair(self):
         for entries, succeeds in ((("Configure StudyApp Start.bat", "local-companion/start_launcher.py"), True),
                                    (("Configure StudyApp Start.bat",), False),
