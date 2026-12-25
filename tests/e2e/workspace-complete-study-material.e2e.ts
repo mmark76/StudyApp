@@ -81,6 +81,46 @@ for (const c of cases) test(`${c.title} sends every page in bounded ordered batc
 
 });
 
+for (const c of cases.filter(c => c.title === "Study Roadmaps" || c.title === "Flashcards")) test(`${c.title} keeps verified items from mixed model responses and covers every page`, async ({ page }) => {
+  const calls: number[][] = [];
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));
+  await page.route("**/api/chatgpt-plan/models", route => route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({ json: { connected: true, connectionState: "connected", planUsageAuthorized: true, connectionId: "mixed-response", scope: "current-windows-user", preparationRequired: false } }));
+  await page.route("**/api/chatgpt-plan/" + c.endpoint, route => {
+    const body = route.request().postDataJSON();
+    expect(body.confirmExternalRequest).toBe(true);
+    const passages: Passage[] = body.passages;
+    calls.push(passages.map(p => p.page));
+    const valid = passages.map((p, index) => c.row(p, index + 1));
+    const invalid = { ...c.row(passages[0], 1), quote: "A fabricated passage never present in the selected material." };
+    const rows = [...valid, invalid];
+    const answer = c.title === "Study Roadmaps"
+      ? { contents: [], chapters: [], sections: [], concepts: rows, references: [], diagrams: [], keywords: [], keyPhrases: [] }
+      : rows;
+    return route.fulfill({ json: { answer: JSON.stringify(answer) } });
+  });
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= 8; i++) pdf.addPage().drawText(quote(i), {x: 30, y: 700, size: 12});
+  await page.goto("/#/workspace-beta");
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({ name: "mixed.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
+  await openTools(page);
+  await page.getByRole("button", { name: c.title, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: c.title, exact: true });
+  if (c.title === "Flashcards") await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  page.once("dialog", async consent => {
+    expect(consent.message()).toContain("all 8 pages");
+    await consent.accept();
+  });
+  await dialog.getByRole("button", { name: c.create }).click();
+  await expect(dialog.getByRole("button", { name: c.save, exact: true })).toBeVisible();
+  expect(calls.flat()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(calls).toHaveLength(Math.ceil(8 / c.size));
+  await expect(dialog.getByText(/candidate (items|cards) were omitted because their format or source evidence was invalid/)).toContainText(String(calls.length));
+  await expect(dialog.getByText("A fabricated passage never present in the selected material.", { exact: true })).toHaveCount(0);
+});
+
 test("late-batch invalid evidence never publishes a partial Important Terms draft", async ({ page }) => {
   let count = 0;
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline"], webReady: false } }));

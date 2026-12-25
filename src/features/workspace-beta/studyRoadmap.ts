@@ -107,6 +107,51 @@ export function parseRoadmapResponse(value: string, passages: readonly LocalPdfE
   return parseAiSections(JSON.parse(value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, "$1")), passages, allowEmpty);
 }
 
+/** Preserve exact source evidence row by row. One malformed or unsupported
+ * suggestion must not discard other valid entries from the same source batch.
+ * The whole response envelope must still be valid, and a wholly invalid
+ * nonempty batch is an error (not a successful empty batch). */
+export function parseRoadmapBatch(value: string, passages: readonly LocalPdfExcerpt[]): { sections: AiSections; rejected: number } {
+  if (value.length > 16_000) throw new Error("Roadmap exceeds the limit.");
+  const row = fields(JSON.parse(value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, "$1")), [...KEYS, ...extras]);
+  const empty = (): AiSections => ({ contents: [], chapters: [], sections: [], concepts: [], references: [], diagrams: [], keywords: [], keyPhrases: [] });
+  const result = empty();
+  let rejected = 0;
+  let accepted = 0;
+  for (const key of KEYS) {
+    const items = row[key];
+    if (!Array.isArray(items)) throw new Error("Invalid roadmap fields.");
+    const seen = new Set<string>();
+    for (const item of items) {
+      try {
+        const validated = parseAiSections({ ...empty(), [key]: [item] }, passages, true)[key][0];
+        const label = validated.title.toLowerCase();
+        if (seen.has(label)) continue;
+        seen.add(label);
+        result[key].push(validated);
+        accepted++;
+      } catch { rejected++; }
+    }
+  }
+  for (const key of extras) {
+    const items = row[key];
+    if (!Array.isArray(items)) throw new Error("Invalid roadmap fields.");
+    const seen = new Set<string>();
+    for (const item of items) {
+      try {
+        const validated = parseAiSections({ ...empty(), [key]: [item] }, passages, true)[key][0];
+        const label = validated.text.toLowerCase();
+        if (seen.has(label)) continue;
+        seen.add(label);
+        result[key].push(validated);
+        accepted++;
+      } catch { rejected++; }
+    }
+  }
+  if (rejected && !accepted) throw new Error("No returned roadmap items have valid evidence.");
+  return { sections: result, rejected };
+}
+
 export function manualFromAi(sections: AiSections): ManualSections {
   const manual = emptyManual();
   for (const key of KEYS) manual[key] = sections[key].map(({ title, objective, action }) =>
@@ -168,6 +213,6 @@ export function roadmapPrompt(language: "el" | "en") {
     "Title 2–90 characters; objective and concrete next study action 8–170 characters. Order items by source; never infer headings, references or unseen images. " +
     'Reference and diagram titles must be copied verbatim from an explicit reference or caption in the quote. Only keywords and keyPhrases use {"text":"...","source":1,"quote":"..."}; 0–3 per list. ' +
     "Copy each keyword (one word, up to 35 characters) or phrase (2–8 words, up to 100 characters) verbatim within its quote. " +
-    "All items cite the numeric excerpt and an exact quote of 15–180 characters. Use empty arrays if not found. No browsing or tools. " +
+    "All items cite the numeric excerpt and an exact contiguous quote of 15–180 characters from that excerpt. Do not join excerpts or add ellipses. If only headings or administrative text are present, leave theory concepts empty. Use empty arrays if not found. No browsing or tools. " +
     (language === "el" ? "Write the study guidance in Greek." : "Write the study guidance in English.");
 }

@@ -2,9 +2,9 @@ import { LocalCompanionError, type LocalDocumentFormat, type LocalPdfExcerpt } f
 import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
 import { studySummaryInputs } from "./completeStudyMaterial";
-import { FLASHCARD_EXCERPT_LIMIT, readAiFlashcardDrafts, FlashcardDraftError, type AiFlashcardDraft } from "./localAiFlashcards";
+import { FLASHCARD_EXCERPT_LIMIT, readAiFlashcardBatch, FlashcardDraftError, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export type FlashcardCoverage = { sections: number; skippedPages?: number; chunks: number; batches: number; emptyBatches: number; duplicates: number };
+export type FlashcardCoverage = { sections: number; skippedPages?: number; chunks: number; batches: number; emptyBatches: number; duplicates: number; rejected: number };
 export type CompleteFlashcardDraft = { cards: AiFlashcardDraft[]; passages: LocalPdfExcerpt[]; coverage: FlashcardCoverage };
 export type FlashcardProgress = { phase: "extract" | "batch"; completed: number; total: number; retrying?: boolean };
 
@@ -85,7 +85,7 @@ export async function generateLocalCompleteFlashcards(
   signal.throwIfAborted();
   const cards: AiFlashcardDraft[] = [];
   const seen = new Set<string>();
-  let emptyBatches = 0, duplicates = 0;
+  let emptyBatches = 0, duplicates = 0, rejected = 0;
   onProgress({ phase: "batch", completed: 0, total });
   for (let index = 0; index < total; index++) {
     signal.throwIfAborted();
@@ -98,7 +98,9 @@ export async function generateLocalCompleteFlashcards(
       try {
         const raw = await request(batch, attempt === 1);
         signal.throwIfAborted();
-        reviewed = readAiFlashcardDrafts(raw, batch, true);
+        const result = readAiFlashcardBatch(raw, batch);
+        reviewed = result.cards;
+        rejected += result.rejected;
         break;
       } catch (failure) {
         signal.throwIfAborted();
@@ -122,5 +124,5 @@ export async function generateLocalCompleteFlashcards(
   }
   signal.throwIfAborted();
   if (!cards.length) throw new LocalFlashcardCoverageError("no-cards", total, elapsed());
-  return { cards, passages, coverage: { sections, ...(skippedPages ? { skippedPages } : {}), chunks: passages.length, batches: total, emptyBatches, duplicates } };
+  return { cards, passages, coverage: { sections, ...(skippedPages ? { skippedPages } : {}), chunks: passages.length, batches: total, emptyBatches, duplicates, rejected } };
 }
