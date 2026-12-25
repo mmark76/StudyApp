@@ -157,7 +157,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
     setProvisional("");
   }
 
-  function select(next: StudyProvider) {
+  function select(next: StudyProvider | null) {
+    if (next === null && !providerSelected) return;
     if (isDirectApiProvider(next) && (!directApiSupported || !apiConfiguration[next] || !apiModelLists[next].length)) return;
     if ((providerSelected && next === provider) || (next === "chatgpt" && !chatReady)) return;
     cancel();

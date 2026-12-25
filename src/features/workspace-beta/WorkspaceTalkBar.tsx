@@ -150,13 +150,17 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             />
             {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} aria-description={isDirectApiProvider(provider) ? betaDescription : undefined} value={provider ?? ""} onChange={(event) => {
               const next = event.currentTarget.value;
+              if (next === "") {
+                talk.select(null);
+                return;
+              }
               if (next === "ollama" || next === "chatgpt" || isDirectApiProvider(next) || next === "lm-studio") {
                 if (!provider && command) { setDrafts(current => ({ ...current, [next]: command })); setCommand(""); }
                 talk.select(next);
                 showAnswers?.();
               }
             }}>
-              <option value="" disabled>{text("Choose AI provider", "Επίλεξε πάροχο AI")}</option>
+              <option value="">{text("Choose AI provider", "Επίλεξε πάροχο AI")}</option>
               <option value="ollama">Ollama</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
               {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]} · BETA</option>)}
