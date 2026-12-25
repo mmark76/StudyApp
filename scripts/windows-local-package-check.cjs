@@ -20,7 +20,7 @@ function fixture(t) {
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const files = [
     "VERSION", "dist/index.html", "dist/assets/app.js", "dist/manifest.webmanifest",
-    "dist/templates/flashcards-template.json", ...launchers,
+    "dist/templates/flashcards-template.json", "installer/StudyApp Desktop.ico", ...launchers,
     ...companionFiles.map((name) => "local-companion/" + name),
     "AGENTS.md", "src/App.tsx", ".git/config", ".env",
     "local-companion/test_local_update.py", "local-companion/test_chat_history.py", "local-companion/test_chat_history_api.py", "local-companion/test_study_outputs.py", "local-companion/test_legacy_cleanup.py", "local-companion/test_legacy_cleanup_api.py", "local-companion/test_ollama_web_key.py", "local-companion/test_managed_ollama.py", "local-companion/test_local_stream.py", "local-companion/test_start_launcher.py", "local-companion/test_easy_start.py", "local-companion/test_openai_direct.py", "local-companion/.chatgpt-plan-venv/secret.txt",
@@ -38,9 +38,10 @@ function fixture(t) {
 test("Windows package stages only runtime allowlist, not source, tests or local credentials", (t) => {
   const { root, output } = fixture(t);
   execFileSync(process.execPath, [pack, output], { cwd: root });
-  assert.deepEqual(readdirSync(output).sort(), ["RELEASE.txt", "dist", "local-companion", ...launchers].sort());
+  assert.deepEqual(readdirSync(output).sort(), ["RELEASE.txt", "dist", "local-companion", "StudyApp Desktop.ico", ...launchers].sort());
   assert.deepEqual(readdirSync(join(output, "local-companion")).sort(), [...companionFiles].sort());
   assert.ok(existsSync(join(output, "dist/assets/app.js")));
+  assert.deepEqual(readFileSync(join(output, "StudyApp Desktop.ico")), readFileSync(join(root, "installer/StudyApp Desktop.ico")));
   assert.deepEqual(readFileSync(join(output, "StudyApp Start.bat")), readFileSync(join(output, "Start StudyApp Local.bat")));
   assert.ok(existsSync(join(output, "dist/templates/flashcards-template.json")));
 });

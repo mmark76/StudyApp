@@ -62,6 +62,7 @@ try {
         $shortcut = $shell.CreateShortcut($link)
         if ($shortcut.TargetPath -ine (Join-Path $target 'Start StudyApp Local.bat') -or
             $shortcut.WorkingDirectory -ine $target -or $shortcut.Arguments) { throw 'Shortcut does not target the installed launcher.' }
+        if ($shortcut.IconLocation.Replace(', ', ',') -ine ((Join-Path $target 'StudyApp Desktop.ico') + ',0')) { throw 'Shortcut does not use the packaged desktop icon.' }
     } finally {
         if ($shortcut) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
@@ -125,7 +126,7 @@ try {
     if ((Invoke-Setup $exe ('--verify-install-shortcut "{0}" "{1}"' -f $repairParent,$repairDesktop)) -ne 0) { throw 'Repair fixture install failed.' }
     $repairRoot = Join-Path $repairParent 'StudyApp/App'
     $repairLink = Join-Path $repairDesktop 'StudyApp.lnk'
-    Remove-Item -LiteralPath (Join-Path $repairRoot 'StudyApp Start.bat'),(Join-Path $repairRoot 'Easy Start StudyApp.bat')
+    Remove-Item -LiteralPath (Join-Path $repairRoot 'StudyApp Start.bat'),(Join-Path $repairRoot 'Easy Start StudyApp.bat'),(Join-Path $repairRoot 'StudyApp Desktop.ico')
     $versions = Join-Path $repairRoot '.studyapp-versions'
     New-Item -ItemType Directory -Path $versions | Out-Null
     $activeRoot = Join-Path $versions "v$version"
@@ -152,6 +153,7 @@ try {
     if ((Invoke-Setup $exe $repairArgs) -ne 0) { throw 'Verified stable launcher shortcut repair failed.' }
     Assert-EqualFile (Join-Path $archiveTarget 'StudyApp Start.bat') $stable
     Assert-EqualFile (Join-Path $archiveTarget 'Easy Start StudyApp.bat') (Join-Path $repairRoot 'Easy Start StudyApp.bat')
+    Assert-EqualFile (Join-Path $archiveTarget 'StudyApp Desktop.ico') (Join-Path $repairRoot 'StudyApp Desktop.ico')
     Assert-EqualFile (Join-Path $archiveTarget 'Start StudyApp Local.bat') $originalLauncher
     Assert-EqualFile (Join-Path $archiveTarget 'Start StudyApp Local.bat') (Join-Path $activeRoot 'Start StudyApp Local.bat')
     $shell = New-Object -ComObject WScript.Shell
@@ -159,6 +161,7 @@ try {
         $shortcut = $shell.CreateShortcut($repairLink)
         if ($shortcut.TargetPath -ine $stable -or
             $shortcut.WorkingDirectory -ine $repairRoot -or $shortcut.Arguments) { throw 'Repaired shortcut did not point to the verified stable root launcher.' }
+        if ($shortcut.IconLocation.Replace(', ', ',') -ine ((Join-Path $repairRoot 'StudyApp Desktop.ico') + ',0')) { throw 'Repaired shortcut does not use the packaged desktop icon.' }
     } finally {
         if ($shortcut) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)

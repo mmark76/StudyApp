@@ -831,6 +831,9 @@ def main() -> int:
             ready = os.environ.get("STUDYAPP_UPDATE_READY")
             if ready:
                 Path(ready).touch(exist_ok=False)
+            if windows_features_supported() and UPDATE_HOME:
+                import start_launcher
+                Thread(target=start_launcher.refresh_after_managed_activation, args=(ROOT, UPDATE_HOME), daemon=True).start()
             try:
                 server.serve_forever()
             finally:

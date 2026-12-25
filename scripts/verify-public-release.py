@@ -23,7 +23,7 @@ COMPANION = {
 }
 OPTIONAL_COMPANION = {"study_imports.py", "openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py", "chat_history.py", "study_outputs.py", "legacy_cleanup.py", "managed_ollama.py", "local_stream.py", "start_launcher.py", "desktop_platform.py", "easy_start.py"}
 TOP = {"RELEASE.txt", "Start StudyApp Local.bat", "Start Ollama for StudyApp.bat", "Stop StudyApp Local Server.bat"}
-OPTIONAL_TOP = {"Configure StudyApp Start.bat", "Easy Start StudyApp.bat", "StudyApp Start.bat"}
+OPTIONAL_TOP = {"Configure StudyApp Start.bat", "Easy Start StudyApp.bat", "StudyApp Start.bat", "StudyApp Desktop.ico"}
 DIST_EXTS = {".html", ".js", ".mjs", ".css", ".svg", ".webmanifest", ".csv", ".json",
              ".wasm", ".woff", ".woff2", ".ttf", ".ico", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
 FORBIDDEN = {"node_modules", "src", "test", "tests", "__pycache__", "credentials", "secrets"}
@@ -73,6 +73,11 @@ def verify_windows_zip(path, tag, reviewed_sha):
         required |= {f"{ROOT}/local-companion/{name}" for name in COMPANION}
         required.add(f"{ROOT}/dist/index.html")
         require(required <= files, "Incomplete runtime package")
+        icon = f"{ROOT}/StudyApp Desktop.ico"
+        if tuple(map(int, tag[1:].split("."))) >= (1, 7, 35):
+            require(icon in files, "Desktop shortcut icon missing")
+        if icon in files:
+            require(archive.getinfo(icon).file_size <= 32768 and archive.read(icon)[:4] == b"\x00\x00\x01\x00", "Invalid desktop shortcut icon")
         require((f"{ROOT}/Configure StudyApp Start.bat" in files) == (f"{ROOT}/local-companion/start_launcher.py" in files), "Incomplete optional Start launcher")
         easy = {f"{ROOT}/Easy Start StudyApp.bat", f"{ROOT}/StudyApp Start.bat", f"{ROOT}/local-companion/easy_start.py"}
         require(not (easy & files) or easy <= files, "Incomplete optional Easy Start launcher")

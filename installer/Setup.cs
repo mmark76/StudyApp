@@ -17,6 +17,7 @@ internal static class Setup
     private const string Package = "StudyApp-Local-Windows";
     private const string Launcher = "Start StudyApp Local.bat";
     private const string StableLauncher = "StudyApp Start.bat";
+    private const string DesktopIcon = "StudyApp Desktop.ico";
     private const long MaxBytes = 150L * 1024 * 1024;
     private static readonly Regex Part = new Regex(@"\A[A-Za-z0-9_. @()+-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex Reserved = new Regex(@"\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -125,7 +126,7 @@ internal static class Setup
                 if (remaining != 0) throw new InvalidDataException("Entry is incomplete.");
             }
         }
-        foreach (string file in new [] { Launcher, StableLauncher, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
+        foreach (string file in new [] { Launcher, StableLauncher, DesktopIcon, "Easy Start StudyApp.bat", "local-companion/easy_start.py", "Stop StudyApp Local Server.bat", "Start Ollama for StudyApp.bat", "dist/index.html", "local-companion/server.py", "local-companion/launch_managed.py", "local-companion/local_update.py", "RELEASE.txt" })
             if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException("Setup payload is missing " + file);
         string metadata = File.ReadAllText(Path.Combine(stage, "RELEASE.txt"));
         if (!Regex.IsMatch(metadata, @"(?m)^product=StudyApp Local Windows\r?$") ||
@@ -249,7 +250,7 @@ internal static class Setup
             VerifyPayload(stream);
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
-                foreach (string file in new [] { Launcher, StableLauncher, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
+                foreach (string file in new [] { Launcher, StableLauncher, DesktopIcon, "RELEASE.txt", "Easy Start StudyApp.bat", "local-companion/easy_start.py" })
                     if (!ReviewedFile(archive, active, file))
                         throw new IOException(Text("Use the verified Setup EXE matching the installed active StudyApp version. Nothing was changed.",
                             "Χρησιμοποίησε το επαληθευμένο Setup της ενεργής έκδοσης StudyApp. Δεν άλλαξε τίποτα."));
@@ -266,14 +267,14 @@ internal static class Setup
                 // New stable root aliases are copied from the exact reviewed
                 // payload only if absent. Never overwrite an existing file,
                 // even if its name looks like one of ours.
-                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat", DesktopIcon })
                 {
                     string destination = Path.Combine(root, file);
                     if (Attributes(destination).HasValue && !ReviewedFile(archive, root, file))
                         throw new IOException(Text("An existing Easy Start file differs from the verified package. It was not changed.",
                             "Υπάρχει διαφορετικό αρχείο Easy Start. Δεν τροποποιήθηκε."));
                 }
-                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat" })
+                foreach (string file in new [] { StableLauncher, "Easy Start StudyApp.bat", DesktopIcon })
                 {
                     string destination = Path.Combine(root, file);
                     if (Attributes(destination).HasValue) continue;
@@ -325,12 +326,27 @@ internal static class Setup
         finally { ReleaseCom(shortcut); }
     }
 
+    private static string ShortcutIcon(object shell, string path)
+    {
+        RequireNormalFile(path);
+        object shortcut = null;
+        try
+        {
+            shortcut = ComCall(shell, "CreateShortcut", BindingFlags.InvokeMethod, path);
+            return ((string)ComCall(shortcut, "IconLocation", BindingFlags.GetProperty) ?? "").Trim();
+        }
+        finally { ReleaseCom(shortcut); }
+    }
+
     private static void CreateDesktopShortcut(string target, string desktop, string priorTarget = null, string launcherName = Launcher)
     {
         if (String.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop))
             throw new IOException(Text("The Windows desktop folder is unavailable.", "Ο φάκελος επιφάνειας εργασίας δεν είναι διαθέσιμος."));
         string launcher = Path.Combine(target, launcherName);
         RequireNormalFile(launcher);
+        string icon = Path.Combine(target, DesktopIcon);
+        RequireNormalFile(icon);
+        string iconLocation = icon + ",0";
         string destination = Path.Combine(desktop, "StudyApp.lnk");
         string stage = Path.Combine(desktop, ".studyapp-shortcut-" + Guid.NewGuid().ToString("N"));
         string temp = Path.Combine(stage, "StudyApp.lnk");
@@ -338,6 +354,8 @@ internal static class Setup
         object shortcut = null;
         bool createdTemp = false;
         bool replacePrior = false;
+        bool refreshIconOnly = false;
+        string priorLauncher = priorTarget == null ? null : Path.Combine(priorTarget, Launcher);
         string prior = Path.Combine(stage, "previous StudyApp.lnk");
         try
         {
@@ -346,8 +364,17 @@ internal static class Setup
             shell = Activator.CreateInstance(shellType);
             if (Attributes(destination).HasValue)
             {
-                if (SameShortcut(shell, destination, launcher, target)) return;
-                replacePrior = priorTarget != null && SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget);
+                if (SameShortcut(shell, destination, launcher, target))
+                {
+                    string existingIcon = ShortcutIcon(shell, destination);
+                    // Preserve a user's custom icon; refresh only an uncustomized link.
+                    if (existingIcon != "" && existingIcon != ",0" && existingIcon != ", 0") return;
+                    priorTarget = target;
+                    priorLauncher = launcher;
+                    replacePrior = true;
+                    refreshIconOnly = true;
+                }
+                else replacePrior = priorTarget != null && SameShortcut(shell, destination, priorLauncher, priorTarget);
                 if (!replacePrior)
                     throw new IOException(Text("A different StudyApp desktop shortcut already exists. It was not changed.", "Υπάρχει διαφορετική συντόμευση StudyApp. Δεν τροποποιήθηκε."));
             }
@@ -355,26 +382,33 @@ internal static class Setup
             Directory.CreateDirectory(stage);
             RequireNormalDirectory(stage);
             createdTemp = true;
+            if (refreshIconOnly) File.Copy(destination, temp);
             shortcut = ComCall(shell, "CreateShortcut", BindingFlags.InvokeMethod, temp);
-            ComCall(shortcut, "TargetPath", BindingFlags.SetProperty, launcher);
-            ComCall(shortcut, "WorkingDirectory", BindingFlags.SetProperty, target);
-            ComCall(shortcut, "Description", BindingFlags.SetProperty, "StudyApp Local");
+            if (!refreshIconOnly)
+            {
+                ComCall(shortcut, "TargetPath", BindingFlags.SetProperty, launcher);
+                ComCall(shortcut, "WorkingDirectory", BindingFlags.SetProperty, target);
+                ComCall(shortcut, "Description", BindingFlags.SetProperty, "StudyApp Local");
+            }
+            ComCall(shortcut, "IconLocation", BindingFlags.SetProperty, iconLocation);
             ComCall(shortcut, "Save", BindingFlags.InvokeMethod);
             ReleaseCom(shortcut);
             shortcut = null;
-            if (!SameShortcut(shell, temp, launcher, target))
+            if (!SameShortcut(shell, temp, launcher, target) ||
+                (!String.Equals(ShortcutIcon(shell, temp), iconLocation, StringComparison.OrdinalIgnoreCase) &&
+                 !String.Equals(ShortcutIcon(shell, temp), icon + ", 0", StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Windows did not save the requested shortcut.");
             if (replacePrior)
             {
                 // Rename the recognized old link into our staging folder first,
                 // never overwrite a desktop file. If a collision appears, keep
                 // the original link safely rather than replace the new occupant.
-                if (!SameShortcut(shell, destination, Path.Combine(priorTarget, Launcher), priorTarget))
+                if (!SameShortcut(shell, destination, priorLauncher, priorTarget))
                     throw new IOException("The shortcut changed before repair.");
                 File.Move(destination, prior);
                 try
                 {
-                    if (!SameShortcut(shell, prior, Path.Combine(priorTarget, Launcher), priorTarget))
+                    if (!SameShortcut(shell, prior, priorLauncher, priorTarget))
                         throw new IOException("The shortcut changed before repair.");
                     File.Move(temp, destination);
                     File.Delete(prior);

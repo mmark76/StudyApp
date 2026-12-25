@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -52,6 +54,75 @@ class StartLauncherTests(unittest.TestCase):
             with patch.object(start, "listener_present", side_effect=[False, True]), patch.object(start, "message", return_value=6) as msg:
                 start.launch(root)
                 self.assertIn("already in use", msg.call_args.args[0])
+
+    def test_icon_copy_preserves_existing_and_uses_verified_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            active = root / "active"
+            active.mkdir()
+            source = active / start.DESKTOP_ICON
+            source.write_bytes(b"\x00\x00\x01\x00test-icon")
+            icon = root / start.DESKTOP_ICON
+            self.assertEqual(start.install_desktop_icon(root, active), icon)
+            self.assertEqual(icon.read_bytes(), source.read_bytes())
+            self.assertEqual(start.install_desktop_icon(root, active), icon)
+            icon.write_bytes(b"custom icon")
+            self.assertIsNone(start.install_desktop_icon(root, active))
+            self.assertEqual(icon.read_bytes(), b"custom icon")
+            source.write_bytes(b"invalid")
+            self.assertIsNone(start.install_desktop_icon(root, active))
+
+    @unittest.skipUnless(os.name == "nt", "Windows shortcut icon integration")
+    def test_refresh_only_recognized_default_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            fixture(root)
+            active = root / ".studyapp-versions/v1.7.35"
+            active.mkdir(parents=True)
+            fixture(active)
+            shutil.copyfile(Path(__file__).parent.parent / "installer" / start.DESKTOP_ICON,
+                            active / start.DESKTOP_ICON)
+            desktop, programs, missing = (root / n for n in ("Desktop", "Programs", "NoLinks"))
+            for folder in (desktop, programs, missing):
+                folder.mkdir()
+            # Simulate the old installer and Configure StudyApp shortcuts.
+            env = dict(os.environ, ROOT=str(root), DESKTOP=str(desktop), PROGRAMS=str(programs))
+            ps = str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe")
+            def shell(code):
+                return subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", code],
+                                      env=env, check=True, capture_output=True, text=True).stdout.strip()
+            shell(r"""
+$ErrorActionPreference='Stop'
+$shell=New-Object -ComObject WScript.Shell
+foreach ($folder in @($env:DESKTOP,$env:PROGRAMS)) {
+  $shortcut=$shell.CreateShortcut((Join-Path $folder 'StudyApp.lnk'))
+  $shortcut.TargetPath=Join-Path $env:ROOT 'Start StudyApp Local.bat'
+  $shortcut.WorkingDirectory=$env:ROOT
+  if ($folder -eq $env:PROGRAMS) { $shortcut.IconLocation="$env:SystemRoot\System32\shell32.dll,1" }
+  $shortcut.Save()
+}
+""")
+            foreign = desktop / start.LINK_NAME
+            foreign.write_bytes(b"foreign link")
+            before = (programs / "StudyApp.lnk").read_bytes()
+            start.refresh_desktop_icons(root, active, (desktop, programs, missing))
+            result = shell(r"""
+$shell=New-Object -ComObject WScript.Shell
+$link=$shell.CreateShortcut((Join-Path $env:DESKTOP 'StudyApp.lnk'))
+$link.IconLocation
+$link.TargetPath
+$link.WorkingDirectory
+""").splitlines()
+            self.assertEqual(result[0].replace(", ", ",").lower(),
+                             (str(root / start.DESKTOP_ICON) + ",0").lower())
+            self.assertEqual(result[1].lower(), str(root / start.LAUNCHER).lower())
+            self.assertEqual(result[2].lower(), str(root).lower())
+            self.assertEqual((programs / "StudyApp.lnk").read_bytes(), before)
+            self.assertEqual(foreign.read_bytes(), b"foreign link")
+            self.assertEqual(list(missing.iterdir()), [])
+            updated = (desktop / "StudyApp.lnk").read_bytes()
+            start.refresh_desktop_icons(root, active, (desktop, programs, missing))
+            self.assertEqual((desktop / "StudyApp.lnk").read_bytes(), updated)
 
     @unittest.skipUnless(os.name == "nt", "Windows registry and shortcuts")
     def test_native_registration_and_shortcuts_preserve_conflicts(self):
