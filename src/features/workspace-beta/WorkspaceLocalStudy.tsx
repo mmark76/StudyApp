@@ -34,10 +34,10 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange,
         chooseToolSource(files);
       }} />
     <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
-      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Import from this device", "Εισαγωγή από αυτή τη συσκευή")}</button>
+      <button type="button" className="button secondary studyapp-import-button" data-import-source="device" onClick={() => fileInput.current?.click()}>{text("Import from this device", "Εισαγωγή από αυτή τη συσκευή")}</button>
       {moodle && <>
-        <button type="button" className="button secondary" onClick={() => setImportKind("cloud")}>{text("Import from cloud", "Εισαγωγή από cloud")}</button>
-        <button type="button" className="button secondary" onClick={() => setImportKind("moodle")}>{text("Import from Moodle", "Εισαγωγή από Moodle")}</button>
+        <button type="button" className="button secondary studyapp-import-button" data-import-source="cloud" onClick={() => setImportKind("cloud")}>{text("Import from cloud", "Εισαγωγή από cloud")}</button>
+        <button type="button" className="button secondary studyapp-import-button" data-import-source="moodle" onClick={() => setImportKind("moodle")}>{text("Import from Moodle", "Εισαγωγή από Moodle")}</button>
       </>}
       {(Boolean(talk.files.length) || Boolean(source) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseToolSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>

@@ -15,6 +15,7 @@ for (const [language, viewport] of [
     await page.setViewportSize(viewport);
     await page.addInitScript(lang => localStorage.setItem("studyapp.language.v1", lang), language);
     const unexpected: string[] = [];
+    let startupCapabilityChecks = 0;
     await page.route("https://api.github.com/**", route => route.abort());
     await page.route("**/api/**", route => {
       const path = new URL(route.request().url()).pathname;
@@ -23,10 +24,18 @@ for (const [language, viewport] of [
       } });
       if (path.endsWith("/models")) return route.fulfill({ json: { models: ["fixture"], webReady: false } });
       if (path.endsWith("/status") || path === "/api/local-session") return route.fulfill({ json: { configured: false } });
+      // The authorized local startup capability check is read-only and carries no credentials.
+      if (path === "/api/study-import/capability") {
+        expect(route.request().method()).toBe("POST");
+        expect(route.request().postDataJSON()).toEqual({ confirmed: true });
+        startupCapabilityChecks++;
+        return route.fulfill({ json: { supported: false, saved: false } });
+      }
       if (route.request().method() === "POST") unexpected.push(path);
       return route.fulfill({ json: {} });
     });
     await page.goto("/#/workspace-beta");
+    await expect.poll(() => startupCapabilityChecks).toBe(1);
     const tools = page.locator(".studyapp-right-tools");
     const title = language === "en" ? "Under consideration" : "Υπό εξέταση";
     const opener = tools.getByRole("button", { name: title, exact: true });
@@ -75,6 +84,7 @@ for (const [language, viewport] of [
     await page.mouse.click(2, 2);
     await expect(candidateDialog).toBeHidden();
     await expect(opener).toBeFocused();
+    expect(startupCapabilityChecks).toBe(1);
     expect(unexpected).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width + 1);
     expect(await tools.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

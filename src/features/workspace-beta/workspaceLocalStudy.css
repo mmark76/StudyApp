@@ -556,6 +556,51 @@
   border: 0;
 }
 
+/* Only the three labeled material imports use these gentle source colors. */
+.studyapp-talk-sources > .button.studyapp-import-button {
+  /* Override the shared workspace-wide minimum for these three controls only. */
+  min-height: 1.28rem !important;
+  padding-block: .1rem !important;
+  line-height: 1.2;
+  max-inline-size: 100%;
+  border-color: var(--import-border);
+  background: var(--import-bg);
+  color: var(--import-ink);
+}
+.studyapp-talk-sources > .studyapp-import-button[data-import-source="device"] {
+  --import-bg: #dce8f3;
+  --import-hover: #c9ddec;
+  --import-border: #b6cadd;
+  --import-ink: #30455b;
+}
+.studyapp-talk-sources > .studyapp-import-button[data-import-source="cloud"] {
+  --import-bg: #dcebe1;
+  --import-hover: #cbe0d2;
+  --import-border: #b4cfbf;
+  --import-ink: #304b3b;
+}
+.studyapp-talk-sources > .studyapp-import-button[data-import-source="moodle"] {
+  --import-bg: #f3e3d1;
+  --import-hover: #ead4bb;
+  --import-border: #ddc19d;
+  --import-ink: #65492e;
+}
+.studyapp-talk-sources > .button.studyapp-import-button:hover:not(:disabled) {
+  background: var(--import-hover);
+  color: var(--import-ink);
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .studyapp-talk-sources > .button.studyapp-import-button { min-height: 44px !important; }
+}
+@media (forced-colors: active) {
+  .studyapp-talk-sources > .button.studyapp-import-button,
+  .studyapp-talk-sources > .button.studyapp-import-button:hover:not(:disabled) {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+}
+
 .studyapp-talk-source-modes {
   display: flex;
   flex: 1 1 100%;
@@ -1031,3 +1076,15 @@
   color: var(--workspace-action-highlight-text);
   text-decoration: none;
 }
+
+/* Flat, discreet bars. Keep existing dimensions, focus and interaction. */
+.workspace-beta-functional-shell .workspace-beta-header :is(button, a).studyapp-header-pill,
+.workspace-beta-functional-shell .workspace-beta-header .workspace-beta-header-actions :is(a, button),
+.workspace-beta-functional-shell .studyapp-talk-sources > .button.studyapp-import-button,
+.workspace-beta-functional-shell .workspace-beta-header .studyapp-connections-panel,
+.workspace-beta-functional-shell .workspace-beta-header .studyapp-header-disclosure,
+.workspace-beta-functional-shell .workspace-beta-talk-zone .workspace-beta-talk-input,
+.workspace-beta-functional-shell .workspace-beta-talk-zone .studyapp-talk-models :is(select, button),
+.workspace-beta-functional-shell .workspace-beta-header .studyapp-header-details :is(input, select) { border-radius: 3px !important; }
+.workspace-beta-moodle-form .workspace-moodle-remember { display: flex; align-items: center; gap: .35rem; }
+.workspace-beta-moodle-form .workspace-moodle-remember input { inline-size: auto; }

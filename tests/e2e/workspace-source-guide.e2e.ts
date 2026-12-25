@@ -13,6 +13,7 @@ for (const [language, viewport] of [
     await page.route("**/api/**", route => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/chatgpt-plan/connection") return route.fulfill({ json: { connected: false, connectionState: "disconnected", planUsageAuthorized: false, scope: "current-windows-user" } });
+      if (path === "/api/study-import/capability") return route.fulfill({json:{supported:false,saved:false}});
       if (path.endsWith("/models")) return route.fulfill({ json: { models: [], webReady: false } });
       if (path.endsWith("/status") || path === "/api/local-session") return route.fulfill({ json: { configured: false } });
       if (route.request().method() === "POST") posts.push(path);

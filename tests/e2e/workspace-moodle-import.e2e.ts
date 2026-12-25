@@ -16,8 +16,9 @@ test("Moodle connects, imports real file bytes via companion path, syncs calenda
   await page.route("**/api/study-import/*", async route => {
     const action = route.request().url().split("/").pop()!;
     const body = route.request().postDataJSON();
-    requests.push(action);
     expect(body.confirmed).toBe(true);
+    if (action === "capability") return route.fulfill({ json: { supported: false, saved: false } });
+    requests.push(action);
     if (action !== "cloud") { expect(body.site).toBe(site); expect(body.token).toBe(token); }
     if (action === "connect") return route.fulfill({ json: { site, courses: [{ id: 8, name: "Course A" }] } });
     if (action === "calendar") {
@@ -80,4 +81,43 @@ test("Moodle connects, imports real file bytes via companion path, syncs calenda
   await expect(page.getByRole("button", { name: "Connect to Moodle", exact: true })).toBeVisible();
   await expect(rows.nth(1)).toHaveAccessibleName("Moodle · Disconnected");
   expect(await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).not.toContain(token);
+});
+
+
+test("Moodle remembers the authorized connection locally, reconnects once, and forgets on Disconnect", async ({ page }) => {
+  const site = "https://moodle.example.edu/lms";
+  const token = "fixture_only";
+  let saved = false, resumes = 0, calendars = 0, forgot = 0;
+  await page.route("https://api.github.com/**", route => route.abort());
+  await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({json:{connected:false,connectionState:"disconnected",planUsageAuthorized:false,scope:"current-windows-user"}}));
+  await page.route("**/api/local-model/*/models", route => route.fulfill({json:{models:[]}}));
+  await page.route("**/api/study-import/*", route => {
+    const action = route.request().url().split("/").pop(); const body=route.request().postDataJSON();
+    expect(body.confirmed).toBe(true);
+    if (action === "capability") return route.fulfill({json:{supported:true,saved}});
+    if (action === "connect") { expect(body).toEqual({confirmed:true,site,token,remember:true}); saved=true; }
+    if (action === "resume") { expect(saved).toBe(true); expect(body).toEqual({confirmed:true}); resumes++; }
+    if (action === "connect" || action === "resume") return route.fulfill({json:{site,courses:[{id:8,name:"Course A"}],remembered:true}});
+    if (action === "calendar") { expect(body.useSaved).toBe(true); expect(body).not.toHaveProperty("token"); calendars++; return route.fulfill({json:{events:[]}}); }
+    if (action === "forget") { expect(body).toEqual({confirmed:true}); saved=false; forgot++; return route.fulfill({json:{saved:false}}); }
+    throw new Error("Unexpected Moodle request: " + action);
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByRole("button", {name:"Connect to Moodle",exact:true}).click();
+  const region = page.getByRole("region",{name:"Moodle",exact:true});
+  await expect(region.getByRole("checkbox",{name:/Reconnect automatically/})).toBeChecked();
+  await region.getByLabel("Moodle URL").fill(site); await region.getByLabel("API token").fill(token);
+  await region.getByRole("button",{name:"Connect",exact:true}).click();
+  await expect(region.getByText("Automatic connection enabled on this computer.")).toBeVisible();
+  await expect.poll(()=>calendars).toBe(1);
+  await page.reload();
+  await expect.poll(()=>resumes).toBe(1);
+  await expect.poll(()=>calendars).toBe(2);
+  await expect(page.getByRole("button",{name:"Connect to Moodle",exact:true})).toHaveCount(0);
+  await openConnections(page); await page.getByRole("button",{name:"Moodle · Connected",exact:true}).click();
+  await region.getByRole("button",{name:"Disconnect",exact:true}).click();
+  await expect.poll(()=>forgot).toBe(1);
+  await page.reload(); await expect(page.getByRole("button",{name:"Connect to Moodle",exact:true})).toBeVisible();
+  expect(resumes).toBe(1);
+  expect(await page.evaluate(()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).not.toContain(token);
 });

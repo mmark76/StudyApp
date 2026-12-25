@@ -100,7 +100,7 @@ export const AI_OPTION_COMPARISON_ROWS: readonly ComparisonRow[] = [
       { en: "According to your ChatGPT plan", el: "Σύμφωνα με το πλάνο ChatGPT σου" },
       { en: "According to your eligible plan or available credits", el: "Σύμφωνα με το επιλέξιμο πλάνο ή τα διαθέσιμα credits σου" },
       { en: "Some models or accounts offer free quotas; other usage requires payment or credits. OpenAI API usage billed separately from ChatGPT Plus", el: "Ορισμένα μοντέλα ή λογαριασμοί δίνουν δωρεάν όρια· άλλη χρήση απαιτεί πληρωμή ή credits. Η χρήση OpenAI API χρεώνεται χωριστά από το ChatGPT Plus" },
-      { en: "No model API usage charges for local inference; hardware/electricity; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· υλικό/ρεύμα· πιθανή χρέωση αναζήτησης ιστού" },
+      { en: "No model API usage charges for local inference; optional web search may charge", el: "Χωρίς χρεώσεις API μοντέλου για τοπική επεξεργασία· πιθανή χρέωση αναζήτησης ιστού" },
     ],
   },
 ];

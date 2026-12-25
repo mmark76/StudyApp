@@ -1,3 +1,4 @@
+import { ConnectionHelp, ConnectionCostDetail, directApiCosts } from "./ConnectionCostBadge";
 import { useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { directApiRequest, directApiProviderMetadata, type DirectApiProvider, type ChatGptPlanModel } from "../../infrastructure/local-companion/localCompanionClient";
@@ -84,6 +85,7 @@ export function OpenAiApiSettings({ provider = "openai-api", configured, onStatu
   }
 
   return <div className="studyapp-talk-web-key">
+    <ConnectionHelp><ConnectionCostDetail cost={directApiCosts[provider]} provider={provider} />
     <small>{provider === "openai-api" ? text("Uses your own API key. API usage is billed separately from ChatGPT Plus. The key stays protected on this Windows account.",
       "Χρησιμοποιεί δικό σου κλειδί API. Η χρήση χρεώνεται ξεχωριστά από το ChatGPT Plus. Το κλειδί φυλάσσεται προστατευμένο σε αυτόν τον λογαριασμό Windows.") : text(`Use your own ${name} key. Provider charges and terms apply. The key stays protected on this Windows account.`, `Χρησιμοποίησε δικό σου κλειδί ${name}. Ισχύουν οι χρεώσεις και όροι του παρόχου. Το κλειδί φυλάσσεται προστατευμένο σε αυτόν τον λογαριασμό Windows.`)}</small>
     {provider === "claude-api" && <small>{text("Use a workspace-scoped developer API key.", "Χρησιμοποίησε κλειδί API για συγκεκριμένο χώρο εργασίας.")}</small>}
@@ -91,6 +93,7 @@ export function OpenAiApiSettings({ provider = "openai-api", configured, onStatu
     {runpod && <small>{text("Use only your own existing Serverless vLLM endpoint and an API key restricted to that endpoint. Checks and requests can wake billable workers; cancelling or removing this connection does not stop cloud resources. No Pods or shared Model APIs are managed here.", "Χρησιμοποίησε μόνο δικό σου υφιστάμενο Serverless vLLM endpoint και κλειδί API με πρόσβαση μόνο σε αυτό. Έλεγχοι και αιτήματα μπορεί να ενεργοποιήσουν χρεώσιμους workers· η ακύρωση ή αφαίρεση της σύνδεσης δεν διακόπτει πόρους cloud. Δεν γίνεται διαχείριση Pods ή κοινόχρηστων Model APIs.")}</small>}
     {runpod && <div className="studyapp-talk-web-key-actions"><a href="https://docs.runpod.io/serverless/vllm/openai-compatibility" target="_blank" rel="noopener noreferrer">{text("Set up your own endpoint", "Ρύθμιση δικού σου endpoint")}</a></div>}
     {provider === "glm-api" && <small>{text("Use a standard Z.ai API key, not the dedicated Coding Plan endpoint.", "Χρησιμοποίησε κανονικό κλειδί API Z.ai, όχι το ειδικό endpoint του Coding Plan.")}</small>}
+    </ConnectionHelp>
     <div className="studyapp-talk-web-key-actions"><a href={metadata.keys} target="_blank" rel="noopener noreferrer">{text("Manage API keys", "Διαχείριση κλειδιών API")}</a>
       <a href={metadata.pricing} target="_blank" rel="noopener noreferrer">{text("API pricing", "Χρεώσεις API")}</a></div>
     <form className="studyapp-talk-web-key-form" onSubmit={(event) => { event.preventDefault(); void act("save"); }} autoComplete="off">
@@ -103,6 +106,6 @@ export function OpenAiApiSettings({ provider = "openai-api", configured, onStatu
         {pending && <button className="button secondary" type="button" onClick={() => active.current?.abort()}>{text("Cancel", "Ακύρωση")}</button>}
       </div>
     </form>
-    {status && <small role={error ? "alert" : "status"}>{status}</small>}
+    {status && <small className="studyapp-connection-result" data-tone={error ? "error" : "neutral"} role={error ? "alert" : "status"}>{status}</small>}
   </div>;
 }

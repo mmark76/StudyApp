@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "This feature is not available on this desktop package."}, HTTPStatus.FORBIDDEN)
             return
         try:
-            if path in {"/api/study-import/" + action for action in ("connect", "files", "download", "calendar", "cloud")}:
+            if path in {"/api/study-import/" + action for action in ("connect", "files", "download", "calendar", "cloud", "capability", "resume", "forget")}:
                 if (self.headers.get("Origin") != f"http://{self.headers.get('Host')}"
                         or self.headers.get("Sec-Fetch-Site") != "same-origin"
                         or self.headers.get_content_type() != "application/json"):
@@ -784,6 +784,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+def start_installed_ollama() -> None:
+    """Best effort, Windows only; Runner never takes over an external listener."""
+    if not windows_features_supported():
+        return
+    try:
+        # Reuse an already verified local-only standard server rather than start another.
+        if not studyapp_ollama.local_only(11434):
+            OLLAMA_RUNNER.start()
+    except (managed_ollama.RunnerError, OSError):
+        # Optional local AI failure must never prevent StudyApp Local starting.
+        pass
+
+
 def main() -> int:
     try:
         with StudyAppLocalServer((HOST, PORT), Handler) as server:
@@ -794,6 +807,8 @@ def main() -> int:
                     CONNECTION.prepare_session()
                 except ChatGptConnectionSetupRequired:
                     pass
+
+            start_installed_ollama()
 
             def expire_session() -> None:
                 CONNECTION.close_session()

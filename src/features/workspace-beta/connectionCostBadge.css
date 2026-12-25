@@ -15,3 +15,12 @@
   font-size: .78em;
   opacity: .9;
 }
+
+.studyapp-connection-help { font-size: .85em; margin-block: .2rem; }
+.studyapp-connection-help > summary { cursor: pointer; inline-size: fit-content; color: inherit; text-decoration: underline; text-underline-offset: .15em; opacity: .8; }
+.studyapp-connection-help > div { padding: .3rem .5rem; border-inline-start: 2px solid currentColor; }
+.studyapp-connection-result { display: block; margin-block: .25rem; padding: .35rem .5rem; border-inline-start: 3px solid #6f8796; background: color-mix(in srgb, currentColor 5%, transparent); border-radius: 3px; }
+.studyapp-connection-result[data-tone="on"] { border-color: #6ea78a; }
+.studyapp-connection-result[data-tone="error"] { border-color: #d29a83; }
+
+.studyapp-header-details > .studyapp-connection-check { border: 1px solid currentColor; background: color-mix(in srgb, currentColor 8%, transparent); text-decoration: none; }
