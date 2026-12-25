@@ -149,3 +149,36 @@ test("selected-source requests keep their existing local data path without repla
   expect(ollama[2]).not.toHaveProperty("conversationHistory");
   expect(JSON.stringify(ollama[2])).not.toContain("Synthetic study material");
 });
+
+test("Choose AI provider returns to neutral without disconnecting or losing provider-specific drafts and turns", async ({ page }) => {
+  const { ollama, cloud, lm } = await setup(page);
+  const provider = page.getByLabel("AI provider");
+  const model = page.getByLabel("Model", { exact: true });
+  const composer = page.getByRole("textbox", { name: "Talk Bar" });
+  await expect(provider).toHaveValue("");
+  await selectProvider(page, "ollama");
+  await submit(page, "first message", "Ollama");
+  await expect(page.getByText("Local answer first message", { exact: true })).toBeVisible();
+  await composer.fill("unsent local draft");
+  await expect(provider.locator("option[value='']")).toBeEnabled();
+  await provider.selectOption("");
+  await expect(provider).toHaveValue("");
+  await expect(model).toHaveValue("");
+  await expect(model).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
+  await expect(composer).toHaveValue("");
+  await expect(page.getByText("Local answer first message", { exact: true })).toHaveCount(0);
+  expect(ollama).toHaveLength(1);
+  expect(cloud).toHaveLength(0);
+  expect(lm).toHaveLength(0);
+  await selectProvider(page, "chatgpt");
+  await expect(composer).toHaveValue("");
+  await provider.selectOption("");
+  await expect(provider).toHaveValue("");
+  await selectProvider(page, "ollama");
+  await expect(composer).toHaveValue("unsent local draft");
+  await expect(page.getByText("Local answer first message", { exact: true })).toBeVisible();
+  expect(ollama).toHaveLength(1);
+  expect(cloud).toHaveLength(0);
+  expect(lm).toHaveLength(0);
+});
