@@ -1,14 +1,15 @@
 import { getLocalPdfEmbeddings, type LocalPdfExcerpt, type LocalRunner } from "../../infrastructure/local-companion/localCompanionClient";
 import { extractLocalStudyChunks, type LocalStudyChunk } from "./localStudyFileExtraction";
+import { prepareFullStudyMaterial } from "./completeStudyMaterial";
 import { rankPdfPassages } from "../assistant/localPdfRag";
 
 type PdfRunner = LocalRunner | "pdf-search" | "pdf-search-text";
 type VectorEntry = { chunk: LocalStudyChunk; vector: number[] };
 type PdfIndex = { files: readonly File[]; runner: PdfRunner; overview: boolean; chunks: LocalStudyChunk[]; model?: string; entries?: VectorEntry[] };
 export interface PdfIndexRef { current: PdfIndex | null }
-export interface PreparedPdfStudy { passages: LocalPdfExcerpt[]; overview?: "complete" | "sampled" }
-export const MAX_STUDY_PDF_BYTES = 50 * 1024 * 1024;
-export const MAX_STUDY_PDFS = 8;
+export interface PreparedPdfStudy { passages: LocalPdfExcerpt[]; overview?: "complete" | "sampled"; skippedPages?: number }
+export { MAX_STUDY_PDF_BYTES } from "./studyFileLimits";
+import { MAX_STUDY_PDF_BYTES, nonPdfBytes } from "./studyFileLimits";
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
@@ -53,10 +54,15 @@ export async function prepareLocalPdfStudy(
   if ((runner === "pdf-search" || runner === "pdf-search-text") && files.some((file) => !/\.pdf$/i.test(file.name))) {
     throw new Error("Only selected PDF files can be used for PDF search.");
   }
-  if (files.length > MAX_STUDY_PDFS || files.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-    throw new Error("Choose up to eight files, 50 MB total.");
+  if (nonPdfBytes(files) > MAX_STUDY_PDF_BYTES) {
+    throw new Error("Non-PDF files must be up to 50 MB total.");
   }
   const overview = runner !== "pdf-search" && runner !== "pdf-search-text" && wantsOverview(question);
+  if (overview) {
+    progress("read");
+    const { passages, skippedPages } = await prepareFullStudyMaterial(files, signal);
+    return { passages, overview: "complete", skippedPages };
+  }
   if (cache.current?.files !== files || cache.current.runner !== runner || cache.current.overview !== overview) {
     progress("read");
     const chunks = await extractLocalStudyChunks(files, { overlap: overview ? 0 : 200, signal, cleanPage: cleanPdfPage });
@@ -69,20 +75,11 @@ export async function prepareLocalPdfStudy(
     title: chunk.documentTitle.slice(0, 240), page: chunk.page, text: chunk.text,
     ...(chunk.format ? { format: chunk.format } : {}),
   });
-  if (overview) {
-    const { chunks } = index;
-    const count = Math.min(chunks.length, 5);
-    const sampled = chunks.length > count || new Set(chunks.map((chunk) => chunk.documentId)).size < files.length;
-    const selected = sampled && chunks.length > count
-      ? Array.from({ length: count }, (_, position) => chunks[Math.round(position * (chunks.length - 1) / (count - 1))])
-      : chunks;
-    return { passages: selected.map(asSource), overview: sampled ? "sampled" : "complete" };
-  }
 
   progress("index");
   if (runner === "pdf-search-text") {
     // Existing local term ranking, with no server/model calls or cloud fallback.
-    return { passages: rankPdfPassages(question, index.chunks, 3).map(chunk => ({
+    return { passages: rankPdfPassages(question, index.chunks, index.chunks.length, Infinity).map(chunk => ({
       title: chunk.documentTitle.slice(0, 240), page: chunk.page, text: chunk.text,
     })) };
   }
@@ -107,6 +104,6 @@ export async function prepareLocalPdfStudy(
   const minimumScore = runner === "pdf-search" ? 0.55 : 0.45;
   return { passages: index.entries.filter((entry) => entry.vector.length === vector.length)
     .map((entry) => ({ chunk: entry.chunk, score: entry.vector.reduce((sum, value, position) => sum + value * vector[position], 0) }))
-    .filter((entry) => entry.score >= minimumScore).sort((a, b) => b.score - a.score).slice(0, 3)
+    .filter((entry) => entry.score >= minimumScore).sort((a, b) => b.score - a.score)
     .map(({ chunk }) => asSource(chunk)) };
 }

@@ -3,35 +3,35 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
-import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
+import { prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
+import { supportedStudyFiles, studyFileNames } from "./completeStudyMaterial";
+import { openLocalStudyFile } from "../study-materials/localFilePolicy";
 import { WorkspaceImportDialog, type MoodleConnector } from "./WorkspaceCloudImports";
 
-export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange, moodle }: { moodle?: MoodleConnector; talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
+export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange, moodle }: { moodle?: MoodleConnector; talk: LocalStudyTalk; status: string; source: File[] | null; onSourceChange: (source: File[] | null) => void }) {
   const { text } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [sourceError, setSourceError] = useState("");
   const [importKind, setImportKind] = useState<"cloud" | "moodle" | null>(null);
   function chooseToolSource(files: File[]) {
-    const file = files.length === 1 && isLocalStudyFileName(files[0].name) &&
-      files[0].size <= MAX_STUDY_PDF_BYTES ? files[0] : null;
-    onSourceChange(file);
-    setSourceError(!file && files.length
-      ? text("AI tools use one supported file, up to 50 MB.", "Τα εργαλεία AI χρησιμοποιούν ένα υποστηριζόμενο αρχείο έως 50 MB.")
-      : "");
+    if (!files.length) { onSourceChange(null); setSourceError(""); return; }
+    if (!supportedStudyFiles(files)) {
+      setSourceError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files (non-PDF files 50 MB total).", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD (αρχεία εκτός PDF 50 MB συνολικά)."));
+      return;
+    }
+    onSourceChange(files);
+    setSourceError("");
+    if (talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)) talk.chooseFiles(files);
   }
-  function chooseImported(file: File) {
-    if (talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)) talk.chooseFiles([file]);
-    chooseToolSource([file]);
-  }
+  function chooseImported(file: File) { chooseToolSource([...(source ?? []), file]); }
   return <section className="studyapp-left-tools" aria-label={text("Source files", "Αρχεία πηγής")}>
     <input ref={fileInput} hidden aria-label={text("Select source file", "Επιλογή αρχείου πηγής")}
-      type="file" multiple={talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)} accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
+      type="file" multiple accept={LOCAL_STUDY_FILE_ACCEPT} onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
         if (!files.length) return;
-        if (talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)) talk.chooseFiles(files);
-        chooseToolSource(files);
+        chooseToolSource([...(source ?? []), ...files]);
       }} />
     <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
       <button type="button" className="button secondary studyapp-import-button" data-import-source="device" onClick={() => fileInput.current?.click()}>{text("Import from this device", "Εισαγωγή από αυτή τη συσκευή")}</button>
@@ -40,9 +40,18 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange,
         <button type="button" className="button secondary studyapp-import-button" data-import-source="moodle" onClick={() => setImportKind("moodle")}>{text("Import from Moodle", "Εισαγωγή από Moodle")}</button>
       </>}
       {(Boolean(talk.files.length) || Boolean(source) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseToolSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
-      {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
-        {source?.name ?? talk.files.map((file) => file.name).join(", ")}
+      {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={studyFileNames(source ?? talk.files)}>
+        {studyFileNames(source ?? talk.files)}
       </span>}
+      {!!source?.some(file => /\.pdf$/iu.test(file.name)) && <details className="studyapp-original-pdfs">
+        <summary>{text("Open original PDFs", "Άνοιγμα πρωτότυπων PDF")}</summary>
+        {source.filter(file => /\.pdf$/iu.test(file.name)).map((file, index) => <button key={index} type="button" className="button secondary" onClick={async () => {
+          try {
+            await openLocalStudyFile({ id: String(index), title: file.name, fileName: file.name,
+              data: file, size: file.size, mimeType: file.type || undefined, createdAt: "" });
+          } catch { setSourceError(text("Could not open the original PDF.", "Δεν ήταν δυνατό το άνοιγμα του πρωτότυπου PDF.")); }
+        }}>{text(`Open ${file.name}`, `Άνοιγμα ${file.name}`)}</button>)}
+      </details>}
       {talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider) && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
     {sourceError && (talk.provider === "chatgpt" || isDirectApiProvider(talk.provider) || !talk.fileError) && <p role="alert">{sourceError}</p>}
@@ -116,6 +125,7 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
             "Δεν βρέθηκαν σχετικά αποσπάσματα στα επιλεγμένα αρχεία. Η αναζήτηση στον ιστό συνεχίστηκε χωρίς να χρησιμοποιήσει το περιεχόμενό τους.",
           )}</p>}
           <p className="studyapp-chat-answer">{turn.answer}</p>
+          {!!turn.skippedPages && <p role="note">{text(`${turn.skippedPages} PDF pages without extractable text were not analyzed. Use OCR to include scanned text.`, `${turn.skippedPages} σελίδες PDF χωρίς αναγνώσιμο κείμενο δεν αναλύθηκαν. Χρησιμοποίησε OCR για σαρωμένο κείμενο.`)}</p>}
           {turn.sampled && <p role="note">{turn.structured
             ? text("This draft covers sampled excerpts from the selected files.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")
             : text("This summary covers sampled excerpts from the selected files.", "Η περίληψη καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")}</p>}
@@ -152,6 +162,7 @@ export function WorkspacePdfSearch() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"text" | "semantic">("text");
   const [results, setResults] = useState<LocalPdfExcerpt[] | null>(null);
+  const [resultPage, setResultPage] = useState(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -160,11 +171,12 @@ export function WorkspacePdfSearch() {
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (active.current || !query.trim() || !files.length || files.length > MAX_STUDY_PDFS) return;
+    if (active.current || !query.trim() || !files.length) return;
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
     setResults(null);
+    setResultPage(0);
     setError("");
     try {
       const { passages } = await prepareLocalPdfStudy(mode === "text" ? "pdf-search-text" : "pdf-search", files, query.trim(), controller.signal, cache, () => {});
@@ -189,13 +201,15 @@ export function WorkspacePdfSearch() {
           cache.current = null;
           setFiles(next);
           setResults(null);
-          setError(next.length > MAX_STUDY_PDFS ? text("Choose up to eight PDFs.", "Επίλεξε έως οκτώ PDF.") : "");
+    setResultPage(0);
+          setError("");
         }} />
       </label>
       <label className="field-label">{text("Search mode", "Τρόπος αναζήτησης")}
         <select value={mode} disabled={pending} onChange={(event) => {
           setMode(event.currentTarget.value === "semantic" ? "semantic" : "text");
           setResults(null);
+    setResultPage(0);
           setError("");
         }}>
           <option value="text">{text("Text (no AI model)", "Κείμενο (χωρίς μοντέλο AI)")}</option>
@@ -206,10 +220,11 @@ export function WorkspacePdfSearch() {
         <input type="search" value={query} required maxLength={500} disabled={pending} onChange={(event) => {
           setQuery(event.currentTarget.value);
           setResults(null);
+    setResultPage(0);
         }} />
       </label>
       <div className="button-row">
-        <button className="button secondary" type="submit" disabled={pending || !query.trim() || !files.length || files.length > MAX_STUDY_PDFS}>{text("Search PDFs", "Αναζήτηση στα PDF")}</button>
+        <button className="button secondary" type="submit" disabled={pending || !query.trim() || !files.length}>{text("Search PDFs", "Αναζήτηση στα PDF")}</button>
         {pending && <button className="button secondary" type="button" onClick={() => {
           active.current?.abort();
           active.current = null;
@@ -220,8 +235,15 @@ export function WorkspacePdfSearch() {
     {error && <p role="alert">{error}</p>}
     {pending && <p role="status">{text("Searching locally…", "Τοπική αναζήτηση…")}</p>}
     {results?.length === 0 && <p role="status">{text("No relevant passages found.", "Δεν βρέθηκαν σχετικά αποσπάσματα.")}</p>}
-    {results && results.length > 0 && <ol aria-label={text("Search results", "Αποτελέσματα αναζήτησης")}>
-      {results.map((result, index) => <li key={index}><strong>{result.title} · {text("Page", "Σελίδα")} {result.page}</strong><blockquote>{result.text}</blockquote></li>)}
-    </ol>}
+    {results && results.length > 0 && <>
+      <p>{text(`${results.length} matching passages`, `${results.length} σχετικά αποσπάσματα`)}</p>
+      <ol start={resultPage * 25 + 1} aria-label={text("Search results", "Αποτελέσματα αναζήτησης")}>
+      {results.slice(resultPage * 25, (resultPage + 1) * 25).map((result, index) => <li key={index}><strong>{result.title} · {text("Page", "Σελίδα")} {result.page}</strong><blockquote>{result.text}</blockquote></li>)}
+    </ol>
+    {results.length > 25 && <div>
+      <button type="button" className="button secondary" disabled={resultPage === 0} onClick={() => setResultPage(page => page - 1)}>{text("Previous results", "Προηγούμενα αποτελέσματα")}</button>{" "}
+      <span>{resultPage + 1}/{Math.ceil(results.length / 25)}</span>{" "}
+      <button type="button" className="button secondary" disabled={(resultPage + 1) * 25 >= results.length} onClick={() => setResultPage(page => page + 1)}>{text("Next results", "Επόμενα αποτελέσματα")}</button>
+    </div>}</>}
   </section>;
 }

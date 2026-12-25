@@ -126,7 +126,7 @@ test("full-document consent sends every chunk from two long sources before a fin
     } else combines += 1;
     const content = body.parts.map((part) => part.text).join(" ");
     const markers = ["BEGIN", "MIDDLE", "END"].filter((marker) => content.includes(marker)).join(" ") || "study content";
-    const citation = body.phase === "extract" ? body.parts[0].citation : "[S1] [S2]";
+    const citation = body.phase === "extract" ? body.parts[0].citation : [...new Set(content.match(/\[S\d+(?:,[^\]]*)?\]/gu) ?? [])].join(" ");
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
       answer: JSON.stringify({ summary: `${markers} ${citation}`, mainPoints: [`${markers} ${citation}`] }),
     }) });

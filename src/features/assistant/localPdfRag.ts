@@ -1,10 +1,8 @@
-import { GlobalWorkerOptions, getDocument } from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { openPdfForText } from "../study-materials/pdfTextReader";
 import { validateStoredLocalStudyFile } from "../study-materials/localFilePolicy";
 import { isPdfStudyFile } from "../study-materials/localStudyFiles";
 import type { LocalStudyFile } from "../../shared/types/models";
 
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export const MAX_RAG_PDF_PAGES = 800;
 export const MAX_RAG_SELECTED_PDFS = 8;
@@ -58,7 +56,7 @@ export function splitPageIntoChunks(
   return chunks;
 }
 
-export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limit = MAX_RAG_PASSAGES): PdfPassage[] {
+export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limit = MAX_RAG_PASSAGES, contextBudget = MAX_RAG_CONTEXT_CHARACTERS): PdfPassage[] {
   const queryTerms = [...new Set(tokenizeStudyText(query))];
   if (!queryTerms.length || !Number.isInteger(limit) || limit < 1) return [];
   const documentFrequency = new Map<string, number>();
@@ -78,7 +76,7 @@ export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limi
     .sort((left, right) => right.score - left.score || left.index - right.index)
     .slice(0, limit);
   const selected: PdfPassage[] = [];
-  let remaining = MAX_RAG_CONTEXT_CHARACTERS;
+  let remaining = contextBudget;
   for (const { chunk } of scored) {
     if (remaining <= 0) break;
     const text = chunk.text.slice(0, remaining).trim();
@@ -93,6 +91,7 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
   chunkSize?: number;
   overlap?: number;
   maxChunks?: number;
+  maxPages?: number;
   signal?: AbortSignal;
   cleanPage?: (text: string) => string;
 } = {}): Promise<PdfChunk[]> {
@@ -106,16 +105,17 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
     if (validated.format !== "pdf" || !isPdfStudyFile(candidate)) {
       throw new Error("Only selected PDF files can be used.");
     }
-    const loadingTask = getDocument({ data: new Uint8Array(await candidate.data.arrayBuffer()) });
+    const loadingTask = await openPdfForText(candidate.data, options.signal);
     try {
       const document = await loadingTask.promise;
-      if (document.numPages > MAX_RAG_PDF_PAGES) {
-        throw new Error(`${candidate.title} has more than ${MAX_RAG_PDF_PAGES} pages. Select a smaller PDF.`);
+      if (document.numPages > (options.maxPages ?? MAX_RAG_PDF_PAGES)) {
+        throw new Error(`${candidate.title} has more than ${options.maxPages ?? MAX_RAG_PDF_PAGES} pages. Select a smaller PDF.`);
       }
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
         options.signal?.throwIfAborted();
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
+        page.cleanup();
         const pageText = content.items.map((item) => "str" in item && typeof item.str === "string" ? item.str : "").join(" ");
         for (const text of splitPageIntoChunks(options.cleanPage?.(pageText) ?? pageText, options.chunkSize, options.overlap)) {
           if (options.maxChunks && chunks.length >= options.maxChunks) {

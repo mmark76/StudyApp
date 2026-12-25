@@ -5,25 +5,24 @@ import { useStudyOutput } from "./useStudyOutput";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { FeatureBetaBadge, useFeatureBetaDescription } from "./FeatureBetaBadge";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
-import { askLocalModel, generateChatGptPlanRoadmap, type LocalPdfExcerpt, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
-import { extractLocalStudyChunks, isLocalStudyFileName } from "./localStudyFileExtraction";
-import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
+import { askLocalModel, generateChatGptPlanRoadmap, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
+import { IncompleteStudyMaterialError, supportedStudyFiles, studyFileNames, studyFileTitle, isLocalStudyProvider, prepareFullStudyMaterial, processStudyBatches, mergeCitedRows, studyBatchCount, type StudyMaterialProgress } from "./completeStudyMaterial";
 import {
-  emptyManual, manualFromAi, parseRoadmapResponse, parseSavedRoadmaps, removeRoadmap, ROADMAP_SECTIONS, roadmapExcerpts,
-  roadmapPrompt, saveRoadmap, STUDY_ROADMAPS_KEY, type ManualSections, type Roadmap,
+  emptyManual, manualFromAi, parseRoadmapResponse, parseSavedRoadmaps, removeRoadmap, ROADMAP_SECTIONS,
+  roadmapPrompt, saveRoadmap, STUDY_ROADMAPS_KEY, type ManualSections, type Roadmap, type AiSections,
 } from "./studyRoadmap";
 import type { StudyProvider } from "./useLocalStudyTalk";
 
-function RoadmapContents({ roadmap }: { roadmap: Roadmap }) {
+function RoadmapContents({ roadmap, locations }: { roadmap: Roadmap; locations?: {title: string; page: number}[] }) {
   const { text } = useLanguage();
   const absent = roadmap.kind === "ai" ? text("Not found in reviewed excerpts.", "Δεν βρέθηκε στα αποσπάσματα που εξετάστηκαν.")
     : text("Not entered.", "Δεν συμπληρώθηκε.");
   const quote = (item: { source: number; quote: string }) =>
-    <span>{text("Excerpt", "Απόσπασμα")} {item.source}: <q>{item.quote}</q></span>;
+    <span>{text("Excerpt", "Απόσπασμα")} {item.source}{locations?.[item.source - 1] && <> · {locations[item.source - 1].title} · {locations[item.source - 1].page}</>}: <q>{item.quote}</q></span>;
 
   return <>
     <p>{roadmap.kind === "ai"
-      ? text("AI draft based on sampled excerpts. Images were not inspected.", "Χάρτης AI από επιλεγμένα αποσπάσματα. Δεν εξετάστηκαν εικόνες.")
+      ? roadmap.fullCoverage ? text("All readable pages or sections were processed. Images were not inspected.", "Επεξεργάστηκαν όλες οι αναγνώσιμες σελίδες ή ενότητες. Δεν εξετάστηκαν εικόνες.") : text("Earlier AI draft based on sampled excerpts. Images were not inspected.", "Προηγούμενος χάρτης AI από επιλεγμένα αποσπάσματα. Δεν εξετάστηκαν εικόνες.")
       : text("Manually entered or edited roadmap.", "Χάρτης που συμπληρώθηκε ή επεξεργάστηκε χειροκίνητα.")}</p>
     {ROADMAP_SECTIONS.map(([key, english, greek]) => <section key={key} aria-label={text(english, greek)}>
       <h4>{text(english, greek)}</h4>
@@ -48,7 +47,7 @@ function RoadmapContents({ roadmap }: { roadmap: Roadmap }) {
 }
 
 export function WorkspaceStudyRoadmap({ file, provider, model, connected, connectionId, visible, onBack, aiAvailable = true }: {
-  file: File | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
+  file: File[] | null; provider: StudyProvider; model: string; connected: boolean; connectionId?: string | null; visible: boolean; aiAvailable?: boolean; onBack: () => void;
 }) {
   const { text, language } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
@@ -58,8 +57,11 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   const [mode, setMode] = useState<"choose" | "manual" | "ai" | "saved">("choose");
   const [manual, setManual] = useState<ManualSections | null>(null);
   const [manualTitle, setManualTitle] = useState("");
+  const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
   const [draft, setDraft] = useState<Roadmap | null>(null);
+  const [skippedPages, setSkippedPages] = useState(0);
   const [pending, setPending] = useState(false);
+  const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -79,8 +81,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   }, [visible, provider, model, connectionId, connected, file, aiAvailable]);
   useEffect(() => { setDraft(null); }, [file, provider, connectionId, connected, model, aiAvailable]);
 
-  const supported = file && isLocalStudyFileName(file.name) && file.size <= MAX_STUDY_PDF_BYTES;
-  const ready = Boolean(aiAvailable && supported && model && (provider === "ollama" || (provider === "chatgpt" || directApi) && connected));
+  const supported = supportedStudyFiles(file);
+  const ready = Boolean(aiAvailable && supported && model && (isLocalStudyProvider(provider) || (provider === "chatgpt" || directApi) && connected));
 
   async function generate() {
     if (!file || !ready || !visible || active.current || saveActive.current || manual) return;
@@ -88,37 +90,40 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     active.current = controller;
     setMode("ai");
     setPending(true);
+    setProgress(null);
     setDraft(null);
     setMessage("");
     setError("");
     try {
       await output.prepare(controller.signal);
       controller.signal.throwIfAborted();
-      const fileTitle = file.name.trim().slice(0, 240);
-      const chunks = await extractLocalStudyChunks([file], { overlap: 80, signal: controller.signal, cleanPage: (part) => part.trim() });
-      const passages: LocalPdfExcerpt[] = roadmapExcerpts(chunks).map((chunk) => ({
-        title: fileTitle, page: chunk.page, text: chunk.text, ...(chunk.format ? { format: chunk.format } : {}),
-      }));
-      controller.signal.throwIfAborted();
-      if (!passages.length) throw new Error("No readable excerpts.");
-      if ((provider === "chatgpt" || directApi) && !window.confirm(directApi ? text(
-        `Send ${passages.length} readable excerpts, the title and excerpt locations from “${fileTitle}” to ${apiName}? Charges may apply. No original file or chat history is sent.`,
-        `Να σταλούν αναγνώσιμα αποσπάσματα (${passages.length}), ο τίτλος και οι θέσεις τους από «${fileTitle}» στο ${apiName}; Ενδέχεται να υπάρξει χρέωση. Δεν στέλνεται το αρχικό αρχείο ή ιστορικό.`,
-      ) : text(
-        `Send ${passages.length} readable ${passages.length === 1 ? "excerpt" : "excerpts"} from “${fileTitle}” with its title and source locations to your connected ChatGPT account to create a roadmap? A short file may fit entirely in these excerpts. The original file and images are not uploaded.`,
-        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από «${fileTitle}», μαζί με τον τίτλο και τις θέσεις τους, στο συνδεδεμένο ChatGPT; Σε μικρό αρχείο μπορεί να χωρά όλο το κείμενο. Το πρωτότυπο αρχείο και οι εικόνες δεν αποστέλλονται.`,
+      const fileTitle = studyFileTitle(file);
+      const report = (value: StudyMaterialProgress) => { if (active.current === controller) setProgress(value); };
+      const { passages, sections: count, skippedPages: skipped } = await prepareFullStudyMaterial(file, controller.signal, report);
+      const batches = studyBatchCount(passages, 3);
+      setSkippedPages(skipped);
+      if ((provider === "chatgpt" || directApi) && !window.confirm(text(
+        `Send ${passages.length} readable excerpts covering all ${count} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}${skipped ? skipped + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and images are not uploaded.`,
+        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${count} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skipped ? skipped + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και οι εικόνες δεν αποστέλλονται.`,
       ))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
       }
-      controller.signal.throwIfAborted();
-      const result = provider === "chatgpt" || directApi
-        ? await generateChatGptPlanRoadmap(passages, language, model, controller.signal, directApi)
-        : await askLocalModel("ollama", { model, message: roadmapPrompt(language), agent: false, passages }, controller.signal);
-      const sections = parseRoadmapResponse(result.answer, passages);
-      if (active.current === controller) setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections });
+      const sections: AiSections = { contents: [], chapters: [], sections: [], concepts: [], references: [], diagrams: [], keywords: [], keyPhrases: [] };
+      const seen = new Map(Object.keys(sections).map(key => [key, new Set<string>()]));
+      await processStudyBatches(passages, 3, controller.signal, async batch => {
+        const response = provider === "chatgpt" || directApi
+          ? await generateChatGptPlanRoadmap(batch, language, model, controller.signal, directApi)
+          : await askLocalModel(provider === "lm-studio" ? "lm-studio" : "ollama", { model, message: roadmapPrompt(language), agent: false, passages: batch }, controller.signal);
+        return response.answer;
+      }, (raw, batch) => parseRoadmapResponse(raw, batch, true), (value, offset) => {
+        for (const [key] of ROADMAP_SECTIONS) mergeCitedRows(sections[key], value[key], offset, item => item.title, seen.get(key)!);
+        for (const key of ["keywords", "keyPhrases"] as const) mergeCitedRows(sections[key], value[key], offset, item => item.text, seen.get(key)!);
+      }, report);
+      if (!Object.values(sections).some(items => items.length)) throw new Error("No grounded roadmap items.");
+      if (active.current === controller) { setSourceLocations(passages.map(({ title, page }) => ({ title, page }))); setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections, fullCoverage: true }); }
     } catch (failure) {
-      if (active.current === controller && !controller.signal.aborted) setError((provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
+      if (active.current === controller && !controller.signal.aborted) setError(failure instanceof IncompleteStudyMaterialError ? text("Some pages or sections had no readable text or failed extraction. Use OCR if needed; no partial draft was generated.", "Ορισμένες σελίδες ή ενότητες δεν είχαν αναγνώσιμο κείμενο ή δεν εξήχθησαν. Χρησιμοποίησε OCR αν χρειάζεται· δεν δημιουργήθηκε μερικό προσχέδιο.") : (provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create a roadmap supported by the excerpts. Try another readable source or create it manually.",
         "Δεν δημιουργήθηκε χάρτης που να τεκμηριώνεται από τα αποσπάσματα. Δοκίμασε άλλη αναγνώσιμη πηγή ή συμπλήρωσέ τον χειροκίνητα."));
     } finally { if (active.current === controller) { active.current = null; setPending(false); } }
@@ -151,8 +156,8 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       setManual(null);
       setMode("saved");
     } catch {
-      setError(text("Could not save. Check the title, entries, and keyword or phrase limits. If you have 12 roadmaps, remove one first.",
-        "Η αποθήκευση δεν έγινε. Έλεγξε τον τίτλο, τα πεδία και τα όρια λέξεων ή φράσεων. Αν έχεις 12 χάρτες, αφαίρεσε πρώτα έναν."));
+      setError(text("Could not save. Check the title, entries and available storage.",
+        "Η αποθήκευση δεν έγινε. Έλεγξε τον τίτλο, τα πεδία και τον διαθέσιμο χώρο."));
     } finally { saveActive.current = false; setWriting(false); }
   }
 
@@ -168,21 +173,23 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   return <section className="workspace-beta-study-material" aria-label={text("Study Roadmaps", "Χάρτες μελέτης")}>
     <h3>{text("Study Roadmaps", "Χάρτες μελέτης")}</h3>
     <button className="button secondary" type="button" onClick={onBack}>{text("Back to Workspace", "Πίσω στον χώρο εργασίας")}</button>
-    {mode === "choose" && <><p>{text("Use the six Structured Study sections. Fill them in yourself or create an AI draft from one selected file.",
-      "Χρησιμοποίησε τις έξι ενότητες της δομημένης μελέτης. Συμπλήρωσέ τες μόνος σου ή δημιούργησε προσχέδιο AI από ένα επιλεγμένο αρχείο.")}</p>
+    {mode === "choose" && <><p>{text("Use the six Structured Study sections. Fill them in yourself or create an AI draft from all selected files.",
+      "Χρησιμοποίησε τις έξι ενότητες της δομημένης μελέτης. Συμπλήρωσέ τες μόνος σου ή δημιούργησε προσχέδιο AI από όλα τα επιλεγμένα αρχεία.")}</p>
       <button className="button secondary" type="button" disabled={pending || writing}
         onClick={() => startManual()}>{text("Create manually", "Χειροκίνητη δημιουργία")}</button>
       {aiAvailable && <>
-      <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
+      <p className="workspace-beta-ai-text-note" role="note">{text("AI studies readable text only. Images and diagrams stay in the original PDF. Scanned text needs OCR; worked exercises are not generated.", "Το AI μελετά μόνο αναγνώσιμο κείμενο. Εικόνες και διαγράμματα παραμένουν στο πρωτότυπο PDF. Το σαρωμένο κείμενο χρειάζεται OCR· δεν παράγονται λυμένες ασκήσεις.")}</p>
+      <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {studyFileNames(file)}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
       <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || pending || writing}
         onClick={() => void generate()}>{text("Create a Study Roadmap", "Φτιάξε χάρτη μελέτης")}<FeatureBetaBadge /></button>
-      <p>{text("Uses up to three readable excerpts, not a full scan. ChatGPT sends them only if you confirm.",
-        "Χρησιμοποιεί έως τρία αναγνώσιμα αποσπάσματα, όχι πλήρη σάρωση. Το ChatGPT τα λαμβάνει μόνο αν επιβεβαιώσεις.")}</p>
+      <p>{text("Processes all readable text in batches. Cloud AI receives it only if you confirm.",
+        "Επεξεργάζεται όλο το αναγνώσιμο κείμενο σε ομάδες. Το AI στο cloud το λαμβάνει μόνο αν επιβεβαιώσεις.")}</p>
       </>}
     </>}
     {mode === "ai" && <>
-      <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {file.name}</>
+      <p className="workspace-beta-ai-text-note" role="note">{text("AI studies readable text only. Images and diagrams stay in the original PDF. Scanned text needs OCR; worked exercises are not generated.", "Το AI μελετά μόνο αναγνώσιμο κείμενο. Εικόνες και διαγράμματα παραμένουν στο πρωτότυπο PDF. Το σαρωμένο κείμενο χρειάζεται OCR· δεν παράγονται λυμένες ασκήσεις.")}</p>
+      <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {studyFileNames(file)}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
       {!pending && !draft && <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || writing}
         onClick={() => void generate()}>{text("Retry roadmap", "Επανάληψη δημιουργίας χάρτη")}<FeatureBetaBadge /></button>}
@@ -195,21 +202,21 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       setMode("choose"); setMessage(""); setError("");
     }}>{text("Create another roadmap", "Δημιουργία άλλου χάρτη")}</button>}
     {manual && <>
-      <p>{text("Manual editing does not use AI. Enter up to three keywords and three key phrases, one per line.",
-        "Η χειροκίνητη επεξεργασία δεν χρησιμοποιεί AI. Γράψε έως τρεις λέξεις-κλειδιά και τρεις φράσεις-κλειδιά, μία ανά γραμμή.")}</p>
+      <p>{text("Manual editing does not use AI. Enter keywords and key phrases, one per line.",
+        "Η χειροκίνητη επεξεργασία δεν χρησιμοποιεί AI. Γράψε λέξεις-κλειδιά και φράσεις-κλειδιά, μία ανά γραμμή.")}</p>
       <label>{text("Roadmap title", "Τίτλος χάρτη")}
         <input value={manualTitle} maxLength={200} onChange={(event) => setManualTitle(event.currentTarget.value)} />
       </label>
       {ROADMAP_SECTIONS.map(([key, english, greek]) => <section key={key}>
         <label>{text(english, greek)}
-          <textarea aria-label={text(english, greek)} maxLength={1000} value={manual[key]} onChange={(event) => {
+          <textarea aria-label={text(english, greek)} value={manual[key]} onChange={(event) => {
             const value = event.currentTarget.value;
             setManual({ ...manual, [key]: value });
           }} />
         </label>
         {key === "concepts" && (["keywords", "keyPhrases"] as const).map((field) => <label key={field}>
           {field === "keywords" ? text("Keywords", "Λέξεις-κλειδιά") : text("Key phrases", "Φράσεις-κλειδιά")}
-          <textarea aria-label={field === "keywords" ? text("Keywords", "Λέξεις-κλειδιά") : text("Key phrases", "Φράσεις-κλειδιά")} maxLength={400} value={manual[field]} onChange={(event) => {
+          <textarea aria-label={field === "keywords" ? text("Keywords", "Λέξεις-κλειδιά") : text("Key phrases", "Φράσεις-κλειδιά")} value={manual[field]} onChange={(event) => {
             const value = event.currentTarget.value;
             setManual({ ...manual, [field]: value });
           }} />
@@ -220,13 +227,14 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       <button type="button" className="button secondary" disabled={writing}
         onClick={() => { setManual(null); setMode("choose"); setMessage(""); setError(""); }}>{text("Cancel manual editing", "Ακύρωση χειροκίνητης επεξεργασίας")}</button>
     </>}
-    {pending && <p role="status">{text("Creating draft roadmap…", "Δημιουργία προσχεδίου…")}</p>}
+    {pending && <p role="status">{progress?.phase === "batch" ? text(`Batches: ${progress.completed}/${progress.total} completed.`, `Ομάδες: ${progress.completed}/${progress.total} ολοκληρώθηκαν.`) : text("Reading all pages or sections locally…", "Ανάγνωση όλων των σελίδων ή ενοτήτων τοπικά…")}</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {output.notice}
     {draft && <section aria-label={text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}>
       <h4>{text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}: {draft.title}</h4>
-      <RoadmapContents roadmap={draft} />
+      {skippedPages > 0 && <p role="note">{text(`${skippedPages} PDF pages had no extractable text and were not analyzed.`, `${skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν.`)}</p>}
+      <RoadmapContents roadmap={draft} locations={file && file.length > 1 ? sourceLocations : undefined} />
       <button type="button" className="button primary" disabled={writing || !saved?.valid}
         onClick={() => void save(draft)}>{text("Save roadmap", "Αποθήκευση χάρτη")}</button>
       {draft.kind === "ai" && <button type="button" className="button secondary" disabled={writing}

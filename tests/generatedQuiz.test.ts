@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
 import { exportBackup } from "../src/infrastructure/backup/backup";
-import { GENERATED_QUIZZES_SETTING, parseQuizDraft, sampleQuizExcerpts } from "../src/features/quiz/generatedQuiz";
+import { GENERATED_QUIZZES_SETTING, parseQuizDraft } from "../src/features/quiz/generatedQuiz";
 import { saveGeneratedQuiz, savedGeneratedQuizzes } from "../src/features/quiz/generatedQuizRepository";
 import { buildGeneratedQuiz } from "../src/features/quiz/quiz";
 
@@ -19,7 +19,7 @@ describe("generated quiz", () => {
       { ...item, source: 2 }, { ...item, quote: "Unrelated and unsupported text." }]) {
       expect(() => parseQuizDraft(JSON.stringify([invalid]), [passage])).toThrow();
     }
-    expect(sampleQuizExcerpts([1, 2, 3, 4, 5])).toEqual([1, 3, 5]);
+    expect(parseQuizDraft("[]", [passage], true)).toEqual([]);
     expect(buildGeneratedQuiz(deck)[0]).toMatchObject({ correctAnswer: "Mitochondria", feedback: { quote } });
   });
 
@@ -31,6 +31,9 @@ describe("generated quiz", () => {
       await expect(saveGeneratedQuiz(deck, db)).rejects.toThrow();
       expect(await savedGeneratedQuizzes(db)).toEqual([deck]);
       expect((await exportBackup(db)).settings).toContainEqual({ key: GENERATED_QUIZZES_SETTING, value: [deck] });
+      const full = { ...deck, id: "quiz-13", questions: Array.from({ length: 10 }, (_, index) => ({ ...item, question: "Question " + index + " about ATP?", source: index + 1 })) };
+      await saveGeneratedQuiz(full, db);
+      expect((await savedGeneratedQuizzes(db))[1]).toEqual(full);
     } finally { await db.delete(); }
   });
 });

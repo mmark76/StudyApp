@@ -1,9 +1,10 @@
 import { LocalCompanionError, type LocalDocumentFormat, type LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary, type SummaryProgress } from "../summary/fullDocumentSummary";
 import { MAX_STUDY_PDF_BYTES } from "./localStudyPdfs";
-import { FLASHCARD_EXCERPT_LIMIT, MAX_LOCAL_FLASHCARD_CHUNKS, readAiFlashcardDrafts, FlashcardDraftError, type AiFlashcardDraft } from "./localAiFlashcards";
+import { studySummaryInputs } from "./completeStudyMaterial";
+import { FLASHCARD_EXCERPT_LIMIT, readAiFlashcardDrafts, FlashcardDraftError, type AiFlashcardDraft } from "./localAiFlashcards";
 
-export type FlashcardCoverage = { sections: number; chunks: number; batches: number; emptyBatches: number; duplicates: number };
+export type FlashcardCoverage = { sections: number; skippedPages?: number; chunks: number; batches: number; emptyBatches: number; duplicates: number };
 export type CompleteFlashcardDraft = { cards: AiFlashcardDraft[]; passages: LocalPdfExcerpt[]; coverage: FlashcardCoverage };
 export type FlashcardProgress = { phase: "extract" | "batch"; completed: number; total: number; retrying?: boolean };
 
@@ -32,7 +33,7 @@ function requestFailure(failure: unknown): LocalFlashcardBatchError["reason"] {
 }
 
 const limits = { ...DEFAULT_SUMMARY_LIMITS, maxFileBytes: MAX_STUDY_PDF_BYTES,
-  maxJobBytes: MAX_STUDY_PDF_BYTES, maxChunkCharacters: 1000 };
+  maxJobBytes: MAX_STUDY_PDF_BYTES, rangeReadPdfs: true, allowTextlessPdfPages: true, maxChunkCharacters: 1000 };
 
 function documentFormat(name: string): LocalDocumentFormat | undefined {
   const extension = name.split(".").pop()?.toLowerCase();
@@ -41,34 +42,47 @@ function documentFormat(name: string): LocalDocumentFormat | undefined {
   return undefined;
 }
 
-/** All readable, complete source chunks go to the local model in source order. */
+/** All readable, complete source chunks go to a model in source order. */
+export function generateLocalCompleteFlashcards(
+  file: File | readonly File[], request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
+  onProgress: (progress: FlashcardProgress) => void, signal: AbortSignal,
+): Promise<CompleteFlashcardDraft>;
+export function generateLocalCompleteFlashcards(
+  file: File | readonly File[], request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
+  onProgress: (progress: FlashcardProgress) => void, signal: AbortSignal,
+  confirm: (passages: LocalPdfExcerpt[], sections: number, batches: number, skippedPages: number) => boolean,
+): Promise<CompleteFlashcardDraft | null>;
+
 export async function generateLocalCompleteFlashcards(
-  file: File,
+  file: File | readonly File[],
   request: (passages: LocalPdfExcerpt[], retry?: boolean) => Promise<string>,
   onProgress: (progress: FlashcardProgress) => void,
   signal: AbortSignal,
-): Promise<CompleteFlashcardDraft> {
+  confirm?: (passages: LocalPdfExcerpt[], sections: number, batches: number, skippedPages: number) => boolean,
+): Promise<CompleteFlashcardDraft | null> {
   const started = Date.now();
   const elapsed = () => Math.floor((Date.now() - started) / 1000);
-  const title = file.name.slice(0, 240);
+  const files = file instanceof File ? [file] : file;
   const onExtract = (progress: SummaryProgress) => {
     if (progress.phase === "extract") onProgress({ phase: "extract", completed: progress.completed, total: progress.total });
   };
   onProgress({ phase: "extract", completed: 0, total: 0 });
-  const job = await prepareCompleteSummary([{ kind: "file", file: {
-    id: "workspace-flashcard-source", title, fileName: file.name, data: file,
-    size: file.size, mimeType: file.type || undefined, createdAt: "",
-  } }], onExtract, limits, signal).catch(() => {
+  const job = await prepareCompleteSummary(studySummaryInputs(files), onExtract, limits, signal).catch(() => {
     signal.throwIfAborted();
     throw new LocalFlashcardBatchError("extraction", 0, 0, elapsed());
   });
   signal.throwIfAborted();
   if (!job.complete) throw new LocalFlashcardCoverageError("incomplete");
-  if (job.chunks.length > MAX_LOCAL_FLASHCARD_CHUNKS) throw new LocalFlashcardCoverageError("too-large");
-  const format = documentFormat(file.name);
-  const passages: LocalPdfExcerpt[] = job.chunks.map(chunk => ({ title, page: chunk.page, text: chunk.text,
-    ...(format ? { format } : {}) }));
+  const formats = new Map(files.map((item, index) => [`S${index + 1}`, documentFormat(item.name)]));
+  const passages: LocalPdfExcerpt[] = job.chunks.map(chunk => {
+    const format = formats.get(chunk.sourceId);
+    return { title: chunk.documentTitle, page: chunk.page, text: chunk.text, ...(format ? { format } : {}) };
+  });
   const total = Math.ceil(passages.length / FLASHCARD_EXCERPT_LIMIT);
+  const sections = job.coverage.filter(c => c.status === "readable").length;
+  const skippedPages = job.coverage.filter(c => c.status === "no-text").length;
+  if (confirm && !confirm(passages, sections, total, skippedPages)) return null;
+  signal.throwIfAborted();
   const cards: AiFlashcardDraft[] = [];
   const seen = new Set<string>();
   let emptyBatches = 0, duplicates = 0;
@@ -89,7 +103,7 @@ export async function generateLocalCompleteFlashcards(
       } catch (failure) {
         signal.throwIfAborted();
         const reason = failure instanceof FlashcardDraftError ? failure.reason : requestFailure(failure);
-        if (attempt === 0 && (reason === "format" || reason === "unsupported")) {
+        if (!confirm && attempt === 0 && (reason === "format" || reason === "unsupported")) {
           onProgress({ phase: "batch", completed: index, total, retrying: true });
           continue;
         }
@@ -108,5 +122,5 @@ export async function generateLocalCompleteFlashcards(
   }
   signal.throwIfAborted();
   if (!cards.length) throw new LocalFlashcardCoverageError("no-cards", total, elapsed());
-  return { cards, passages, coverage: { sections: job.coverage.length, chunks: passages.length, batches: total, emptyBatches, duplicates } };
+  return { cards, passages, coverage: { sections, ...(skippedPages ? { skippedPages } : {}), chunks: passages.length, batches: total, emptyBatches, duplicates } };
 }

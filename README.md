@@ -259,15 +259,14 @@ the number of extracted chunks. Missing readable text or extraction errors block
 generation and are reported. After the user explicitly approves sending the
 complete selected text over multiple requests, every chunk is processed and
 the results are combined hierarchically. The result stays editable until saved;
-AI citations still need checking against the source. For the Workspace's single-PDF
-quick Summary **With AI**, a connected ChatGPT can instead receive the original
-PDF in one request after the explicit **Agree** disclosure; its 50 MB cap is
-independent of the text-extraction limits below. Ollama stays fully local.
+AI citations still need checking against the source. Workspace study tools use only
+extractable text, including single-PDF summaries with connected ChatGPT. Original
+PDFs remain available locally to open and view their figures and images.
 RAG-based targeted questions
 in AI Studio are under construction and unavailable. Generated TXT blobs are
 excluded from the JSON backup.
 
-Local **Flashcards → With AI** uses all readable selected material in sequential groups with Ollama (up to 64 groups, five 1,000-character excerpts per group and up to eight cards per group). Each request has its own 15-minute limit. Progress and cancellation are available; an incomplete or cancelled draft is not saved. Review the complete draft and source quotes, then Save. Connected ChatGPT still receives only confirmed sampled excerpts.
+Workspace **Sources & Material** accumulates selected PDF, DOCX, PPTX, TXT and Markdown files from the device, cloud imports and Moodle. There is no fixed file-count or original PDF size limit for Workspace text study: PDF.js range-reads the original Blob as needed rather than loading it as a single byte array. Memory pressure, available disk and malformed files can still stop a job. Non-PDF whole-file inputs retain a 50 MB combined memory guard; cloud/Moodle direct downloads retain their separate 50 MB input limit. Learning Goals, Key Points, Important Terms, Summary, Flashcards, Quiz and Study Roadmaps process the entire readable selected material together, using bounded sequential requests to Ollama, LM Studio, connected ChatGPT or the selected direct cloud API. Cloud requests require explicit approval for that material; no original files are sent in the batched text workflows. Images and diagrams are not analyzed or sent, and worked-exercise generation is outside the current tool scope. Image-only PDF pages are counted and disclosed; fully scanned or failed files need OCR or repair before generating. The local model processes each request on the computer; progress and cancellation are available and failed or cancelled runs are not saved. Review the results and source references before saving. Scanned or unreadable pages need OCR; text processing does not inspect image-only content.
 
 The build-time public settings `VITE_SUMMARY_MAX_FILE_MB` and
 `VITE_SUMMARY_MAX_JOB_MB` can set whole-number limits from 1 to 500 MB; both
@@ -399,11 +398,11 @@ or deleted. If the new server fails to start, the launcher returns to the
 previous version. Keep using the original launcher. Builds predating this
 feature require one manual upgrade using the **Installation & Update Guide**.
 
-In the Windows Local Summary dialog, **With AI** prepares the selected file immediately.
+In the Windows Local Summary dialog, **With AI** prepares all selected files immediately.
 The mode choices disappear during AI work; a failed or cancelled run can be retried.
 Close and reopen the tool to return to the manual workflow. ChatGPT still asks
 for consent before transfer; the resulting draft is saved only by an explicit action.
-Ollama processes all readable text locally in bounded batches, then combines
+Ollama and LM Studio process all readable text locally in bounded batches, then combine
 the drafts; every result uses validated original source references. Large
 documents may take considerably longer than a single request. Coverage means
 every readable chunk was processed, not that every detail is guaranteed
@@ -413,4 +412,4 @@ The Workspace menu consolidates supporting information into Installation & Updat
 
 ### Windows Local Important Terms
 
-Windows Local **Create important terms with AI** drafts terms and definitions from the selected study file. Use local Ollama or explicitly approve sending up to three excerpts to connected ChatGPT. Review and save the draft in a new practice chapter; the original file stays in its folder.
+Windows Local **Create important terms with AI** drafts terms and definitions from all readable selected files, using successive groups of source excerpts. Use Ollama or LM Studio locally, or explicitly approve sending the complete readable text in batches to the selected cloud provider. Review and save the draft in a new practice chapter; the original files stay in their folders.

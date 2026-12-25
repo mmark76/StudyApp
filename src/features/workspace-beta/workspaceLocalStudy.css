@@ -1149,3 +1149,5 @@
     border-color: ButtonText;
   }
 }
+
+.workspace-beta-ai-text-note { font-size: var(--workspace-type-small, .7rem); color: var(--text-muted); margin: .25rem 0 .65rem; }

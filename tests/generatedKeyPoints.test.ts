@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
 import { IMPORTED_UNITS_SETTING_KEY, parseStoredUnits } from "../src/features/content-import/importedContent";
-import { parseKeyPoints, sampleKeyPointExcerpts, saveGeneratedKeyPoints } from "../src/features/workspace-beta/generatedKeyPoints";
+import { parseKeyPoints, saveGeneratedKeyPoints } from "../src/features/workspace-beta/generatedKeyPoints";
 
 const quote = "A triangle has three sides. A square has four equal sides. A hexagon has six sides.";
 const passage = { title: "Geometry", page: 1, text: quote };
@@ -10,14 +10,15 @@ const points = ["Triangles have three sides.", "All four sides of a square have 
 const goals = points.map((point) => ({ point, source: 1, quote }));
 
 describe("generated key points", () => {
-  it("accepts distinct concise points only with specific evidence, and bounds the sample", () => {
+  it("accepts distinct concise points only with specific evidence", () => {
     expect(parseKeyPoints(JSON.stringify(goals), [passage])).toEqual(goals);
     for (const bad of [goals.slice(0, 2), [goals[0], goals[0], goals[2]],
       [{ ...goals[0], point: "Too short." }, ...goals.slice(1)],
       [{ ...goals[0], source: 2 }, ...goals.slice(1)], [{ ...goals[0], quote: "Unrelated text from somewhere else." }, ...goals.slice(1)]]) {
       expect(() => parseKeyPoints(JSON.stringify(bad), [passage])).toThrow();
     }
-    expect(sampleKeyPointExcerpts([1, 2, 3, 4, 5])).toEqual([1, 3, 5]);
+    expect(parseKeyPoints(JSON.stringify(goals.slice(0, 1)), [passage], true)).toEqual(goals.slice(0, 1));
+    expect(parseKeyPoints("[]", [passage], true)).toEqual([]);
   });
 
   it("corrects a wrong existing excerpt id only with a unique verbatim match", () => {
@@ -38,7 +39,7 @@ describe("generated key points", () => {
       expect(chapters).toHaveLength(2);
       expect(chapters[0]).toEqual(manual);
       expect(chapters[1]).toMatchObject({ title: "Geometry key points", objectives: [], summary: points, keyTerms: [] });
-      await expect(saveGeneratedKeyPoints("Invalid", points.slice(0, 1), db)).rejects.toThrow();
+      await expect(saveGeneratedKeyPoints("Invalid", [], db)).rejects.toThrow();
       expect((await db.settings.get(IMPORTED_UNITS_SETTING_KEY))?.value).toHaveLength(2);
     } finally { await db.delete(); }
   });

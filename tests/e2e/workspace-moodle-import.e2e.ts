@@ -67,7 +67,7 @@ test("Moodle connects, imports real file bytes via companion path, syncs calenda
   const cloud = page.getByRole("dialog", { name: "Import from cloud" });
   await cloud.getByLabel("Download URL").fill("https://files.example.edu/notes.txt");
   await cloud.getByRole("button", { name: "Download and import" }).click();
-  await expect(sources.getByText("notes.txt", { exact: true })).toBeVisible();
+  await expect(sources.getByText("lecture.txt, notes.txt", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   const calendar = page.getByRole("dialog", { name: "Calendar" });
   await expect(calendar.getByText("Assignment due", { exact: false })).toBeVisible();

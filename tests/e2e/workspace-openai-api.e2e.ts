@@ -16,7 +16,7 @@ test("Windows Local OpenAI API explicitly loads models and sends only the approv
     if (action === "models" && failModels) return route.fulfill({ status: 400, json: { error: "Synthetic key check failure" } });
     if (action === "models") return route.fulfill({ json: { models: [{ slug: "gpt-4.1-mini", displayName: "gpt-4.1-mini" }] } });
     if (action === "ask") return route.fulfill({ json: { answer: "Synthetic answer" } });
-    if (action === "create-flashcards") return route.fulfill({ json: { answer: JSON.stringify([{ question: "Synthetic card?", answer: "Synthetic answer", source: 1, quote: "A distinct synthetic concept." }]) } });
+    if (action === "create-flashcards") return route.fulfill({ json: { answer: JSON.stringify([{ question: "Synthetic card?", answer: "Synthetic answer", source: 1, quote: "A distinct synthetic concept." }, { question: "Second synthetic card?", answer: "Second answer", source: 2, quote: "Another separate concept from the course." }]) } });
     return route.fulfill({ json: { configured } });
   });
   await page.goto("/#/workspace-beta");
@@ -76,21 +76,22 @@ test("Windows Local OpenAI API explicitly loads models and sends only the approv
   await page.route("**/api/local-model/ollama/ask", route => { localCalls++; return route.abort(); });
   await page.route("**/api/local-model/ollama/stream", route => { localCalls++; return route.abort(); });
   await page.route("**/api/chatgpt-plan/create-flashcards", route => { cloudCalls++; return route.abort(); });
-  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles([{
     name: "synthetic.txt", mimeType: "text/plain", buffer: Buffer.from("A distinct synthetic concept."),
-  });
+  }, { name: "second.txt", mimeType: "text/plain", buffer: Buffer.from("Another separate concept from the course.") }]);
   await page.locator(".studyapp-right-tools").getByRole("button", { name: "Flashcards", exact: true }).click();
   const flashcards = page.getByRole("dialog", { name: "Flashcards", exact: true });
   await flashcards.getByRole("button", { name: "With AI", exact: true }).click();
   page.once("dialog", (dialog) => dialog.dismiss());
   await flashcards.getByRole("button", { name: "Create flashcards with AI" }).click();
+  await expect(flashcards.getByText("Cancelled. No source text was sent.")).toBeVisible();
   expect(calls.filter(({ action }) => action === "create-flashcards")).toEqual([]);
   page.once("dialog", (dialog) => dialog.accept());
   await flashcards.getByRole("button", { name: "Create flashcards with AI" }).click();
   await expect(flashcards.getByRole("heading", { name: "Review draft cards" })).toBeVisible();
   expect(calls.filter(({ action }) => action === "create-flashcards")).toEqual([{
     action: "create-flashcards", body: { confirmExternalRequest: true, model: "gpt-4.1-mini", language: "en",
-      passages: [{ title: "synthetic.txt", page: 1, text: "A distinct synthetic concept.", format: "txt" }] },
+      passages: [{ title: "synthetic.txt", page: 1, text: "A distinct synthetic concept.", format: "txt" }, { title: "second.txt", page: 1, text: "Another separate concept from the course.", format: "txt" }] },
   }]);
   expect(localCalls).toBe(0);
   expect(cloudCalls).toBe(0);

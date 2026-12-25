@@ -26,7 +26,14 @@ export function formatSummary(draft: SummaryDraft): string {
   return `${valid.title}\n\nSummary\n${valid.summary}\n\nMain points\n${valid.mainPoints.map((point, index) => `${index + 1}. ${point}`).join("\n")}\n\nSources\n${valid.sources.map((source) => `[${source.id}] ${source.title} — ${source.location}`).join("\n")}\n`;
 }
 
-export function parseGeneratedSummary(answer: string, sources: SummaryDraft["sources"], allowedCitations?: ReadonlySet<string>): Pick<SummaryDraft, "summary" | "mainPoints"> {
+/** StudyApp source markers are distinct from ordinary brackets, e.g. [0, 1]
+ * or academic references [12]. Never confuse those with a source citation. */
+export function studyCitationMarkers(text: string): string[] {
+  return [...text.matchAll(/\[S\s*\d[^\]]*\]/giu)].map(match => match[0]);
+}
+
+export function parseGeneratedSummary(answer: string, sources: SummaryDraft["sources"], allowedCitations?: ReadonlySet<string>,
+  singleSourceAttribution = false): Pick<SummaryDraft, "summary" | "mainPoints"> {
   let value: unknown;
   try {
     value = JSON.parse(answer.trim().replace(/^```(?:json)?\s*/iu, "").replace(/\s*```$/u, ""));
@@ -35,24 +42,41 @@ export function parseGeneratedSummary(answer: string, sources: SummaryDraft["sou
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("The AI result was invalid.");
   const result = value as Record<string, unknown>;
-  if (typeof result.summary !== "string" || !Array.isArray(result.mainPoints)
-    || !result.mainPoints.every((point) => typeof point === "string")) {
-    throw new Error("The AI result needs a summary and main points.");
-  }
-  const draft = validateSummaryDraft({ title: "Generated summary", summary: result.summary, mainPoints: result.mainPoints, sources });
-  const allowed = new Set(sources.map((source) => source.id));
-  const texts = [draft.summary, ...draft.mainPoints];
-  if (allowedCitations) {
-    if (texts.some((text) => !/\[S\d+(?:,[^\]]*)?\]/u.test(text))
-      || [...texts.join("\n").matchAll(/\[[^\]]+\]/gu)].some((match) => !allowedCitations.has(match[0]))) {
-      throw new Error("The AI result has missing or unknown source locations. Try again.");
+  if (!Array.isArray(result.mainPoints) || !result.mainPoints.length) throw new Error("The AI result needs a summary and main points.");
+  const allowed = new Set(sources.map(source => source.id));
+  const options = allowedCitations ? [...allowedCitations] : sources.map(source => `[${source.id}]`);
+  if (singleSourceAttribution && (!allowedCitations || options.length !== 1)) throw new Error("Invalid single source attribution.");
+  const validMarker = (marker: string) => allowedCitations
+    ? allowedCitations.has(marker)
+    : /^\[S[1-9]\d*(?:, (?:p\.|slide) [1-9]\d*)?\]$/u.test(marker) && allowed.has(marker.slice(1).split(/[,\]]/u)[0]);
+  const invalid = () => new Error("The AI result has missing or unknown source locations. Try again.");
+
+  function render(row: unknown): string {
+    if (typeof row === "string") {
+      const text = row.trim();
+      const markers = studyCitationMarkers(text);
+      if (!text || markers.some(marker => !validMarker(marker))) throw invalid();
+      // Extraction has exactly one source chunk. Its receipt is known, not
+      // inferred by the model: label each generated row with that location.
+      if (!markers.length && singleSourceAttribution) return `${text} ${options[0]}`;
+      if (!markers.length) throw invalid();
+      return text;
     }
-    return { summary: draft.summary, mainPoints: draft.mainPoints };
+    // A combine step supplies an ordered list of actual source locations.
+    // The model selects numeric IDs, then the app renders their exact markers.
+    if (!row || typeof row !== "object" || Array.isArray(row)) throw invalid();
+    const item = row as Record<string, unknown>;
+    if (Object.keys(item).length !== 2 || typeof item.text !== "string" || !item.text.trim()
+        || !Array.isArray(item.sourceIds) || !item.sourceIds.length
+        || item.sourceIds.some(id => typeof id !== "number" || !Number.isSafeInteger(id) || id < 1 || id > options.length))
+      throw invalid();
+    const chosen = [...new Set((item.sourceIds as number[]).map(id => options[id - 1]))];
+    const markers = studyCitationMarkers(item.text);
+    if (markers.some(marker => !chosen.includes(marker) || !validMarker(marker))) throw invalid();
+    return [item.text.trim(), ...chosen.filter(marker => !markers.includes(marker))].join(" ");
   }
-  if (texts.some((text) => !/\[S\d+(?:,[^\]]*)?\]/u.test(text))
-    || [...texts.join("\n").matchAll(/\[S(\d+)(?:,[^\]]*)?\]/gu)].some((match) => !allowed.has(`S${match[1]}`))) {
-    throw new Error("The AI result has missing or unknown source references. Try again.");
-  }
+  const draft = validateSummaryDraft({ title: "Generated summary", summary: render(result.summary),
+    mainPoints: result.mainPoints.map(render), sources });
   return { summary: draft.summary, mainPoints: draft.mainPoints };
 }
 

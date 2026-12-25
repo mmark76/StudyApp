@@ -389,6 +389,7 @@ test("selected file creates reviewed ChatGPT flashcards only after transfer appr
     await dialog.dismiss();
   });
   await create.click();
+  await expect(flashcards.getByText("Cancelled. No source text was sent.")).toBeVisible();
   expect(requests).toEqual([]);
   await expect(flashcards.getByRole("button", { name: "Save cards" })).toHaveCount(0);
 

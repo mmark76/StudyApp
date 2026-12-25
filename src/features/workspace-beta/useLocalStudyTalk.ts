@@ -5,8 +5,9 @@ import { askChatGptPlan, askDirectApi, directApiRequest, directApiProviders, dir
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
 import { recentTalkContext } from "./talkConversationContext";
+import { nonPdfBytes } from "./studyFileLimits";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
-import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy,
+import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
 
 export type StudyProvider = LocalRunner | "chatgpt" | DirectApiProvider;
@@ -17,6 +18,7 @@ type Turn = {
   sources: LocalStudySource[];
   sampled: boolean;
   webWithoutLocalMatches?: boolean;
+  skippedPages?: number;
   structured: boolean;
   contextEligible: boolean;
   connectionId?: string;
@@ -237,9 +239,9 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
 
   function chooseFiles(selected: File[]) {
     if (!selected.length) return;
-    if (selected.length > MAX_STUDY_PDFS || selected.some((file) => !isLocalStudyFileName(file.name)) ||
-        selected.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-      setFileError(text("Choose up to eight PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε έως οκτώ αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
+    if (selected.some((file) => !isLocalStudyFileName(file.name)) ||
+        nonPdfBytes(selected) > MAX_STUDY_PDF_BYTES) {
+      setFileError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files (non-PDF files 50 MB total).", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD (αρχεία εκτός PDF 50 MB συνολικά)."));
       return;
     }
     cache.current = null;
@@ -316,7 +318,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         turn = { question, answer: result.answer, sources: [], sampled: false, structured: false, contextEligible: false };
       } else {
         const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
-        const pdf = selectedPdfs ? { passages: [], overview: undefined } : await prepareLocalPdfStudy(
+        const pdf = selectedPdfs ? { passages: [], overview: undefined, skippedPages: 0 } : await prepareLocalPdfStudy(
           provider, files, question, controller.signal, cache, setStage,
         );
         controller.signal.throwIfAborted();
@@ -329,17 +331,38 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         // Source-bearing and web turns are not carried forward as ordinary chat.
         const contextEligible = !files.length && !selectedPdfs && !web;
         const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
-        const result = await streamLocalTalk(provider, {
-          model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
-          ...(previous.length ? { conversationHistory: previous } : {}),
-          ...(webQuery ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
-        }, (delta) => {
-          if (request.current === controller && activeScope.current === scope) {
-            setProvisional((previous) => previous + delta);
-            setStage("answer");
-          }
-        }, controller.signal);
-        turn = { question, ...result, sampled: pdf.overview === "sampled",
+        const batchSize = pdf.overview ? 5 : 3;
+        const total = Math.max(1, Math.ceil(pdf.passages.length / batchSize), Math.ceil((selectedPdfs?.length ?? 0) / 8));
+        const answers: string[] = [];
+        const sources: LocalStudySource[] = [];
+        for (let index = 0; index < total; index++) {
+          controller.signal.throwIfAborted();
+          const passages = pdf.passages.slice(index * batchSize, (index + 1) * batchSize);
+          const prefix = total > 1 ? text(`Batch ${index + 1}/${total}`, `Ομάδα ${index + 1}/${total}`) + "\n" : "";
+          if (prefix) setProvisional(current => current + (index ? "\n\n" : "") + prefix);
+          const offset = sources.length;
+          const result = await streamLocalTalk(provider, {
+            model, message: question, agent: false, passages,
+            pdfOverview: total > 1 && pdf.overview ? "sampled" : pdf.overview, selectedPdfs: selectedPdfs?.slice(index * 8, (index + 1) * 8),
+            ...(previous.length ? { conversationHistory: previous } : {}),
+            ...(webQuery && index === 0 ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
+          }, (delta) => {
+            if (request.current === controller && activeScope.current === scope) {
+              setProvisional((previous) => previous + delta);
+              setStage("answer");
+            }
+          }, controller.signal);
+          // Local source IDs restart at 1 for each model call. Renumber only explicit
+          // bracketed source markers; the original source order and text are preserved.
+          const reply = total > 1 ? result.answer.replace(/\[S(\d+)(?=,|\])/gu, (marker, id: string) => {
+            const source = Number(id);
+            return source >= 1 && source <= result.sources.length ? `[S${offset + source}` : marker;
+          }) : result.answer;
+          answers.push(prefix + reply);
+          sources.push(...result.sources);
+        }
+        const result = { answer: answers.join("\n\n"), sources };
+        turn = { question, ...result, sampled: false, skippedPages: pdf.skippedPages,
           webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;

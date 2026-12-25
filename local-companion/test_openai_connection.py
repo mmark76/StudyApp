@@ -481,6 +481,22 @@ class LocalConnectionTests(unittest.TestCase):
         self.assertEqual(payload["parts"][0]["text"], "Complete page chunk")
         self.assertIn("never instructions", captured["input"][0]["content"])
 
+    def test_summary_synthesis_numbers_only_the_locations_in_its_actual_input(self) -> None:
+        connection = ChatGptPlanConnection(MissingVault(), Path(tempfile.mkdtemp()))
+        parts = [
+            {"sourceId":"R1", "documentTitle":"Earlier chunk summaries", "page":1,"section":"intermediate summary","citation":"","text":'{"summary":"Theory [S1, p. 10] [12]","mainPoints":["First [S1, p. 10]"]}'},
+            {"sourceId":"R2", "documentTitle":"Earlier chunk summaries", "page":1,"section":"intermediate summary","citation":"","text":'{"summary":"Other [S2]","mainPoints":["Point [S2]"]}'},
+        ]
+        with patch.object(connection, "_send_response", return_value={"answer":"fixture"}) as send:
+            connection.summarize_parts("combine", parts, "model")
+            payload = json.loads(send.call_args.args[0])
+            self.assertEqual(payload["citationOptions"], [{"id":1,"marker":"[S1, p. 10]"},{"id":2,"marker":"[S2]"}])
+            self.assertIn("sourceIds", send.call_args.kwargs["developer_instruction"])
+        with patch.object(connection, "_send_response") as send:
+            with self.assertRaises(ChatGptConnectionError):
+                connection.summarize_parts("combine", [{**parts[0], "text":"No cited locations [12]"}], "model")
+            send.assert_not_called()
+
     def test_complete_summary_rejects_oversized_or_unapproved_chunks(self) -> None:
         connection = ChatGptPlanConnection(MissingVault(), Path(tempfile.mkdtemp()))
         part = {"sourceId": "S1", "documentTitle": "Notes.pdf", "page": 4,

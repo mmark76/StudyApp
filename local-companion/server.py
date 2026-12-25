@@ -402,7 +402,7 @@ class Handler(BaseHTTPRequestHandler):
             if path in {f"/api/local-model/{provider}/web-key/{action}" for provider in studyapp_ollama.WEB_PROVIDER_LABELS for action in ("status", "save", "remove", "check")}:
                 self._ollama_web_key(path)
                 return
-            body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
+            body = self._read_json(400_000 if path == "/api/chat-history/append" else 68_000_000 if path == "/api/chatgpt-plan/summarize-pdf" else 120_000 if path in {"/api/local-pdf-search/embeddings", "/api/local-model/ollama/embeddings", "/api/local-model/ollama/ask", "/api/local-model/ollama/summarize-parts", "/api/local-model/lm-studio/summarize-parts", "/api/local-model/lm-studio/embeddings", "/api/local-model/lm-studio/study", "/api/local-model/lm-studio/ask", "/api/chatgpt-plan/ask"} else (40_000 if path in {"/api/chatgpt-plan/summarize-parts", "/api/chatgpt-plan/create-flashcards"} else 20_000))
             if path.startswith("/api/chat-history/"):
                 try:
                     action = path.rsplit("/", 1)[-1]
@@ -448,6 +448,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/local-model/ollama/summarize-parts":
                 self._json(studyapp_ollama.complete_summary(body))
+                return
+            if path == "/api/local-model/lm-studio/summarize-parts":
+                self._json(studyapp_ollama.complete_summary(body, "lm-studio"))
                 return
             if path == "/api/local-model/lm-studio/embeddings":
                 self._json(studyapp_lm_study.embed(body))

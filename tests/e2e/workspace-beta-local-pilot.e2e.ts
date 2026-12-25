@@ -137,7 +137,7 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
 test("Local Talk Bar rejects unsupported attachments", async ({ page }) => {
   const tools = page.locator(".studyapp-left-tools");
   await tools.locator('input[type="file"]').setInputFiles({ name: "bad.exe", mimeType: "application/octet-stream", buffer: Buffer.from("Not a study file") });
-  await expect(tools.getByRole("alert")).toContainText("Choose up to eight");
+  await expect(tools.getByRole("alert")).toContainText("Choose readable");
 });
 
 test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({ page }) => {
@@ -179,4 +179,37 @@ test("default PDF text search runs real extraction and ranking with no AI calls"
   await expect(search.getByText("Chlorophyll absorbs sunlight.", { exact: true })).toBeVisible();
   await expect(search.getByText("The moon orbits Earth.", { exact: true })).toHaveCount(0);
   expect(embeddings).toBe(0);
+});
+
+test("Talk Bar document overview sends all pages across bounded local calls", async ({ page }) => {
+  const calls: number[][] = [];
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= 8; i++) pdf.addPage().drawText(`Concept source page ${i}.`, { x: 30, y: 700, size: 12 });
+  await page.locator('.studyapp-left-tools input[type="file"]').setInputFiles({ name: "all-pages.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await page.route("**/api/local-model/ollama/stream", async route => {
+    const body = route.request().postDataJSON();
+    const passages = body.passages as { title: string; page: number; text: string }[];
+    calls.push(passages.map(p => p.page));
+    expect(passages.length).toBeLessThanOrEqual(5);
+    await route.fulfill(streamFixture(`Completed source pages ${passages.map(p => p.page).join(", ")} [S1]`, passages.map(p => ({ ...p, type: "pdf" }))));
+  });
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("Summarize");
+  await page.getByRole("button", { name: "Send to Ollama" }).click();
+  await expect(page.getByText("all-pages.pdf · Page 8", { exact: true })).toBeVisible();
+  expect(calls).toEqual([[1, 2, 3, 4, 5], [6, 7, 8]]);
+  await expect(page.getByText(/Completed source pages 6, 7, 8 \[S6\]/)).toBeVisible();
+});
+
+test("PDF text search displays all matching pages, not only the first three", async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= 8; i++) pdf.addPage().drawText(`Chlorophyll concept ${i}.`, { x: 30, y: 700, size: 12 });
+  await page.getByRole("button", { name: "Search selected PDFs", exact: true }).click();
+  const search = page.getByRole("region", { name: "Search selected PDFs", exact: true });
+  await search.getByLabel("Choose PDFs").setInputFiles({ name: "all-matches.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await search.getByLabel("Search query").fill("chlorophyll");
+  await search.getByRole("button", { name: "Search PDFs", exact: true }).click();
+  await expect(search.getByText("8 matching passages")).toBeVisible();
+  await expect(search.getByRole("list", { name: "Search results" }).getByRole("listitem")).toHaveCount(8);
 });
