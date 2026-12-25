@@ -76,6 +76,37 @@ async function ask(page: Page, text: string) {
   await box.press("Enter");
 }
 
+test("default history saves ordinary chat, matches settings typography, and respects opt-out", async ({ page }) => {
+  const fixture = await installHistoryFixture(page, true);
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model", { exact: true }).selectOption("local-model");
+  await ask(page, "Default save question");
+  await expect(page.getByText("Answer to Default save question", { exact: true })).toBeVisible();
+  await expect.poll(() => fixture.appended.length).toBe(1);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const settings = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]').getByRole("region", { name: "Chat history" });
+  const enable = settings.getByRole("checkbox", { name: "Save chat history on this computer" });
+  await expect(enable).toBeChecked();
+  const styles = await settings.locator(".appearance-history-toggle").evaluate((label) => {
+    const reference = label.parentElement!.querySelector("p")!;
+    const a = getComputedStyle(label), b = getComputedStyle(reference);
+    return { sameSize: a.fontSize === b.fontSize, sameFamily: a.fontFamily === b.fontFamily, distinctColor: a.color !== b.color };
+  });
+  expect(styles).toEqual({ sameSize: true, sameFamily: true, distinctColor: true });
+  await enable.click();
+  await expect(enable).not.toBeChecked();
+  await expect(settings.getByText("History is off. Existing saved files are kept.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model", { exact: true }).selectOption("local-model");
+  await ask(page, "Disabled save question");
+  await expect(page.getByText("Answer to Disabled save question", { exact: true })).toBeVisible();
+  expect(fixture.appended).toHaveLength(1);
+  expect(fixture.ollama).toHaveLength(1);
+});
+
 test("ordinary local conversations save only after opt-in, reopen and resume explicitly", async ({ page }) => {
   const fixture = await installHistoryFixture(page, false);
   await page.goto("/#/workspace-beta");

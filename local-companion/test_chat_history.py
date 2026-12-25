@@ -33,20 +33,33 @@ class ChatHistoryTests(unittest.TestCase):
     def folder(self):
         return self.documents / "StudyApp" / "Chat History"
 
-    def test_default_is_lazy_and_opt_in_only(self):
+    def test_default_is_enabled_and_lazy_until_first_completed_pair(self):
         status = self.archive.status()
-        self.assertFalse(status["enabled"])
+        self.assertTrue(status["enabled"])
         self.assertEqual(status["folder"], str(self.folder()))
         self.assertFalse(self.config.exists())
         self.assertFalse(self.folder().exists())
-        self.assertEqual(self.archive.append(self.pair(status["generation"]), None), {"saved": False})
+        self.assertEqual(self.archive.read({"provider": "ollama"}, None)["turns"], [])
         self.assertFalse(self.folder().exists())
         with self.assertRaises(history.HistoryError):
-            self.archive.configure({"enabled": True})
-        configured = self.configure()
-        self.assertTrue(configured["enabled"])
-        self.assertTrue(self.folder().is_dir())
-        self.assertFalse((self.folder() / "chat-history.json").exists())
+            self.archive.configure({"enabled": False})
+        pair = self.pair(status["generation"])
+        self.assertEqual(self.archive.append(pair, None), {"saved": True})
+        self.assertTrue((self.folder() / "chat-history.json").is_file())
+        restarted = history.ChatHistory(self.config, lambda: self.documents)
+        self.assertEqual(restarted.read({"provider": "ollama"}, None)["turns"],
+                         [{key: pair[key] for key in ("id", "question", "answer")}])
+
+    def test_explicit_opt_out_survives_restart(self):
+        default_generation = self.archive.status()["generation"]
+        disabled = self.configure(False)
+        self.assertFalse(disabled["enabled"])
+        self.assertNotEqual(disabled["generation"], default_generation)
+        restarted = history.ChatHistory(self.config, lambda: self.documents)
+        self.assertFalse(restarted.status()["enabled"])
+        for generation in (default_generation, disabled["generation"]):
+            self.assertEqual(restarted.append(self.pair(generation), None), {"saved": False})
+        self.assertFalse(self.folder().exists())
 
     def test_restore_complete_pairs_and_provider_connection_isolation(self):
         generation = self.configure()["generation"]

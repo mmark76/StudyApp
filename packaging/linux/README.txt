@@ -25,7 +25,7 @@ Service). Paste the key once in API Keys; no key is written to a plaintext
 file. If a usable keyring is not available, web search is unavailable.
 Only the explicitly approved query is sent to the chosen search service.
 
-Local chat history remains opt-in in StudyApp / Chat History under the
+Local chat history is on by default unless disabled in Settings, in StudyApp / Chat History under the
 chosen data folder. Settings are in XDG_DATA_HOME/MarkellosStudyApp
 (default ~/.local/share/MarkellosStudyApp). Study material is not
 included in this package; browser data remains in the browser profile.

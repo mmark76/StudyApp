@@ -54,7 +54,7 @@ class HistoryEndpointTests(unittest.TestCase):
         self.assertEqual(self.post("configure", {"enabled": True})[0], 400)
         self.assertEqual(self.post("clear", {})[0], 400)
         self.assertEqual(self.post("open-folder", {})[0], 400)
-        self.assertFalse(self.store.status()["enabled"])
+        self.assertTrue(self.store.status()["enabled"])
         status, result = self.post("configure", {"confirmed": True, "enabled": True})
         self.assertEqual(status, 200)
         self.assertTrue(result["enabled"])

@@ -26,6 +26,25 @@
 }
 
 .appearance-settings-row > label { grid-area: label; }
+
+.appearance-settings .appearance-history-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--workspace-type-small, 0.78rem);
+  line-height: 1.4;
+  color: #35654a;
+}
+
+:root[data-workspace-theme="dark"] .appearance-settings .appearance-history-toggle {
+  color: #acd5bb;
+}
+
+@media (forced-colors: active) {
+  .appearance-settings .appearance-history-toggle {
+    color: CanvasText;
+  }
+}
 .appearance-settings-row > :is(select, .appearance-writer-controls) { grid-area: control; }
 .appearance-settings-row > .field-help {
   grid-area: description;
