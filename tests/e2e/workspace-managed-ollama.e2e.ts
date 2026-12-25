@@ -62,6 +62,7 @@ test("Add Model is compact, local only, consent-gated, cancellable, and refreshe
       phase: state === "running" ? "downloading" : "finished", completed: 25, total: 100 } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const controls = page.locator(".studyapp-talk-models");
   const shortcut = controls.getByRole("button", { name: "Add Model", exact: true });
   const ollamaDetails = page.locator("#studyapp-header-ollama");
@@ -128,6 +129,9 @@ test("Talk Bar Add Model follows Ollama selection and opens the existing guarded
   const controls = page.locator(".studyapp-talk-models");
   const shortcut = controls.getByRole("button", { name: "Προσθήκη μοντέλου", exact: true });
   const provider = page.getByRole("combobox", { name: "Πάροχος AI" });
+  await expect(provider).toHaveValue("");
+  await expect(shortcut).toHaveCount(0);
+  await provider.selectOption("ollama");
   await expect(shortcut).toBeVisible();
   await provider.selectOption("lm-studio");
   await expect(shortcut).toHaveCount(0);

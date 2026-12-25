@@ -72,7 +72,7 @@ test("Windows Local chat inherits font, text size, density and dark theme settin
   await openAppMenu(page);
   await page.getByRole("button", { name: "GR", exact: true }).click();
   await expect(chat.getByRole("combobox", { name: "Μοντέλο" })).toBeVisible();
-  await expect(chat.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Ρώτησε: ChatGPT");
+  await expect(chat.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Ρώτησε το StudyApp AI…");
 });
 
 test("Windows Local chat remains contained in the mobile Workspace panel", async ({ page }) => {

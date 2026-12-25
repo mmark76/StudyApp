@@ -55,7 +55,7 @@ test("Local AI Studio connects and disconnects without leaving the workspace", a
   await openLocalChatMenu(page);
 
   await studio.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(page.getByLabel("AI provider")).toHaveValue("ollama");
+  await expect(page.getByLabel("AI provider")).toHaveValue("");
   await expect(page.getByLabel("AI provider").locator('option[value="chatgpt"]')).toBeDisabled();
 });
 
@@ -90,8 +90,8 @@ test("Connected chat keeps RAG unavailable and never sends passages", async ({ p
   await page.goto("/#/workspace-beta");
   const studio = page.getByRole("region", { name: "Workspace", exact: true });
   await openLocalChat(page);
-  await expect(studio.getByRole("button", { name: "Choose files", exact: true })).toHaveCount(0);
-  await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "Choose files", exact: true })).toBeVisible();
+  await expect(studio.getByRole("button", { name: "Import from this device", exact: true })).toHaveCount(0);
+  await expect(page.locator(".studyapp-left-tools").getByRole("button", { name: "Import from this device", exact: true })).toBeVisible();
   await expect(studio.getByRole("button", { name: "Attach study files" })).toHaveCount(0);
   expect(sentSources).toBe(0);
   await expect(studio.locator(".workspace-local-chat-review")).toHaveCount(0);
@@ -286,6 +286,7 @@ test("Local web search shows setup guidance only when unavailable", async ({ pag
   let webReady = false;
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady } }));
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const tools = await openWebSearchMenu(page);
   const checkbox = page.locator(".workspace-beta-talk-bar").getByRole("checkbox", { name: "Search web" });
   const setup = tools.getByRole("link", { name: "Set up Ollama Web Search" });
@@ -312,6 +313,7 @@ test("Local Talk Bar keeps Search web below the composer, with one tools scrollb
   }
   await page.setViewportSize({ width: 1917, height: 900 });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const tools = page.locator(".studyapp-left-tools");
   const talkBar = page.locator(".workspace-beta-talk-bar");
   const web = talkBar.getByRole("checkbox", { name: "Search web" });
@@ -431,6 +433,7 @@ test("selected Ollama creates flashcard draft without sending selected files to 
     ]) } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("local-model");
   const tools = page.locator(".studyapp-left-tools");
   await tools.getByLabel("Select source file").setInputFiles({

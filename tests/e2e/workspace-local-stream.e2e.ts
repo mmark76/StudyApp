@@ -44,7 +44,7 @@ for (const provider of ["ollama", "lm-studio"] as const) {
       };
     });
     await page.goto("/#/workspace-beta");
-    if (provider !== "ollama") await page.getByLabel("AI provider").selectOption(provider);
+    await page.getByLabel("AI provider").selectOption(provider);
     await page.getByLabel("Model", { exact: true }).selectOption("fixture");
     const box = page.getByRole("textbox", { name: "Talk Bar" });
     await box.fill("Synthetic question");

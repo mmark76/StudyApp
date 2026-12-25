@@ -115,6 +115,7 @@ test("quick Ollama summary processes all PDF pages and combines without ChatGPT 
     }) } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(pdfFile);
   await openTools(page);
@@ -181,6 +182,7 @@ test("AI summary is a single choice while generation is running and cancellation
     await route.fulfill({ json: { answer: JSON.stringify(answer) } }).catch(() => undefined);
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await openTools(page);

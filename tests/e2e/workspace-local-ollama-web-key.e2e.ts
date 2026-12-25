@@ -52,6 +52,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   });
 
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const composerControls = page.locator(".workspace-beta-talk-bar");
   const web = composerControls.getByRole("checkbox", { name: "Search web" });
   const tools = page.getByRole("region", { name: "Web search", exact: true });
@@ -81,6 +82,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   expect(await page.evaluate(secret => JSON.stringify([localStorage, sessionStorage]).includes(secret), fakeKey)).toBe(false);
 
   await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
   await expect(web).toBeEnabled();
   await openWebSearchMenu(page);
   await expect(tools.getByText("Saved key active.", { exact: true })).toBeVisible();
@@ -136,6 +138,7 @@ test("Save the masked Ollama key once, use both local providers, reload and remo
   await page.getByLabel("AI provider").selectOption("ollama");
   await expect(web).toBeDisabled();
   await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
   await expect(web).toBeDisabled();
 });
 
@@ -153,6 +156,7 @@ test("A failed key replacement keeps settings open and a successful retry collap
     return route.fulfill({ json: status() });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const composerControls = page.locator(".workspace-beta-talk-bar");
   const web = composerControls.getByRole("checkbox", { name: "Search web" });
   const tools = page.getByRole("region", { name: "Web search", exact: true });
@@ -203,6 +207,7 @@ test("One Talk Bar guards web search readiness, composition and duplicate submis
     await route.fulfill(streamFixture("Confirmed query answer"));
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const controls = page.locator(".workspace-beta-talk-bar");
   const composer = controls.getByRole("textbox", { name: "Talk Bar" });
   const send = controls.getByRole("button", { name: "Send to Ollama" });
@@ -284,6 +289,7 @@ test("Confirmed web search proceeds without unmatched readable PDF excerpts, whi
     return route.fulfill(streamFixture(body.message === query ? "Web-only answer" : "File-grounded answer"));
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const bar = page.locator(".workspace-beta-talk-bar");
   const composer = bar.getByRole("textbox", { name: "Talk Bar" });
   const send = bar.getByRole("button", { name: "Send to Ollama" });
@@ -344,6 +350,7 @@ test("An unreadable PDF still reports its extraction error in web mode instead o
   await page.route("**/api/local-model/ollama/stream", route => { asks++; return route.abort(); });
   await page.route("**/api/local-model/ollama/embeddings", route => { embeddings++; return route.abort(); });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const bar = page.locator(".workspace-beta-talk-bar");
   await bar.getByLabel("Model", { exact: true }).selectOption("fixture");
   const pdf = await PDFDocument.create();
@@ -390,6 +397,7 @@ test("Connections chooses four independent BYOK search providers, with one conse
     ]));
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const controls = page.locator(".workspace-beta-talk-bar");
   const web = controls.getByRole("checkbox", { name: "Search web" });
   const composer = controls.getByRole("textbox", { name: "Talk Bar" });
@@ -447,6 +455,7 @@ test("Connections chooses four independent BYOK search providers, with one conse
   expect(keyRequests.filter(item => item.endsWith(":save"))).toEqual(["tavily:save", "exa:save", "brave:save"]);
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("synthetic-");
   await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
   const menu = await openWebSearchMenu(page);
   await expect(menu.getByLabel("Web search provider", { exact: true })).toHaveValue("brave");
   await expect(web).toBeEnabled();
@@ -495,6 +504,7 @@ test("Web search Connect and Disconnect are explicit, provider-scoped, green onl
     }
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   const talk = page.getByRole("textbox", { name: "Talk Bar" });
   await talk.fill("private unrelated prompt");
   const menu = await openWebSearchMenu(page);

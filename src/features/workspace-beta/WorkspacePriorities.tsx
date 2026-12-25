@@ -2,6 +2,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { studyDatabase } from "../../infrastructure/database/studyDatabase";
+import type { MoodleConnector } from "./WorkspaceCloudImports";
 import { WorkspacePriorityCalendar, type WorkspacePriority } from "./WorkspacePriorityCalendar";
 import { createId } from "../../shared/utils/id";
 
@@ -34,7 +35,7 @@ async function updatePriorities(update: (items: WorkspacePriority[]) => Workspac
   });
 }
 
-export function WorkspacePriorities({ localLayout = false }: { localLayout?: boolean } = {}) {
+export function WorkspacePriorities({ localLayout = false, moodle }: { localLayout?: boolean; moodle?: MoodleConnector } = {}) {
   const { language, text } = useLanguage();
   const result = useLiveQuery(async () => {
     try {
@@ -123,7 +124,7 @@ export function WorkspacePriorities({ localLayout = false }: { localLayout?: boo
           {error ? <p role="alert">{text("The change could not be saved.", "Η αλλαγή δεν αποθηκεύτηκε.")}</p> : null}
         </div>
       </details>
-      <WorkspacePriorityCalendar items={result?.scheduled} failed={result?.failed ?? false} />
+      <WorkspacePriorityCalendar items={result?.scheduled} failed={result?.failed ?? false} moodle={moodle} />
     </div>
   );
 }

@@ -100,6 +100,7 @@ test("quick Ollama Important Terms uses only the selected local endpoint", async
     return route.fulfill({ json: { answer: JSON.stringify(draft) } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   await openTools(page);

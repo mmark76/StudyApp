@@ -22,7 +22,8 @@ for (const [code, message] of failures) {
       return route.fulfill({ status: 502, json: { code, error: "Synthetic provider detail must not be shown" } });
     });
     await page.goto("/#/workspace-beta");
-    await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
+    await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
     await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({
       name: "biology.txt", mimeType: "text/plain", buffer: Buffer.from("Mitochondria produce most ATP in many eukaryotic cells."),
     });

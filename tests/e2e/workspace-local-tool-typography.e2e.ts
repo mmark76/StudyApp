@@ -72,6 +72,7 @@ async function localWorkspace(page: Page, model = false) {
   await page.route("**/api/local-model/ollama/models", route =>
     route.fulfill({ json: { models: model ? ["offline-model"] : [], webReady: false } }));
   await page.goto("/#/workspace-beta");
+  await page.locator(".workspace-beta-talk-provider").selectOption("ollama");
   if (model) await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
 }
 

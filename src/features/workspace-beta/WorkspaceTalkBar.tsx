@@ -43,7 +43,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   const [drafts, setDrafts] = useState<Partial<Record<StudyProvider, string>>>({});
   const drag = useRef<{ y: number; height: number } | null>(null);
   const webHelpRef = useRef<HTMLDetailsElement>(null);
-  const provider = talk?.provider;
+  const provider = talk?.providerSelected ? talk.provider : undefined;
   const draft = provider ? drafts[provider] ?? "" : command;
   const chatReady = talk?.chatReady;
   const webQueryTooLong = Boolean(talk?.web && talk.webReady && provider !== "chatgpt" && !isDirectApiProvider(provider) && draft.trim().length > 300);
@@ -80,7 +80,7 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (talk) {
-      if (!draft.trim() || !talk.model || talk.loading || talk.sourceBlocked || talk.pending || webQueryTooLong) return;
+      if (!provider || !draft.trim() || !talk.model || talk.loading || talk.sourceBlocked || talk.pending || webQueryTooLong) return;
       showAnswers?.();
       void talk.ask(draft.trim(), () => setDraft(""), () => restoreDraft(draft));
       return;
@@ -143,25 +143,27 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
                 event.preventDefault();
                 event.currentTarget.form?.requestSubmit();
               }}
-              placeholder={provider ? text(`Ask ${providerNames[provider]}`, `Ρώτησε: ${providerNames[provider]}`) : text("Type a StudyApp command", "Γράψε μια εντολή StudyApp")}
+              placeholder={talk ? text("Ask StudyApp AI…", "Ρώτησε το StudyApp AI…") : text("Type a StudyApp command", "Γράψε μια εντολή StudyApp")}
               required
               rows={1}
               value={draft}
             />
-            {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} aria-description={isDirectApiProvider(provider) ? betaDescription : undefined} value={provider} onChange={(event) => {
+            {talk && <select className="workspace-beta-talk-provider" aria-label={text("AI provider", "Πάροχος AI")} aria-description={isDirectApiProvider(provider) ? betaDescription : undefined} value={provider ?? ""} onChange={(event) => {
               const next = event.currentTarget.value;
               if (next === "ollama" || next === "chatgpt" || isDirectApiProvider(next) || next === "lm-studio") {
+                if (!provider && command) { setDrafts(current => ({ ...current, [next]: command })); setCommand(""); }
                 talk.select(next);
                 showAnswers?.();
               }
             }}>
+              <option value="" disabled>{text("Choose AI provider", "Επίλεξε πάροχο AI")}</option>
               <option value="ollama">Ollama</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
               {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]} · BETA</option>)}
               <option value="lm-studio">LM Studio</option>
             </select>}
-            <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : text("Run command", "Εκτέλεση εντολής")}
-              disabled={Boolean(talk && (!draft.trim() || !talk.model || talk.pending || talk.loading || talk.sourceBlocked || webQueryTooLong))} type="submit">
+            <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : talk ? text("Send message", "Αποστολή μηνύματος") : text("Run command", "Εκτέλεση εντολής")}
+              disabled={Boolean(talk && (!provider || !draft.trim() || !talk.model || talk.pending || talk.loading || talk.sourceBlocked || webQueryTooLong))} type="submit">
               <svg aria-hidden="true" fill="none" height={talk ? 24 : 16} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={talk ? 2 : 1.8} viewBox="0 0 24 24" width={talk ? 24 : 16}>
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
@@ -170,20 +172,20 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
           </div>
           {talk && <div className="studyapp-talk-models">
             <label>{text("Model", "Μοντέλο")}
-              <select aria-label={text("Model", "Μοντέλο")} value={talk.model} disabled={Boolean(talk.pending || talk.loading)} onChange={(event) => talk.setModel(event.currentTarget.value)}>
+              <select aria-label={text("Model", "Μοντέλο")} value={talk.model} disabled={Boolean(!provider || talk.pending || talk.loading)} onChange={(event) => talk.setModel(event.currentTarget.value)}>
                 <option value="">{talk.loading ? text("Loading…", "Φόρτωση…") : text("Choose model", "Επίλεξε μοντέλο")}</option>
                 {talk.models.map((model) => <option key={model.slug} value={model.slug}>{model.displayName}</option>)}
               </select>
             </label>
-            <button className="button secondary" type="button" disabled={Boolean(talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
+            <button className="button secondary" type="button" disabled={Boolean(!provider || talk.loading || talk.pending)} onClick={talk.refreshModels}>{text("Refresh models", "Ανανέωση μοντέλων")}</button>
             {provider === "ollama" && onAddOllamaModel && <button className="button secondary" type="button" aria-controls="studyapp-header-ollama" onClick={onAddOllamaModel}>{text("Add Model", "Προσθήκη μοντέλου")}</button>}
-            {provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={talk.webDisconnected ? text("Connect Web search in Connections.", "Σύνδεσε την αναζήτηση ιστού στις Συνδέσεις.") : !talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
+            {provider && provider !== "chatgpt" && !isDirectApiProvider(provider) && <label className="studyapp-talk-web-toggle" title={talk.webDisconnected ? text("Connect Web search in Connections.", "Σύνδεσε την αναζήτηση ιστού στις Συνδέσεις.") : !talk.webReady ? text(`Configure your ${webSearchProviderNames[talk.webProvider]} web-search key in Connections.`, `Ρύθμισε το κλειδί αναζήτησης ${webSearchProviderNames[talk.webProvider]} στις Συνδέσεις.`) : undefined}>
               <input type="checkbox" aria-description={betaDescription} aria-describedby={!talk.webReady ? "studyapp-web-key-required" : undefined}
                 disabled={!talk.webReady || Boolean(talk.pending)} checked={talk.web && talk.webReady}
                 onChange={(event) => talk.setWeb(event.currentTarget.checked)} />
               {text("Search web", "Αναζήτηση στον ιστό")}<FeatureBetaBadge />
             </label>}
-            {provider !== "chatgpt" && !isDirectApiProvider(provider) && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
+            {provider && provider !== "chatgpt" && !isDirectApiProvider(provider) && (talk.web || !talk.webReady) && <details className="studyapp-talk-web-information" ref={webHelpRef} onKeyDown={(event) => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
               event.preventDefault();
               event.stopPropagation();
@@ -209,15 +211,15 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
               talk.cancel();
             }}>{text("Cancel request", "Ακύρωση αιτήματος")}</button>}
           </div>}
-          {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && !talk.webReady && <small id="studyapp-web-key-required" hidden>
+          {talk && provider && provider !== "chatgpt" && !isDirectApiProvider(provider) && !talk.webReady && <small id="studyapp-web-key-required" hidden>
             {talk.webDisconnected ? text("Connect again in Connections → Web search.", "Συνδέσου ξανά στις Συνδέσεις → Αναζήτηση στον ιστό.") : text(`Search web requires ${talk.webProvider === "ollama" || talk.webProvider === "exa" ? "an" : "a"} ${webSearchProviderNames[talk.webProvider]} API key. Configure it in Connections → Web search.`, `Η αναζήτηση στον ιστό απαιτεί κλειδί API ${webSearchProviderNames[talk.webProvider]}. Ρύθμισέ το στις Συνδέσεις → Αναζήτηση στον ιστό.`)}
           </small>}
-          {talk && provider !== "chatgpt" && !isDirectApiProvider(provider) && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
+          {talk && provider && provider !== "chatgpt" && !isDirectApiProvider(provider) && talk.web && talk.webReady && (webQueryTooLong || (!talk.model && !talk.loading)) && <small className="studyapp-talk-web-key-hint studyapp-talk-web-help">
             {webQueryTooLong && <strong role="alert">{text("Shorten your search query to 300 characters.", "Μείωσε το ερώτημα αναζήτησης στους 300 χαρακτήρες.")}</strong>}
             {!talk.model && !talk.loading && <strong> {text("Choose a local model before searching.", "Επίλεξε τοπικό μοντέλο πριν την αναζήτηση.")}</strong>}
           </small>}
           <p className={`workspace-beta-talk-label workspace-beta-talk-hint${talk?.model ? " studyapp-talk-hint-model-ready" : ""}`} id="workspace-talk-hint">
-            {talk ? (talk.model ? text("Enter sends the message.", "Το Enter στέλνει το μήνυμα.") : text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.")) : text(
+            {talk ? (!provider ? text("Choose an AI provider first.", "Επίλεξε πρώτα πάροχο AI.") : talk.model ? text("Enter sends the message.", "Το Enter στέλνει το μήνυμα.") : text("Choose a model to send a message.", "Επίλεξε μοντέλο για να στείλεις μήνυμα.")) : text(
               "Local commands: Open the Library, Show my progress, Open flashcards, Open review, Open quiz, Add material.",
               "Τοπικές εντολές: Άνοιξε τη Βιβλιοθήκη, Δείξε την πρόοδό μου, Άνοιξε τις κάρτες, Άνοιξε την επανάληψη, Άνοιξε το κουίζ, Πρόσθεσε υλικό.",
             )}

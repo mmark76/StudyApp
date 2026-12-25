@@ -107,6 +107,7 @@ test("Local Ollama Roadmap generates only locally and can become an editable man
     return route.fulfill({ json: { answer: JSON.stringify(result) } });
   });
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("offline-model");
   await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(file);
   const roadmap = await openRoadmaps(page);

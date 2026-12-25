@@ -18,6 +18,7 @@ import { WorkspaceUnderConsideration } from "./WorkspaceUnderConsideration";
 import { pluginEnabled, savePluginEnabled, type OptionalPlugin, pluginPreferenceKey } from "./pluginPreferences";
 import { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
+import { useMoodleConnector } from "./WorkspaceCloudImports";
 import { WorkspaceAiQuiz } from "./WorkspaceAiQuiz";
 import { WorkspaceThemeToggle } from "./WorkspaceThemeToggle";
 import { WorkspaceMenuIcon, type WorkspaceMenuIconName } from "./WorkspaceMenuIcon";
@@ -176,6 +177,7 @@ export function WorkspaceBetaPage() {
   const [stopState, setStopState] = useState<"idle" | "stopping" | "off" | "error">("idle");
   const serverConfirmed = localEdition && chatGptPlanConnection != null && stopState !== "off" && stopState !== "stopping";
   const providerStatus = useLocalProviderStatus(serverConfirmed);
+  const moodle = useMoodleConnector(serverConfirmed);
   const [writerEnabled, setWriterEnabled] = useState(() => pluginEnabled("writer"));
   const [pdfEnabled, setPdfEnabled] = useState(() => pluginEnabled("pdf-split"));
   function togglePlugin(id: OptionalPlugin, enabled: boolean) {
@@ -695,8 +697,8 @@ export function WorkspaceBetaPage() {
 
   function renderPhaseOne() {
     const selectedTool = workspaceTools.find((tool) => tool.id === workspaceView) ?? null;
-    const aiProps = { file: toolSource, provider: talk.provider, model: talk.model,
-      connected: isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured) : Boolean(localChatReady), connectionId: chatGptPlanConnection?.connectionId };
+    const aiProps = { file: toolSource, provider: talk.provider, model: talk.providerSelected ? talk.model : "",
+      connected: talk.providerSelected && (isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured) : Boolean(localChatReady)), connectionId: chatGptPlanConnection?.connectionId };
     const usesStudySource = selectedTool && ["learning-goals", "summary", "key-points", "important-terms", "quiz", "flashcards"].includes(selectedTool.id);
     const phaseOneWeights = getPhaseOnePanelWeights();
     const dividerWidth = `${phaseOneDividerWidth}px`;
@@ -789,7 +791,7 @@ export function WorkspaceBetaPage() {
             StudyApp
           </strong>
           {localEdition && windowsFeatures && <LocalUpdateNotice metadata={latestReleaseMetadata} onOpenSettings={(target) => openInfoModal("/appearance", target)} />}
-          <WorkspaceLocalHeaderControls selectedProvider={talk.provider} ollamaAddModelRequest={ollamaAddModelRequest} onOllamaModelsAdded={() => { if (talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} webDisconnected={talk.webDisconnected} onWebConnectionChange={talk.changeWebConnection} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
+          <WorkspaceLocalHeaderControls moodle={moodle} selectedProvider={talk.providerSelected ? talk.provider : undefined} ollamaAddModelRequest={ollamaAddModelRequest} onOllamaModelsAdded={() => { if (talk.providerSelected && talk.provider === "ollama") talk.refreshModels(); }} windowsFeatures={windowsFeatures} directApiSupported={directApiSupported} apiConfiguration={talk.apiConfiguration} apiSettings={directApiSupported ? (provider, onVerified) => <OpenAiApiSettings provider={provider} configured={talk.apiConfiguration[provider]} onStatus={configured => talk.setApiConfigured(provider, configured)} onModels={models => talk.setApiModels(provider, models)} onVerified={onVerified} /> : undefined} connection={localConnection} localEdition={localEdition} providerStatus={providerStatus} webKeyConfigured={talk.webKeyConfigured} webProvider={talk.webProvider} onWebProvider={talk.selectWebProvider} webSearchPending={Boolean(talk.pending)} webDisconnected={talk.webDisconnected} onWebConnectionChange={talk.changeWebConnection} onWebKeyStatus={talk.updateWebReady} stopState={stopState} setStopState={setStopState} onOpenChat={localChatReady ? openLocalChat : undefined} onRemoved={(unconfirmed) => {
             if (workspaceView === "local") afterLocalDisconnect(unconfirmed);
           }} />
           {localEdition && <div className="workspace-beta-header-tool-actions">
@@ -857,7 +859,7 @@ export function WorkspaceBetaPage() {
               {sourcesPanelExpanded && <div className={`workspace-beta-sources-body workspace-beta-left-work${localEdition ? " workspace-beta-left-split" : ""}`} id="workspace-beta-sources-content">
                 <div className="workspace-beta-source-material">
                 {localEdition
-                  ? <WorkspaceLocalStudyTools talk={talk} status=""
+                  ? <WorkspaceLocalStudyTools moodle={moodle} talk={talk} status=""
                       source={toolSource} onSourceChange={setToolSource} />
                   : <section className="studyapp-left-tools" aria-label="Tools">
                     {toolsMenu}
@@ -872,7 +874,7 @@ export function WorkspaceBetaPage() {
                 {!localEdition && <button className="workspace-beta-nav-link workspace-beta-ai-options-trigger" ref={aiOptionsTriggerRef}
                   type="button" onClick={openAiOptions}>{text("AI options", "Επιλογές AI")}</button>}
                 </div>
-                {localEdition && <section className="workspace-beta-left-priorities" aria-labelledby="workspace-timeline-title"><WorkspacePriorities localLayout /></section>}
+                {localEdition && <section className="workspace-beta-left-priorities" aria-labelledby="workspace-timeline-title"><WorkspacePriorities localLayout moodle={moodle} /></section>}
               </div>}
             </section>
             {renderPhaseOneDivider(0, "Resize Sources and Workspace", "Αλλαγή πλάτους Πηγών και Χώρου εργασίας")}
@@ -992,8 +994,8 @@ export function WorkspaceBetaPage() {
                   {workspaceView === "quiz" && <WorkspaceAiQuiz {...aiProps} openQuiz={openManualTool} />}
                   {workspaceView === "flashcards" && (toolSource
                     ? <WorkspaceAiFlashcards key={talk.provider + ":" + chatGptPlanConnection?.connectionId} file={toolSource}
-                        provider={talk.provider} model={talk.model || undefined} connectionId={chatGptPlanConnection?.connectionId}
-                        ready={talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model)}
+                        provider={talk.provider} model={talk.providerSelected ? talk.model || undefined : undefined} connectionId={chatGptPlanConnection?.connectionId}
+                        ready={talk.providerSelected && (talk.provider === "chatgpt" ? talk.chatReady : isDirectApiProvider(talk.provider) ? Boolean(talk.apiConfigured && talk.model) : talk.provider === "ollama" && Boolean(talk.model))}
                         openFlashcards={openManualTool} />
                     : <p>{text("Choose one source file on the left to create flashcards.", "Επίλεξε ένα αρχείο πηγής αριστερά για να δημιουργήσεις κάρτες.")}</p>)}
                   </section>}</div>}

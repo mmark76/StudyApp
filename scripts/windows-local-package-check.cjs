@@ -7,7 +7,7 @@ const { tmpdir } = require("node:os");
 const pack = resolve(__dirname, "prepare-studyapp-local-package.mjs");
 const companionFiles = [
   "README.md", "browser_session.py", "chat_history.py", "study_outputs.py", "credential_vault.py", "desktop_platform.py", "openai_connection.py", "openai_direct.py", "claude_direct.py", "gemini_direct.py", "compatible_cloud_direct.py", "compatible_cloud_vault.py", "runpod_direct.py",
-  "requirements-chatgpt-plan.txt", "server.py", "writer_plugin.py", "local_update.py", "legacy_cleanup.py",
+  "requirements-chatgpt-plan.txt", "server.py", "study_imports.py", "writer_plugin.py", "local_update.py", "legacy_cleanup.py",
   "launch_managed.py", "start_launcher.py", "easy_start.py", "local_model.py", "local_stream.py", "studyapp_ollama.py", "managed_ollama.py", "studyapp_lm_study.py",
   "install-studyapp-local-launcher.ps1", "setup-chatgpt-connection.ps1",
   "stop-studyapp-local.ps1", "stop-verified-studyapp-local.ps1",

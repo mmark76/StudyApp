@@ -79,6 +79,7 @@ async function ask(page: Page, text: string) {
 test("ordinary local conversations save only after opt-in, reopen and resume explicitly", async ({ page }) => {
   const fixture = await installHistoryFixture(page, false);
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("local-model");
   await ask(page, "Before opt in");
   await expect(page.getByText("Answer to Before opt in", { exact: true })).toBeVisible();
@@ -99,6 +100,7 @@ test("ordinary local conversations save only after opt-in, reopen and resume exp
   await expect.poll(() => fixture.appended.length).toBe(1);
   expect(fixture.appended[0]).toMatchObject({ provider: "ollama", question: "Saved question", answer: "Answer to Saved question" });
   await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
   await expect(page.getByText("Saved question", { exact: true })).toBeVisible();
   await expect(page.getByText("Before opt in", { exact: true })).toHaveCount(0);
   await page.getByLabel("Model", { exact: true }).selectOption("local-model");
@@ -141,6 +143,7 @@ test("ordinary local conversations save only after opt-in, reopen and resume exp
   await expect(settings.getByText("Saved chat history deleted.")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.reload();
+  await page.getByLabel("AI provider").selectOption("ollama");
   await expect(page.getByText("Saved question", { exact: true })).toHaveCount(0);
 });
 

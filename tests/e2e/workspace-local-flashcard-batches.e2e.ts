@@ -7,6 +7,7 @@ const quote = (page: number) => `Synthetic source page ${page} covers a distinct
 async function openFlashcards(page: Page, count = 11) {
   await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["fixture"], webReady: false } }));
   await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("fixture");
   const pdf = await PDFDocument.create();
   for (let i = 1; i <= count; i++) pdf.addPage().drawText(quote(i));

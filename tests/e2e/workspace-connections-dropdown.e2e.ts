@@ -27,7 +27,7 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     await expect(trigger).toHaveAccessibleName("Connections · Server: On");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(header.getByRole("button", { name: "Local Server · On" })).toHaveCount(0);
-    await expect(header.locator(".studyapp-header-pill:visible")).toHaveCount(1);
+    await expect(header.locator(".studyapp-connections-trigger:visible")).toHaveCount(1);
     await expect(header.getByRole("button", { name: "AI options", exact: true })).toBeVisible();
     await expect(header.getByRole("button", { name: "Plugins", exact: true })).toBeVisible();
     await expect(header.getByRole("link", { name: /^Download for Windows/ })).toBeVisible();
@@ -67,6 +67,7 @@ for (const viewport of [{ width: 1917, height: 1077 }, { width: 390, height: 844
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
 
+    await page.getByLabel("AI provider").selectOption("ollama");
     const talk = page.locator(".workspace-beta-talk-bar");
     const checkbox = talk.getByRole("checkbox", { name: "Search web" });
     await expect(talk.locator(".studyapp-talk-web-toggle .studyapp-feature-beta")).toHaveText("BETA");

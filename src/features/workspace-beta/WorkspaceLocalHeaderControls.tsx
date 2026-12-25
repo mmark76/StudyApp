@@ -6,11 +6,13 @@ import { LocalChatGptConnectionControls } from "../assistant/LocalChatGptConnect
 import type { useLocalChatGptConnection } from "../assistant/useLocalChatGptConnection";
 import { WorkspaceOllamaRunner } from "./WorkspaceOllamaRunner";
 import { WorkspaceWebSearchKey } from "./WorkspaceWebSearchKey";
+import { MoodleConnectionPanel, type MoodleConnector } from "./WorkspaceCloudImports";
 import type { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { type LocalRunner, type WebSearchProvider, webSearchProviders, webSearchProviderNames, stopStudyAppLocal, configureStudyAppStart, managedOllamaAction, directApiProviders, directApiProviderNames, type DirectApiProvider } from "../../infrastructure/local-companion/localCompanionClient";
 
 interface Props {
   localEdition: boolean;
+  moodle?: MoodleConnector;
   selectedProvider?: string;
   onOllamaModelsAdded?: () => void;
   ollamaAddModelRequest?: number;
@@ -33,10 +35,10 @@ interface Props {
   setStopState: (value: "idle" | "stopping" | "off" | "error") => void;
 }
 
-type HeaderMenu = "local" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
+type HeaderMenu = "local" | "moodle" | "chat" | "web-search" | DirectApiProvider | LocalRunner;
 const studyAppPluginUrl = "https://chatgpt.com/plugins/plugin_a02e3160cf748191933b2334c30ed1d9?search=studyapp";
 
-export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, webDisconnected, onWebConnectionChange, onWebKeyStatus, stopState, setStopState }: Props) {
+export function WorkspaceLocalHeaderControls({ localEdition, moodle, selectedProvider, onOllamaModelsAdded, ollamaAddModelRequest = 0, windowsFeatures = true, directApiSupported = false, apiConfiguration, apiSettings, connection, onRemoved, onOpenChat, providerStatus, webKeyConfigured, webProvider, onWebProvider, webSearchPending, webDisconnected, onWebConnectionChange, onWebKeyStatus, stopState, setStopState }: Props) {
   const { text } = useLanguage();
   const betaDescription = useFeatureBetaDescription();
   const { status, busy, refresh } = connection;
@@ -79,6 +81,19 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
     setOpen("ollama");
     setExpanded(true);
   }, [ollamaAddModelRequest]);
+
+  // On narrow screens the compact list is deliberately scrollable. When a
+  // disclosure opens, align its row near the top of that list only, so the
+  // first controls are immediately reachable without moving the whole page.
+  useEffect(() => {
+    if (!expanded || !open || !window.matchMedia("(max-width: 640px)").matches) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = root.current?.querySelector<HTMLElement>(".studyapp-connections-panel");
+      const row = root.current?.querySelector<HTMLElement>(`#studyapp-header-${open}`)?.parentElement;
+      if (panel && row) panel.scrollTop += row.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, open]);
 
   function showConnection(key: HeaderMenu) {
     trigger.current?.focus();
@@ -144,7 +159,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
   }
 
   function disclosure(key: HeaderMenu, label: string, state: string, active: boolean, content: ReactNode) {
-    const beta = key === "web-search" || directApiProviders.some(api => api === key);
+    const beta = key === "moodle" || key === "web-search" || directApiProviders.some(api => api === key);
     const cost: ConnectionCost | undefined = key === "web-search" ? webSearchCosts[webProvider]
       : key === "ollama" || key === "lm-studio" ? "local"
       : key === "chat" ? "plan-dependent"
@@ -227,6 +242,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
     {providerStartNeeded && !(expanded && open === selectedLocal) && (selectedLocal === "ollama" && windowsFeatures
       ? <button className="studyapp-header-pill studyapp-header-quick-start" type="button" disabled={quickBusy} onClick={() => void quickStartOllama()}>{quickBusy ? text("Starting Ollama…", "Εκκίνηση Ollama…") : text("Start Ollama", "Εκκίνηση Ollama")}</button>
       : <button className="studyapp-header-pill studyapp-header-quick-start" type="button" onClick={() => showConnection(selectedLocal === "ollama" ? "ollama" : "lm-studio")}>{selectedLocal === "ollama" ? text("Ollama start help", "Βοήθεια εκκίνησης Ollama") : text("LM Studio start help", "Βοήθεια εκκίνησης LM Studio")}</button>)}
+    {localEdition && serverOnline && moodle && !moodle.session && <button className="studyapp-header-pill studyapp-moodle-promo" type="button" onClick={() => showConnection("moodle")}>{text("Connect to Moodle", "Σύνδεση στο Moodle")}</button>}
     <button className="studyapp-header-pill studyapp-connections-trigger" type="button" ref={trigger}
       aria-expanded={expanded} aria-controls="studyapp-connections-panel"
       aria-label={`${connectionLabel} · ${compactStatus}`} title={`${connectionLabel} · ${compactStatus}`}
@@ -262,6 +278,7 @@ export function WorkspaceLocalHeaderControls({ localEdition, selectedProvider, o
         : text("Disconnect ChatGPT before stopping the server.", "Αποσύνδεσε το ChatGPT πριν σταματήσεις τον server.")}</p>}
       {stopState === "error" && <p role="alert">{text("The stop could not be confirmed.", "Η διακοπή δεν επιβεβαιώθηκε.")}</p>}
     </>)}
+    {localEdition && moodle && disclosure("moodle", "Moodle", serverOnline ? (moodle.session ? text("Connected", "Συνδεδεμένο") : text("Disconnected", "Αποσυνδεδεμένο")) : text("Unavailable", "Μη διαθέσιμο"), Boolean(serverOnline && moodle.session), <MoodleConnectionPanel moodle={moodle} />)}
     {localEdition && providerDisclosure("ollama", "Ollama")}
     {localEdition && providerDisclosure("lm-studio", "LM Studio")}
     {disclosure("chat", chatLabel, chatState, ready, <>

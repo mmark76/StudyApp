@@ -3119,3 +3119,38 @@ body:has(.workspace-panel-embed-shell),
 }
 
 .workspace-beta-calendar-agenda time { color: var(--slate-600); }
+
+/* Import dialogs and Moodle sync actions share the compact calendar surface. */
+.workspace-beta-import-dialog { inline-size: min(36rem, calc(100% - 1rem)); overflow-wrap: anywhere; }
+.workspace-beta-import-dialog :is(form, label), .workspace-beta-moodle-form, .workspace-beta-moodle-form label {
+  display: grid;
+  gap: .4rem;
+  min-inline-size: 0;
+}
+.workspace-beta-import-dialog :is(input, select), .workspace-beta-moodle-form input {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  inline-size: 100%;
+}
+.workspace-beta-import-dialog button, .workspace-beta-calendar-sync button {
+  inline-size: auto;
+  min-block-size: 2rem;
+  block-size: auto;
+  padding: .35rem .65rem;
+  border: 1px solid var(--slate-300);
+}
+.workspace-beta-calendar-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  margin-block: .5rem;
+}
+.workspace-beta-import-dialog .workspace-beta-calendar-agenda li { flex-wrap: wrap; }
+
+.workspace-beta-header .studyapp-header-pill.studyapp-moodle-promo {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.workspace-beta-header .studyapp-header-pill.studyapp-moodle-promo:hover { background: color-mix(in srgb, currentColor 12%, transparent); }

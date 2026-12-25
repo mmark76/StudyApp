@@ -15,10 +15,16 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/#/workspace-beta");
 });
 
-test("the Local Talk Bar opens with Ollama and model controls centered below it", async ({ page }) => {
+test("the Local Talk Bar starts neutral and model controls follow explicit provider choice", async ({ page }) => {
   const provider = page.getByLabel("AI provider");
-  await expect(provider).toHaveValue("ollama");
-  await expect(provider.locator("option")).toHaveCount(14);
+  await expect(provider).toHaveValue("");
+  await expect(provider.locator("option")).toHaveCount(15);
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Ask StudyApp AI…");
+  await expect(page.getByLabel("Model", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Talk Bar" }).fill("hi");
+  await provider.selectOption("ollama");
+  await expect(page.getByRole("textbox", { name: "Talk Bar" })).toHaveValue("hi");
   for (const id of ["openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api", "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api", "runpod-api"]) await expect(provider.locator('option[value="' + id + '"]')).toBeDisabled();
   const input = page.getByRole("textbox", { name: "Talk Bar" });
   const model = page.getByLabel("Model", { exact: true });
@@ -100,9 +106,10 @@ test("Local Talk Bar reads PDF, Word, PowerPoint, TXT and Markdown as text sourc
     { name: "source.txt", mimeType: "text/plain", buffer: Buffer.from("Plain text source") },
     { name: "source.md", mimeType: "text/markdown", buffer: Buffer.from("# Markdown source") },
   ];
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
   const tools = page.locator(".studyapp-left-tools");
-  await expect(tools.getByRole("button", { name: "Choose files" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Import from this device" })).toBeVisible();
   await tools.locator('input[type="file"]').setInputFiles(files);
   await page.route("**/api/local-model/ollama/stream", async (route) => {
     const body = route.request().postDataJSON();
@@ -134,6 +141,7 @@ test("Local Talk Bar rejects unsupported attachments", async ({ page }) => {
 });
 
 test("Local Talk Bar retrieves a relevant text excerpt via embeddings", async ({ page }) => {
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByLabel("Model", { exact: true }).selectOption("test-ollama");
   await page.locator('.studyapp-left-tools input[type="file"]').setInputFiles({
     name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("The synthetic concept is retrieval."),

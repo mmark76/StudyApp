@@ -5,11 +5,13 @@ import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/loc
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
 import { MAX_STUDY_PDF_BYTES, MAX_STUDY_PDFS, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
+import { WorkspaceImportDialog, type MoodleConnector } from "./WorkspaceCloudImports";
 
-export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange }: { talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
+export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange, moodle }: { moodle?: MoodleConnector; talk: LocalStudyTalk; status: string; source: File | null; onSourceChange: (source: File | null) => void }) {
   const { text } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [sourceError, setSourceError] = useState("");
+  const [importKind, setImportKind] = useState<"cloud" | "moodle" | null>(null);
   function chooseToolSource(files: File[]) {
     const file = files.length === 1 && isLocalStudyFileName(files[0].name) &&
       files[0].size <= MAX_STUDY_PDF_BYTES ? files[0] : null;
@@ -17,6 +19,10 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
     setSourceError(!file && files.length
       ? text("AI tools use one supported file, up to 50 MB.", "Τα εργαλεία AI χρησιμοποιούν ένα υποστηριζόμενο αρχείο έως 50 MB.")
       : "");
+  }
+  function chooseImported(file: File) {
+    if (talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider)) talk.chooseFiles([file]);
+    chooseToolSource([file]);
   }
   return <section className="studyapp-left-tools" aria-label={text("Source files", "Αρχεία πηγής")}>
     <input ref={fileInput} hidden aria-label={text("Select source file", "Επιλογή αρχείου πηγής")}
@@ -28,7 +34,11 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
         chooseToolSource(files);
       }} />
     <fieldset className="studyapp-talk-sources" disabled={Boolean(talk.pending)} aria-label={text("Sources and material", "Πηγές και υλικό")}>
-      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Choose files", "Επιλογή αρχείων")}</button>
+      <button type="button" className="button secondary" onClick={() => fileInput.current?.click()}>{text("Import from this device", "Εισαγωγή από αυτή τη συσκευή")}</button>
+      {moodle && <>
+        <button type="button" className="button secondary" onClick={() => setImportKind("cloud")}>{text("Import from cloud", "Εισαγωγή από cloud")}</button>
+        <button type="button" className="button secondary" onClick={() => setImportKind("moodle")}>{text("Import from Moodle", "Εισαγωγή από Moodle")}</button>
+      </>}
       {(Boolean(talk.files.length) || Boolean(source) || talk.fileError) && <button type="button" className="button secondary" onClick={() => { talk.clearFiles(); chooseToolSource([]); }}>{text("Clear files", "Αφαίρεση αρχείων")}</button>}
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={source?.name ?? talk.files.map((file) => file.name).join(", ")}>
         {source?.name ?? talk.files.map((file) => file.name).join(", ")}
@@ -36,6 +46,7 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange 
       {talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider) && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
     {sourceError && (talk.provider === "chatgpt" || isDirectApiProvider(talk.provider) || !talk.fileError) && <p role="alert">{sourceError}</p>}
+    {importKind && moodle && <WorkspaceImportDialog kind={importKind} moodle={moodle} onImport={chooseImported} onClose={() => setImportKind(null)} />}
     {status && <p role="status">{status}</p>}
   </section>;
 }

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import type { MoodleConnector } from "./WorkspaceCloudImports";
 import { useLanguage } from "../../i18n/LanguageContext";
 
 export interface WorkspacePriority {
@@ -6,6 +7,8 @@ export interface WorkspacePriority {
   title: string;
   due: string;
   completed: boolean;
+  source?: "Moodle";
+  start?: number;
 }
 
 function currentMonth() {
@@ -13,7 +16,7 @@ function currentMonth() {
   return now.getFullYear() * 12 + now.getMonth();
 }
 
-export function WorkspacePriorityCalendar({ items, failed }: { items: WorkspacePriority[] | undefined; failed: boolean }) {
+export function WorkspacePriorityCalendar({ items, failed, moodle }: { items: WorkspacePriority[] | undefined; failed: boolean; moodle?: MoodleConnector }) {
   const { language, text } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -27,7 +30,7 @@ export function WorkspacePriorityCalendar({ items, failed }: { items: WorkspaceP
   const monthLabel = new Intl.DateTimeFormat(language, { month: "long", year: "numeric", timeZone: "UTC" });
   const weekdayLabel = new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" });
   const dateLabel = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
-  const scheduled = items?.filter((item) => item.due.startsWith(`${key}-`)) ?? [];
+  const scheduled = [...(items ?? []), ...(moodle?.events ?? [])].filter((item) => item.due.startsWith(`${key}-`)).sort((a,b) => a.due.localeCompare(b.due) || (a.start ?? 0) - (b.start ?? 0));
   const countByDate = new Map<string, number>();
   for (const { due } of scheduled) countByDate.set(due, (countByDate.get(due) ?? 0) + 1);
 
@@ -63,6 +66,11 @@ export function WorkspacePriorityCalendar({ items, failed }: { items: WorkspaceP
             ×
           </button>
         </header>
+        {moodle && <div className="workspace-beta-calendar-sync">
+          <button type="button" disabled={!moodle.session || moodle.calendarBusy || !moodle.online} onClick={moodle.syncCalendar}>{moodle.calendarBusy ? text("Syncing Moodle…", "Συγχρονισμός Moodle…") : text("Sync Moodle Calendar", "Συγχρονισμός ημερολογίου Moodle")}</button>
+          {!moodle.session ? <small>{text("Connect Moodle first.", "Συνδέστε πρώτα το Moodle.")}</small> : moodle.lastSync && <small>{text("Last synchronized", "Τελευταίος συγχρονισμός")}: {new Date(moodle.lastSync).toLocaleString(language)}</small>}
+          {moodle.calendarError && <p role="alert">{moodle.calendarError}</p>}
+        </div>}
         <div className="workspace-beta-calendar-month">
           <button aria-label={text("Previous month", "Προηγούμενος μήνας")} disabled={month === 0} onClick={() => setMonth((value) => value - 1)} type="button">‹</button>
           <h3 aria-live="polite" id={monthId}>{monthLabel.format(first)}</h3>
@@ -92,7 +100,7 @@ export function WorkspacePriorityCalendar({ items, failed }: { items: WorkspaceP
             {scheduled.map((item) => (
               <li key={item.id}>
                 <time dateTime={item.due}>{dateLabel.format(new Date(item.due))}</time>
-                <span>{item.title}{item.completed ? <small> · {text("Done", "Έγινε")}</small> : null}</span>
+                <span>{item.title}{item.source === "Moodle" && <small> · Moodle{item.start !== undefined && " · " + new Date(item.start * 1000).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}</small>}{item.completed ? <small> · {text("Done", "Έγινε")}</small> : null}</span>
               </li>
             ))}
           </ul>
