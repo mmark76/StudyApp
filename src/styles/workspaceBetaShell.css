@@ -2351,6 +2351,7 @@ body:has(.workspace-panel-embed-shell),
   text-decoration-thickness: 0.15em;
 }
 .workspace-beta-phase-one .workspace-beta-panel.is-collapsed > :not(.workspace-beta-panel-header),
+.workspace-beta-phase-one .workspace-beta-panel.is-collapsed > .workspace-beta-panel-header > .workspace-beta-static-title,
 .workspace-beta-phase-one .is-collapsed :is(.workspace-beta-source-heading > details, .workspace-beta-priorities-heading) {
   display: none;
 }
