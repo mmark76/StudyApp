@@ -5,6 +5,7 @@ import { askChatGptPlan, askDirectApi, directApiRequest, directApiProviders, dir
 import { useChatHistoryArchive } from "./useChatHistoryArchive";
 import { appendChatHistory, getChatHistorySettings } from "../../infrastructure/local-companion/localCompanionClient";
 import { recentTalkContext } from "./talkConversationContext";
+import { nonPdfBytes } from "./studyFileLimits";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
 import { asksAboutAttachments, MAX_STUDY_PDF_BYTES, prepareLocalPdfStudy,
   wantsStructuredStudy, type PdfIndexRef } from "./localStudyPdfs";
@@ -17,6 +18,7 @@ type Turn = {
   sources: LocalStudySource[];
   sampled: boolean;
   webWithoutLocalMatches?: boolean;
+  skippedPages?: number;
   structured: boolean;
   contextEligible: boolean;
   connectionId?: string;
@@ -238,8 +240,8 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
   function chooseFiles(selected: File[]) {
     if (!selected.length) return;
     if (selected.some((file) => !isLocalStudyFileName(file.name)) ||
-        selected.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-      setFileError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
+        nonPdfBytes(selected) > MAX_STUDY_PDF_BYTES) {
+      setFileError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files (non-PDF files 50 MB total).", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD (αρχεία εκτός PDF 50 MB συνολικά)."));
       return;
     }
     cache.current = null;
@@ -316,7 +318,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         turn = { question, answer: result.answer, sources: [], sampled: false, structured: false, contextEligible: false };
       } else {
         const selectedPdfs = !web && asksAboutAttachments(question) ? files.map((file) => file.name) : undefined;
-        const pdf = selectedPdfs ? { passages: [], overview: undefined } : await prepareLocalPdfStudy(
+        const pdf = selectedPdfs ? { passages: [], overview: undefined, skippedPages: 0 } : await prepareLocalPdfStudy(
           provider, files, question, controller.signal, cache, setStage,
         );
         controller.signal.throwIfAborted();
@@ -360,7 +362,7 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
           sources.push(...result.sources);
         }
         const result = { answer: answers.join("\n\n"), sources };
-        turn = { question, ...result, sampled: false,
+        turn = { question, ...result, sampled: false, skippedPages: pdf.skippedPages,
           webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;

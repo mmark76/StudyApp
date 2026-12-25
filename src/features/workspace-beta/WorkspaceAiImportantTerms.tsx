@@ -19,6 +19,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<{ title: string; terms: ImportantTermDraft[] } | null>(null);
   const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
+  const [skippedPages, setSkippedPages] = useState(0);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [rejectedItems, setRejectedItems] = useState(0);
@@ -54,11 +55,12 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
       controller.signal.throwIfAborted();
       const fileTitle = studyFileTitle(file);
       const report = (value: StudyMaterialProgress) => { if (active.current === controller) setProgress(value); };
-      const { passages, sections } = await prepareFullStudyMaterial(file, controller.signal, report);
+      const { passages, sections, skippedPages: skipped } = await prepareFullStudyMaterial(file, controller.signal, report);
       const batches = studyBatchCount(passages, 3);
+      setSkippedPages(skipped);
       if ((provider === "chatgpt" || directApi) && !window.confirm(text(
-        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create important terms? ${directApi ? "Charges may apply. " : ""}The original files and chat history are not sent.`,
-        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
+        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create important terms? ${directApi ? "Charges may apply. " : ""}${skipped ? skipped + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and chat history are not sent.`,
+        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skipped ? skipped + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
       ))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
@@ -102,7 +104,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
       <p>{text("Important terms source", "Πηγή σημαντικών όρων")}: {studyFileNames(file)}</p>
       <button type="button" className="button secondary" aria-description={betaDescription} disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create important terms with AI", "Δημιούργησε σημαντικούς όρους με AI")}<FeatureBetaBadge /></button>
-      <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
+      <p>{!supported ? text("Choose supported files; non-PDF files up to 50 MB total.", "Επίλεξε υποστηριζόμενα αρχεία· εκτός PDF έως 50 MB συνολικά.")
         : !ready ? text("Select a connected AI provider and model.", "Επίλεξε συνδεδεμένο πάροχο AI και μοντέλο.")
         : isLocalStudyProvider(provider) ? text("The local AI processes all readable text locally in batches.", "Το τοπικό AI επεξεργάζεται όλο το αναγνώσιμο κείμενο τοπικά σε ομάδες.")
         : text("The selected cloud AI receives all readable text in batches only after confirmation.", "Το επιλεγμένο AI στο cloud λαμβάνει όλο το αναγνώσιμο κείμενο σε ομάδες μόνο αφού επιβεβαιώσεις.")}</p>
@@ -122,6 +124,7 @@ export function WorkspaceAiImportantTerms({ file, provider, model, connected, co
     {saved && <p role="status">{text("Saved in a new practice chapter.", "Αποθηκεύτηκαν σε νέο κεφάλαιο εξάσκησης.")}{" "}
       <button type="button" className="button secondary" onClick={openImportantTerms}>{text("Open Important Terms", "Άνοιγμα σημαντικών όρων")}</button></p>}
     {draft && <>
+      {skippedPages > 0 && <p role="note">{text(`${skippedPages} PDF pages had no extractable text and were not analyzed. Use OCR to include text in scanned pages.`, `${skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν. Χρησιμοποίησε OCR για να συμπεριλάβεις κείμενο σαρωμένων σελίδων.`)}</p>}
       <h4>{text("Review draft important terms", "Έλεγχος πρόχειρων σημαντικών όρων")}</h4>
       <p>{text("All readable pages or sections were processed. Review the draft against the full source.", "Επεξεργάστηκαν όλες οι αναγνώσιμες σελίδες ή ενότητες. Έλεγξε το πρόχειρο με την πλήρη πηγή.")}</p>
       {rejectedItems > 0 && <p role="note">{text(`${rejectedItems} candidate items were omitted because their format or source evidence was invalid. All source batches were processed.`, `Παραλείφθηκαν ${rejectedItems} προτεινόμενα στοιχεία με μη έγκυρη μορφή ή τεκμηρίωση. Επεξεργάστηκαν όλες οι ομάδες πηγών.`)}</p>}

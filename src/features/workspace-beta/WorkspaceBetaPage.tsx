@@ -980,6 +980,9 @@ export function WorkspaceBetaPage() {
             : workspaceView === "material" && selectedMaterial ? <WorkspaceStudyMaterial material={selectedMaterial} />
             : workspaceView === "roadmap" ? <WorkspaceStudyRoadmap aiAvailable={localEdition} {...aiProps} visible onBack={closeTool} />
             : selectedTool ? <>
+              {usesStudySource && toolMode !== "manual" && <p className="workspace-beta-ai-text-note" role="note">{text(
+                "AI studies readable text only. Images and diagrams stay in the original PDF. Scanned text needs OCR; worked exercises are not generated.",
+                "Το AI μελετά μόνο αναγνώσιμο κείμενο. Εικόνες και διαγράμματα παραμένουν στο πρωτότυπο PDF. Το σαρωμένο κείμενο χρειάζεται OCR· δεν παράγονται λυμένες ασκήσεις.")}</p>}
               {usesStudySource && toolMode === null && <div className="workspace-beta-tool-modes" role="group" aria-label={text("Tool mode", "Τρόπος χρήσης εργαλείου")}>
                 <button className="button secondary" type="button" onClick={openManualTool}>{selectedTool.id === "flashcards" ? text("My flashcards", "Οι κάρτες μου") : text("Manual", "Χειροκίνητα")}</button>
                 <button className="button secondary" type="button" onClick={() => {

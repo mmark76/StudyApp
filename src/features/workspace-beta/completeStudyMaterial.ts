@@ -1,11 +1,11 @@
 import type { LocalDocumentFormat, LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 import { DEFAULT_SUMMARY_LIMITS, prepareCompleteSummary, type SummaryInput } from "../summary/fullDocumentSummary";
 import { isLocalStudyFileName } from "./localStudyFileExtraction";
-import { MAX_STUDY_PDF_BYTES } from "./studyFileLimits";
+import { MAX_STUDY_PDF_BYTES, nonPdfBytes } from "./studyFileLimits";
 
 export type StudyMaterialProgress = { phase: "extract" | "batch"; completed: number; total: number };
 export class IncompleteStudyMaterialError extends Error {}
-export type CompleteStudyMaterial = { passages: LocalPdfExcerpt[]; sections: number };
+export type CompleteStudyMaterial = { passages: LocalPdfExcerpt[]; sections: number; skippedPages: number };
 
 
 function formatOf(name: string): LocalDocumentFormat | undefined {
@@ -17,7 +17,7 @@ function formatOf(name: string): LocalDocumentFormat | undefined {
 
 export function supportedStudyFiles(files: readonly File[] | null): files is readonly File[] {
   return Boolean(files?.length && files.every(file => file.size > 0 && isLocalStudyFileName(file.name))
-    && files.reduce((total, file) => total + file.size, 0) <= MAX_STUDY_PDF_BYTES);
+    && nonPdfBytes(files) <= MAX_STUDY_PDF_BYTES);
 }
 
 export const studyFileNames = (files: readonly File[]) => files.map(file => file.name).join(", ");
@@ -36,14 +36,14 @@ export function studySummaryInputs(files: readonly File[]): SummaryInput[] {
 /** All readable sections of every selected file, preserving source identity and order. */
 export async function prepareFullStudyMaterial(source: File | readonly File[], signal: AbortSignal, progress: (value: StudyMaterialProgress) => void = () => undefined): Promise<CompleteStudyMaterial> {
   const files = source instanceof File ? [source] : source;
-  const limits = { ...DEFAULT_SUMMARY_LIMITS, maxFileBytes: MAX_STUDY_PDF_BYTES, maxJobBytes: MAX_STUDY_PDF_BYTES, maxChunkCharacters: 1000 };
+  const limits = { ...DEFAULT_SUMMARY_LIMITS, maxFileBytes: MAX_STUDY_PDF_BYTES, maxJobBytes: MAX_STUDY_PDF_BYTES, rangeReadPdfs: true, allowTextlessPdfPages: true, maxChunkCharacters: 1000 };
   const input = studySummaryInputs(files);
   progress({ phase: "extract", completed: 0, total: 0 });
   const result = await prepareCompleteSummary(input, value => { if (value.phase === "extract") progress({ phase: "extract", completed: value.completed, total: value.total }); }, limits, signal);
   signal.throwIfAborted();
   if (!result.complete) throw new IncompleteStudyMaterialError("Some source sections could not be read. Use OCR if needed; no partial draft was generated.");
   const formats = new Map(input.map((item, index) => [`S${index + 1}`, formatOf(files[index].name)]));
-  return { sections: result.coverage.length, passages: result.chunks.map(chunk => {
+  return { sections: result.coverage.filter(c => c.status === "readable").length, skippedPages: result.coverage.filter(c => c.status === "no-text").length, passages: result.chunks.map(chunk => {
     const format = formats.get(chunk.sourceId);
     return { title: chunk.documentTitle, page: chunk.page, text: chunk.text, ...(format ? { format } : {}) };
   }) };

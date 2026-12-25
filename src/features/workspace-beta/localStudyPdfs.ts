@@ -7,9 +7,9 @@ type PdfRunner = LocalRunner | "pdf-search" | "pdf-search-text";
 type VectorEntry = { chunk: LocalStudyChunk; vector: number[] };
 type PdfIndex = { files: readonly File[]; runner: PdfRunner; overview: boolean; chunks: LocalStudyChunk[]; model?: string; entries?: VectorEntry[] };
 export interface PdfIndexRef { current: PdfIndex | null }
-export interface PreparedPdfStudy { passages: LocalPdfExcerpt[]; overview?: "complete" | "sampled" }
+export interface PreparedPdfStudy { passages: LocalPdfExcerpt[]; overview?: "complete" | "sampled"; skippedPages?: number }
 export { MAX_STUDY_PDF_BYTES } from "./studyFileLimits";
-import { MAX_STUDY_PDF_BYTES } from "./studyFileLimits";
+import { MAX_STUDY_PDF_BYTES, nonPdfBytes } from "./studyFileLimits";
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
@@ -54,14 +54,14 @@ export async function prepareLocalPdfStudy(
   if ((runner === "pdf-search" || runner === "pdf-search-text") && files.some((file) => !/\.pdf$/i.test(file.name))) {
     throw new Error("Only selected PDF files can be used for PDF search.");
   }
-  if (files.reduce((total, file) => total + file.size, 0) > MAX_STUDY_PDF_BYTES) {
-    throw new Error("Choose files up to 50 MB total.");
+  if (nonPdfBytes(files) > MAX_STUDY_PDF_BYTES) {
+    throw new Error("Non-PDF files must be up to 50 MB total.");
   }
   const overview = runner !== "pdf-search" && runner !== "pdf-search-text" && wantsOverview(question);
   if (overview) {
     progress("read");
-    const { passages } = await prepareFullStudyMaterial(files, signal);
-    return { passages, overview: "complete" };
+    const { passages, skippedPages } = await prepareFullStudyMaterial(files, signal);
+    return { passages, overview: "complete", skippedPages };
   }
   if (cache.current?.files !== files || cache.current.runner !== runner || cache.current.overview !== overview) {
     progress("read");

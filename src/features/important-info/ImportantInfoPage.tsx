@@ -166,8 +166,8 @@ export function ImportantInfoPage() {
               <tr>
                 <td>{text("Tools · Choose study files", "Tools · Επιλογή αρχείων μελέτης")}</td>
                 <td>PDF · DOCX · PPTX · TXT · Markdown</td>
-                <td>{text("50 MB total per study job", "50 MB συνολικά ανά εργασία μελέτης")}</td>
-                <td>{text("Scanned PDFs need OCR before the text can be used.", "Τα σαρωμένα PDF χρειάζονται αναγνώριση κειμένου πριν χρησιμοποιηθούν.")}</td>
+                <td>{text("PDF: range-read · Other files: 50 MB total", "PDF: τμηματική ανάγνωση · Άλλα αρχεία: 50 MB συνολικά")}</td>
+                <td>{text("AI reads text only. Open the original PDF to see figures. Scans need OCR.", "Το AI διαβάζει μόνο κείμενο. Άνοιξε το πρωτότυπο PDF για σχήματα. Οι σαρώσεις χρειάζονται OCR.")}</td>
               </tr>
               <tr>
                 <td>{text("Learn & Practice import", "Εισαγωγή Μάθησης & Εξάσκησης")}</td>

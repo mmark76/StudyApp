@@ -36,7 +36,7 @@ export function WorkspaceSourceGuide() {
         <p>{text("A course may include any of these categories. Not all courses provide every type of material.", "Ένα μάθημα μπορεί να περιλαμβάνει οποιαδήποτε από αυτές τις κατηγορίες. Δεν διαθέτουν όλα τα μαθήματα κάθε είδος υλικού.")}</p>
         <ol>{categories.map(([en, el, descEn, descEl]) => <li key={en}><strong>{text(en, el)}</strong><p>{text(descEn, descEl)}</p></li>)}</ol>
         <p><strong>{text("Supported study file formats today:", "Υποστηριζόμενοι τύποι αρχείων μελέτης σήμερα:")}</strong> PDF, DOCX, PPTX, TXT, MD.</p>
-        <p>{text("Tools analyze readable text. Scanned pages may need OCR first; images, audio and video are not directly analyzed by the text tools. Convert other materials to a supported readable format.", "Τα εργαλεία αναλύουν αναγνώσιμο κείμενο. Οι σαρωμένες σελίδες μπορεί να χρειάζονται πρώτα OCR· εικόνες, ήχος και βίντεο δεν αναλύονται απευθείας από τα εργαλεία κειμένου. Μετέτρεψε τα άλλα υλικά σε υποστηριζόμενη αναγνώσιμη μορφή.")}</p>
+        <p>{text("Study tools analyze readable theory text only. Open the original PDF to see images and diagrams; scanned text needs OCR. Worked exercises and direct image/audio/video analysis are not supported in these tools. Convert other materials to a supported readable format.", "Τα εργαλεία μελέτης αναλύουν μόνο αναγνώσιμο θεωρητικό κείμενο. Άνοιξε το πρωτότυπο PDF για εικόνες και διαγράμματα· το σαρωμένο κείμενο χρειάζεται OCR. Η παραγωγή λυμένων ασκήσεων και η άμεση ανάλυση εικόνων, ήχου και βίντεο δεν υποστηρίζονται από αυτά τα εργαλεία. Μετέτρεψε τα άλλα υλικά σε υποστηριζόμενη αναγνώσιμη μορφή.")}</p>
       </div>
     </dialog>
   </>;

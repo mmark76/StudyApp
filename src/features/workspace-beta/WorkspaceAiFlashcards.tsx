@@ -72,9 +72,9 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
       const report = (next: FlashcardProgress) => { if (request.current === controller) setProgress(next); };
       const result = isLocalStudyProvider(provider)
         ? await generateLocalCompleteFlashcards(file, requestBatch, report, controller.signal)
-        : await generateLocalCompleteFlashcards(file, requestBatch, report, controller.signal, (passages, sections, batches) => window.confirm(text(
-          `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}The original file and chat history are not sent.`,
-          `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Το πρωτότυπο αρχείο και το ιστορικό δεν αποστέλλονται.`,
+        : await generateLocalCompleteFlashcards(file, requestBatch, report, controller.signal, (passages, sections, batches, skippedPages) => window.confirm(text(
+          `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}${skippedPages ? skippedPages + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and chat history are not sent.`,
+          `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skippedPages ? skippedPages + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
         )));
       if (request.current === controller) {
         if (result) setDraft(result);
@@ -153,6 +153,7 @@ export function WorkspaceAiFlashcards({ file, provider, ready, model, connection
     {message && <p role="status">{message}{" "}
       {!cancelled && <button className="button secondary" type="button" onClick={openFlashcards}>{text("Open Flashcards", "Άνοιγμα καρτών")}</button>}</p>}
     {draft && <>
+      {!!draft.coverage?.skippedPages && <p role="note">{text(`${draft.coverage.skippedPages} PDF pages had no extractable text and were not analyzed.`, `${draft.coverage.skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν.`)}</p>}
       <h4>{text("Review draft cards", "Έλεγχος πρόχειρων καρτών")}</h4>
       {draft.coverage && <p>{text(`Processed all ${draft.coverage.sections} readable pages or sections, ${draft.coverage.chunks} excerpts in ${draft.coverage.batches} batches. ${draft.cards.length} cards; ${draft.coverage.emptyBatches} batches returned no cards, ${draft.coverage.duplicates} duplicate questions omitted.`,
         `Επεξεργάστηκαν και οι ${draft.coverage.sections} αναγνώσιμες σελίδες ή ενότητες, ${draft.coverage.chunks} αποσπάσματα σε ${draft.coverage.batches} ομάδες. ${draft.cards.length} κάρτες· ${draft.coverage.emptyBatches} ομάδες δεν επέστρεψαν κάρτες, ${draft.coverage.duplicates} διπλές ερωτήσεις παραλείφθηκαν.`)}</p>}

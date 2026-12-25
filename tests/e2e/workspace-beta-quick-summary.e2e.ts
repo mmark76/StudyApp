@@ -206,65 +206,64 @@ test("AI summary is a single choice while generation is running and cancellation
   }
 });
 
-test("ChatGPT sends the original complete PDF exactly once after Agree, not extracted chunks", async ({ page }) => {
-  const calls: Record<string, unknown>[] = [];
-  let oldCalls = 0, localCalls = 0;
-  let invalidCitation = false;
+test("ChatGPT PDF summary sends only readable text; explicitly reports textless pages and never uploads the original", async ({ page }) => {
+  const calls: { phase: string; parts: { text: string; citation: string }[] }[] = [];
+  let originalCalls = 0, localCalls = 0, invalidCitation = false;
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   pdf.addPage().drawText("Synthetic first page", { x: 20, y: 700, size: 12, font });
-  // An image-only or blank page must not be rejected by local text extraction.
-  pdf.addPage();
-  const bytes = Buffer.from(await pdf.save());
-  await page.route("**/api/local-model/ollama/models", route =>
-    route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
-  await page.route("**/api/chatgpt-plan/models", route =>
-    route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
+  pdf.addPage(); // no extractable text
+  pdf.addPage().drawText("Synthetic last page", { x: 20, y: 700, size: 12, font });
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({ json: { models: ["offline-model"], webReady: false } }));
+  await page.route("**/api/chatgpt-plan/models", route => route.fulfill({ json: { models: [{ slug: "model-a", displayName: "Model A" }] } }));
   await page.route("**/api/chatgpt-plan/connection", route => route.fulfill({
     json: { connected: true, connectionState: "connected", planUsageAuthorized: true,
       scope: "current-windows-user", preparationRequired: false, connectionId: "pdf-test" },
   }));
-  await page.route("**/api/chatgpt-plan/summarize-parts", route => { oldCalls += 1; return route.abort(); });
-  await page.route("**/api/local-model/ollama/summarize-parts", route => { localCalls += 1; return route.abort(); });
-  await page.route("**/api/chatgpt-plan/summarize-pdf", route => {
-    calls.push(route.request().postDataJSON());
+  await page.route("**/api/chatgpt-plan/summarize-pdf", route => { originalCalls++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/summarize-parts", route => { localCalls++; return route.abort(); });
+  await page.route("**/api/chatgpt-plan/summarize-parts", route => {
+    const body = route.request().postDataJSON();
+    calls.push(body);
+    expect(body.confirmExternalRequest).toBe(true);
+    const citations = body.phase === "extract" ? body.parts[0].citation : "[S1, p. 1] [S1, p. 3]";
     return route.fulfill({ json: { answer: JSON.stringify({
-      summary: [{ text: "First page", pages: [1] }], mainPoints: [{ text: invalidCitation ? "Wrong" : "Evidence", pages: [invalidCitation ? 3 : 1] }],
+      summary: "Theory " + (invalidCitation ? "[S1, p. 2]" : citations), mainPoints: ["Evidence " + citations],
     }) } });
   });
   await page.goto("/#/workspace-beta");
-  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({ name: "synthetic.pdf", mimeType: "application/pdf", buffer: bytes });
+  await page.locator(".studyapp-left-tools input[type=file]").setInputFiles({ name: "synthetic.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("model-a");
   await openTools(page);
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Summary of Uploaded Material", exact: true });
-  await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(dialog.getByText(/AI studies readable text only/)).toBeVisible();
   const summary = dialog.getByRole("region", { name: "AI summary", exact: true });
-  const consent = summary.getByRole("group", { name: "Cloud PDF consent" });
-  await expect(consent).toContainText("AI processing is no longer local.");
+  page.once("dialog", async consent => {
+    expect(consent.message()).toContain("1 PDF pages have no extractable text");
+    expect(consent.message()).toContain("original files are not uploaded");
+    await consent.dismiss();
+  });
+  await dialog.getByRole("button", { name: "With AI", exact: true }).click();
+  await expect(summary.getByText("Cancelled. No source text was sent.")).toBeVisible();
   expect(calls).toHaveLength(0);
-  await consent.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(summary.getByText("Cancelled. No PDF was sent.")).toBeVisible();
-  expect(calls).toHaveLength(0);
+  page.once("dialog", consent => consent.accept());
   await summary.getByRole("button", { name: "Retry summary" }).click();
-  await consent.getByRole("button", { name: "Agree", exact: true }).click();
-  await expect(summary.getByText("First page [S1, p. 1]", { exact: true })).toBeVisible();
-  expect(calls).toHaveLength(1);
-  expect(calls[0]).toEqual({ confirmExternalRequest: true, filename: "synthetic.pdf", pdfBase64: bytes.toString("base64"),
-    pages: 2, language: "en", model: "model-a", connectionId: "pdf-test" });
-  expect(oldCalls).toBe(0);
+  await expect(summary.getByText("Theory [S1, p. 1] [S1, p. 3]", { exact: true })).toBeVisible();
+  await expect(summary.getByText(/1 PDF pages had no extractable text and were not analyzed/)).toBeVisible();
+  expect(calls.filter(c => c.phase === "extract").flatMap(c => c.parts.map(p => p.text))).toEqual(["Synthetic first page", "Synthetic last page"]);
+  expect(originalCalls).toBe(0);
   expect(localCalls).toBe(0);
   await summary.getByRole("button", { name: "Discard summary" }).click();
   await dialog.getByRole("button", { name: "Close tool" }).click();
   await page.getByRole("button", { name: "Summary of Uploaded Material", exact: true }).click();
   invalidCitation = true;
+  page.once("dialog", consent => consent.accept());
   await dialog.getByRole("button", { name: "With AI", exact: true }).click();
-  await consent.getByRole("button", { name: "Agree", exact: true }).click();
-  await expect(summary.getByRole("alert")).toContainText("invalid PDF page references");
+  await expect(summary.getByRole("alert")).toBeVisible();
   await expect(summary.getByRole("button", { name: "Save summary" })).toHaveCount(0);
-  expect(calls).toHaveLength(2);
-  expect(oldCalls).toBe(0);
+  expect(originalCalls).toBe(0);
 });
 
 // The production companion disk API is mocked in browser-only tests.

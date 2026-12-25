@@ -59,6 +59,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   const [manualTitle, setManualTitle] = useState("");
   const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
   const [draft, setDraft] = useState<Roadmap | null>(null);
+  const [skippedPages, setSkippedPages] = useState(0);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [writing, setWriting] = useState(false);
@@ -98,11 +99,12 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       controller.signal.throwIfAborted();
       const fileTitle = studyFileTitle(file);
       const report = (value: StudyMaterialProgress) => { if (active.current === controller) setProgress(value); };
-      const { passages, sections: count } = await prepareFullStudyMaterial(file, controller.signal, report);
+      const { passages, sections: count, skippedPages: skipped } = await prepareFullStudyMaterial(file, controller.signal, report);
       const batches = studyBatchCount(passages, 3);
+      setSkippedPages(skipped);
       if ((provider === "chatgpt" || directApi) && !window.confirm(text(
-        `Send ${passages.length} readable excerpts covering all ${count} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}The original file and images are not uploaded.`,
-        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${count} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Το πρωτότυπο αρχείο και οι εικόνες δεν αποστέλλονται.`,
+        `Send ${passages.length} readable excerpts covering all ${count} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}${skipped ? skipped + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and images are not uploaded.`,
+        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${count} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skipped ? skipped + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και οι εικόνες δεν αποστέλλονται.`,
       ))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
@@ -176,6 +178,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       <button className="button secondary" type="button" disabled={pending || writing}
         onClick={() => startManual()}>{text("Create manually", "Χειροκίνητη δημιουργία")}</button>
       {aiAvailable && <>
+      <p className="workspace-beta-ai-text-note" role="note">{text("AI studies readable text only. Images and diagrams stay in the original PDF. Scanned text needs OCR; worked exercises are not generated.", "Το AI μελετά μόνο αναγνώσιμο κείμενο. Εικόνες και διαγράμματα παραμένουν στο πρωτότυπο PDF. Το σαρωμένο κείμενο χρειάζεται OCR· δεν παράγονται λυμένες ασκήσεις.")}</p>
       <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {studyFileNames(file)}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
       <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || pending || writing}
@@ -185,6 +188,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       </>}
     </>}
     {mode === "ai" && <>
+      <p className="workspace-beta-ai-text-note" role="note">{text("AI studies readable text only. Images and diagrams stay in the original PDF. Scanned text needs OCR; worked exercises are not generated.", "Το AI μελετά μόνο αναγνώσιμο κείμενο. Εικόνες και διαγράμματα παραμένουν στο πρωτότυπο PDF. Το σαρωμένο κείμενο χρειάζεται OCR· δεν παράγονται λυμένες ασκήσεις.")}</p>
       <p>{file ? <>{text("Roadmap source", "Πηγή χάρτη")}: {studyFileNames(file)}</>
         : text("Choose a study file in Sources and Tools to create an AI roadmap.", "Επίλεξε αρχείο στις Πηγές και τα εργαλεία για χάρτη με AI.")}</p>
       {!pending && !draft && <button className="button secondary" type="button" aria-description={betaDescription} disabled={!ready || writing}
@@ -229,6 +233,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     {output.notice}
     {draft && <section aria-label={text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}>
       <h4>{text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}: {draft.title}</h4>
+      {skippedPages > 0 && <p role="note">{text(`${skippedPages} PDF pages had no extractable text and were not analyzed.`, `${skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν.`)}</p>}
       <RoadmapContents roadmap={draft} locations={file && file.length > 1 ? sourceLocations : undefined} />
       <button type="button" className="button primary" disabled={writing || !saved?.valid}
         onClick={() => void save(draft)}>{text("Save roadmap", "Αποθήκευση χάρτη")}</button>

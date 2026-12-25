@@ -1,10 +1,8 @@
-import { GlobalWorkerOptions, getDocument } from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { openPdfForText } from "../study-materials/pdfTextReader";
 import { validateStoredLocalStudyFile } from "../study-materials/localFilePolicy";
 import { isPdfStudyFile } from "../study-materials/localStudyFiles";
 import type { LocalStudyFile } from "../../shared/types/models";
 
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export const MAX_RAG_PDF_PAGES = 800;
 export const MAX_RAG_SELECTED_PDFS = 8;
@@ -107,7 +105,7 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
     if (validated.format !== "pdf" || !isPdfStudyFile(candidate)) {
       throw new Error("Only selected PDF files can be used.");
     }
-    const loadingTask = getDocument({ data: new Uint8Array(await candidate.data.arrayBuffer()) });
+    const loadingTask = await openPdfForText(candidate.data, options.signal);
     try {
       const document = await loadingTask.promise;
       if (document.numPages > (options.maxPages ?? MAX_RAG_PDF_PAGES)) {
@@ -117,6 +115,7 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
         options.signal?.throwIfAborted();
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
+        page.cleanup();
         const pageText = content.items.map((item) => "str" in item && typeof item.str === "string" ? item.str : "").join(" ");
         for (const text of splitPageIntoChunks(options.cleanPage?.(pageText) ?? pageText, options.chunkSize, options.overlap)) {
           if (options.maxChunks && chunks.length >= options.maxChunks) {

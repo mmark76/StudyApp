@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { LocalPdfExcerpt, LocalStudySource } from "../../infrastructure/local-companion/localCompanionClient";
 import { isLocalStudyFileName, LOCAL_STUDY_FILE_ACCEPT } from "./localStudyFileExtraction";
-import { MAX_STUDY_PDF_BYTES, prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
+import { prepareLocalPdfStudy, type PdfIndexRef } from "./localStudyPdfs";
 import { providerNames, type LocalStudyTalk } from "./useLocalStudyTalk";
 import { supportedStudyFiles, studyFileNames } from "./completeStudyMaterial";
+import { openLocalStudyFile } from "../study-materials/localFilePolicy";
 import { WorkspaceImportDialog, type MoodleConnector } from "./WorkspaceCloudImports";
 
 export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange, moodle }: { moodle?: MoodleConnector; talk: LocalStudyTalk; status: string; source: File[] | null; onSourceChange: (source: File[] | null) => void }) {
@@ -16,7 +17,7 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange,
   function chooseToolSource(files: File[]) {
     if (!files.length) { onSourceChange(null); setSourceError(""); return; }
     if (!supportedStudyFiles(files)) {
-      setSourceError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files, 50 MB total.", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD, 50 MB συνολικά."));
+      setSourceError(text("Choose readable PDF, DOCX, PPTX, TXT or MD files (non-PDF files 50 MB total).", "Επίλεξε αναγνώσιμα αρχεία PDF, DOCX, PPTX, TXT ή MD (αρχεία εκτός PDF 50 MB συνολικά)."));
       return;
     }
     onSourceChange(files);
@@ -42,6 +43,15 @@ export function WorkspaceLocalStudyTools({ talk, status, source, onSourceChange,
       {(source || talk.files.length > 0) && <span className="studyapp-talk-files" title={studyFileNames(source ?? talk.files)}>
         {studyFileNames(source ?? talk.files)}
       </span>}
+      {!!source?.some(file => /\.pdf$/iu.test(file.name)) && <details className="studyapp-original-pdfs">
+        <summary>{text("Open original PDFs", "Άνοιγμα πρωτότυπων PDF")}</summary>
+        {source.filter(file => /\.pdf$/iu.test(file.name)).map((file, index) => <button key={index} type="button" className="button secondary" onClick={async () => {
+          try {
+            await openLocalStudyFile({ id: String(index), title: file.name, fileName: file.name,
+              data: file, size: file.size, mimeType: file.type || undefined, createdAt: "" });
+          } catch { setSourceError(text("Could not open the original PDF.", "Δεν ήταν δυνατό το άνοιγμα του πρωτότυπου PDF.")); }
+        }}>{file.name}</button>)}
+      </details>}
       {talk.provider !== "chatgpt" && !isDirectApiProvider(talk.provider) && talk.fileError && <span role="alert">{talk.fileError}</span>}
     </fieldset>
     {sourceError && (talk.provider === "chatgpt" || isDirectApiProvider(talk.provider) || !talk.fileError) && <p role="alert">{sourceError}</p>}
@@ -115,6 +125,7 @@ export function WorkspaceStudyConversation({ talk }: { talk: LocalStudyTalk }) {
             "Δεν βρέθηκαν σχετικά αποσπάσματα στα επιλεγμένα αρχεία. Η αναζήτηση στον ιστό συνεχίστηκε χωρίς να χρησιμοποιήσει το περιεχόμενό τους.",
           )}</p>}
           <p className="studyapp-chat-answer">{turn.answer}</p>
+          {!!turn.skippedPages && <p role="note">{text(`${turn.skippedPages} PDF pages without extractable text were not analyzed. Use OCR to include scanned text.`, `${turn.skippedPages} σελίδες PDF χωρίς αναγνώσιμο κείμενο δεν αναλύθηκαν. Χρησιμοποίησε OCR για σαρωμένο κείμενο.`)}</p>}
           {turn.sampled && <p role="note">{turn.structured
             ? text("This draft covers sampled excerpts from the selected files.", "Το προσχέδιο καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")
             : text("This summary covers sampled excerpts from the selected files.", "Η περίληψη καλύπτει επιλεγμένα αποσπάσματα από τα αρχεία.")}</p>}
@@ -160,7 +171,7 @@ export function WorkspacePdfSearch() {
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (active.current || !query.trim() || !files.length || files.reduce((sum, file) => sum + file.size, 0) > MAX_STUDY_PDF_BYTES) return;
+    if (active.current || !query.trim() || !files.length) return;
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
@@ -191,7 +202,7 @@ export function WorkspacePdfSearch() {
           setFiles(next);
           setResults(null);
     setResultPage(0);
-          setError(next.reduce((sum, file) => sum + file.size, 0) > MAX_STUDY_PDF_BYTES ? text("Choose PDFs up to 50 MB total.", "Επίλεξε PDF έως 50 MB συνολικά.") : "");
+          setError("");
         }} />
       </label>
       <label className="field-label">{text("Search mode", "Τρόπος αναζήτησης")}
@@ -213,7 +224,7 @@ export function WorkspacePdfSearch() {
         }} />
       </label>
       <div className="button-row">
-        <button className="button secondary" type="submit" disabled={pending || !query.trim() || !files.length || files.reduce((sum, file) => sum + file.size, 0) > MAX_STUDY_PDF_BYTES}>{text("Search PDFs", "Αναζήτηση στα PDF")}</button>
+        <button className="button secondary" type="submit" disabled={pending || !query.trim() || !files.length}>{text("Search PDFs", "Αναζήτηση στα PDF")}</button>
         {pending && <button className="button secondary" type="button" onClick={() => {
           active.current?.abort();
           active.current = null;

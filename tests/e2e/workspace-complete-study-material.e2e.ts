@@ -239,3 +239,61 @@ test("multiple imports accumulate beyond eight files; each is included before sa
   await expect(dialog.getByRole("button",{name:"Save important terms"})).toBeVisible();
   expect(received).toEqual(files.map(f=>f.name));
 });
+
+test("a PDF over 50 MiB is range-read for theory without sending images or original bytes", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { randomBytes } = await import("node:crypto");
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText(quote(1), {x: 30, y: 700, size: 12});
+  pdf.addPage().drawText(quote(2), {x: 30, y: 700, size: 12});
+  // Incompressible non-text payload retains original size without introducing readable material.
+  await pdf.attach(randomBytes(53 * 1024 * 1024), "synthetic-binary.bin", {mimeType:"application/octet-stream"});
+  const bytes = Buffer.from(await pdf.save({useObjectStreams:false}));
+  expect(bytes.length).toBeGreaterThan(50 * 1024 * 1024);
+  const received: string[] = [];
+  let originalUploads = 0;
+  await page.route("**/api/local-model/ollama/models", route => route.fulfill({json:{models:["offline"],webReady:false}}));
+  await page.route("**/api/chatgpt-plan/summarize-pdf", route => { originalUploads++; return route.abort(); });
+  await page.route("**/api/local-model/ollama/ask", route => {
+    const passages: Passage[] = route.request().postDataJSON().passages;
+    received.push(...passages.map(p => p.text));
+    return route.fulfill({json:{answer:JSON.stringify(passages.map((p,index)=>({term:`Concept ${index+1}`,definition:"Theory explained in the source.",source:index+1,quote:p.text}))) }});
+  });
+  await page.addInitScript(() => {
+    const original = Blob.prototype.arrayBuffer;
+    (window as unknown as { largestBlobRead: number; totalBlobRead: number }).largestBlobRead = 0;
+    (window as unknown as { largestBlobRead: number; totalBlobRead: number }).totalBlobRead = 0;
+    Blob.prototype.arrayBuffer = function () {
+      const stats = window as unknown as { largestBlobRead: number; totalBlobRead: number };
+      stats.largestBlobRead = Math.max(stats.largestBlobRead, this.size);
+      stats.totalBlobRead += this.size;
+      if (this.size > 8 * 1024 * 1024) throw new Error("Whole-PDF read blocked by regression fixture.");
+      return original.call(this);
+    };
+  });
+  await page.goto("/#/workspace-beta");
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByLabel("Model",{exact:true}).selectOption("offline");
+  // Use a file path for large uploads, avoiding Playwright's in-memory payload ceiling.
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(),"study-app-large-pdf-"));
+  try {
+    const filename = path.join(tmp, "large-theory.pdf");
+    await fs.writeFile(filename, bytes);
+    await page.locator(".studyapp-left-tools input[type=file]").setInputFiles(filename);
+    await expect(page.getByText("Open original PDFs", {exact:true})).toBeVisible();
+    await openTools(page);
+    await page.getByRole("button",{name:"Important Terms",exact:true}).click();
+    const dialog = page.getByRole("dialog",{name:"Important Terms",exact:true});
+    await expect(dialog.getByText(/AI studies readable text only/)).toBeVisible();
+    await dialog.getByRole("button",{name:"With AI",exact:true}).click();
+    await dialog.getByRole("button",{name:"Create important terms with AI"}).click();
+    await expect(dialog.getByRole("button",{name:"Save important terms"})).toBeVisible({timeout:60_000});
+    expect(received).toEqual([quote(1),quote(2)]);
+    expect(originalUploads).toBe(0);
+    const reads = await page.evaluate(() => (window as unknown as { largestBlobRead: number; totalBlobRead: number }).totalBlobRead);
+    expect(reads).toBeLessThan(bytes.length);
+  } finally { await fs.rm(tmp, {recursive:true,force:true}); }
+});

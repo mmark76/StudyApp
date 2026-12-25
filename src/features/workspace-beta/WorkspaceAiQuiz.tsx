@@ -20,6 +20,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
   const apiName = directApiDisplayName(provider);
   const [draft, setDraft] = useState<GeneratedQuiz | null>(null);
   const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
+  const [skippedPages, setSkippedPages] = useState(0);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [rejectedItems, setRejectedItems] = useState(0);
@@ -55,11 +56,12 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       controller.signal.throwIfAborted();
       const fileTitle = studyFileTitle(file);
       const report = (value: StudyMaterialProgress) => { if (active.current === controller) setProgress(value); };
-      const { passages, sections } = await prepareFullStudyMaterial(file, controller.signal, report);
+      const { passages, sections, skippedPages: skipped } = await prepareFullStudyMaterial(file, controller.signal, report);
       const batches = studyBatchCount(passages, 3);
+      setSkippedPages(skipped);
       if ((provider === "chatgpt" || directApi) && !window.confirm(text(
-        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create quiz? ${directApi ? "Charges may apply. " : ""}The original files and chat history are not sent.`,
-        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
+        `Send ${passages.length} readable excerpts covering all ${sections} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests to create quiz? ${directApi ? "Charges may apply. " : ""}${skipped ? skipped + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and chat history are not sent.`,
+        `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${sections} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skipped ? skipped + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και το ιστορικό δεν αποστέλλονται.`,
       ))) {
         setMessage(text("Cancelled. No source text was sent.", "Ακυρώθηκε. Δεν στάλθηκε κείμενο από την πηγή."));
         return;
@@ -103,7 +105,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
       <p>{text("Quiz source", "Πηγή κουίζ")}: {studyFileNames(file)}</p>
       <button type="button" className="button secondary" aria-description={betaDescription} disabled={!ready || pending || saving}
         onClick={() => void generate()}>{text("Create quiz with AI", "Δημιούργησε κουίζ με AI")}<FeatureBetaBadge /></button>
-      <p>{!supported ? text("Choose a supported file up to 50 MB.", "Επίλεξε υποστηριζόμενο αρχείο έως 50 MB.")
+      <p>{!supported ? text("Choose supported files; non-PDF files up to 50 MB total.", "Επίλεξε υποστηριζόμενα αρχεία· εκτός PDF έως 50 MB συνολικά.")
         : !ready ? text("Select a connected AI provider and model.", "Επίλεξε συνδεδεμένο πάροχο AI και μοντέλο.")
         : isLocalStudyProvider(provider) ? text("The local AI processes all readable text locally in batches.", "Το τοπικό AI επεξεργάζεται όλο το αναγνώσιμο κείμενο τοπικά σε ομάδες.")
         : text("The selected cloud AI receives all readable text in batches only after confirmation.", "Το επιλεγμένο AI στο cloud λαμβάνει όλο το αναγνώσιμο κείμενο σε ομάδες μόνο αφού επιβεβαιώσεις.")}</p>
@@ -123,6 +125,7 @@ export function WorkspaceAiQuiz({ file, provider, model, connected, connectionId
     {saved && <p role="status">{text("Saved in Quiz. Choose the saved quiz to play.", "Αποθηκεύτηκε στα Κουίζ. Επίλεξε το αποθηκευμένο κουίζ για να παίξεις.")}{" "}
       <button type="button" className="button secondary" onClick={openQuiz}>{text("Open Quiz", "Άνοιγμα Κουίζ")}</button></p>}
     {draft && <>
+      {skippedPages > 0 && <p role="note">{text(`${skippedPages} PDF pages had no extractable text and were not analyzed. Use OCR to include text in scanned pages.`, `${skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν. Χρησιμοποίησε OCR για να συμπεριλάβεις κείμενο σαρωμένων σελίδων.`)}</p>}
       <h4>{text("Review draft quiz", "Έλεγχος πρόχειρου κουίζ")}</h4>
       <p>{text("All readable pages or sections were processed. Review the questions against the full source.", "Επεξεργάστηκαν όλες οι αναγνώσιμες σελίδες ή ενότητες. Έλεγξε τις ερωτήσεις με την πλήρη πηγή.")}</p>
       {rejectedItems > 0 && <p role="note">{text(`${rejectedItems} candidate items were omitted because their format or source evidence was invalid. All source batches were processed.`, `Παραλείφθηκαν ${rejectedItems} προτεινόμενα στοιχεία με μη έγκυρη μορφή ή τεκμηρίωση. Επεξεργάστηκαν όλες οι ομάδες πηγών.`)}</p>}

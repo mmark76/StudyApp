@@ -1,17 +1,19 @@
-import { GlobalWorkerOptions, getDocument } from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { openPdfForText } from "../study-materials/pdfTextReader";
 import type { LocalStudyFile, StudyUnit } from "../../shared/types/models";
 import { validateStoredLocalStudyFile } from "../study-materials/localFilePolicy";
 import { extractOfficeTextParts } from "../workspace-beta/officeTextExtraction";
 import { parseGeneratedSummary, type SummaryDraft } from "./summaryService";
 
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface SummaryLimits {
   maxFileBytes: number;
   maxJobBytes: number;
   maxChunkCharacters: number;
   maxCombineCharacters: number;
+  /** Large PDF data is range-read; only other whole-file inputs count toward byte limits. */
+  rangeReadPdfs?: boolean;
+  /** Text-only Workspace jobs may omit PDF pages with no extractable text, visibly. */
+  allowTextlessPdfPages?: boolean;
 }
 
 function configuredBytes(value: string | undefined, name: string): number {
@@ -73,19 +75,23 @@ function checkLimits(inputs: readonly SummaryInput[], limits: SummaryLimits): nu
     || !Number.isSafeInteger(limits.maxCombineCharacters) || limits.maxCombineCharacters < 100) {
     throw new Error("Invalid summary processing limits.");
   }
-  let bytes = 0;
+  let bytes = 0, wholeFileBytes = 0;
   for (const input of inputs) {
     if (input.kind === "unit") {
-      bytes += new TextEncoder().encode([...input.unit.objectives, ...input.unit.summary, ...input.unit.keyTerms].join("\n")).byteLength;
-      if (bytes > limits.maxJobBytes) throw new Error(`The selected sources exceed the ${Math.floor(limits.maxJobBytes / 1_000_000)} MB job limit.`);
-      continue;
+      const size = new TextEncoder().encode([...input.unit.objectives, ...input.unit.summary, ...input.unit.keyTerms].join("\n")).byteLength;
+      bytes += size; wholeFileBytes += size;
+    } else {
+      const { file } = input;
+      if (!Number.isSafeInteger(file.size) || file.size !== file.data.size || file.size < 1)
+        throw new Error(`${file.title} has an invalid size.`);
+      const rangePdf = limits.rangeReadPdfs && /\.pdf$/iu.test(file.fileName);
+      if (!rangePdf && file.size > limits.maxFileBytes) {
+        throw new Error(`${file.title} exceeds the ${Math.floor(limits.maxFileBytes / 1_000_000)} MB file limit or has an invalid size.`);
+      }
+      bytes += file.size;
+      if (!rangePdf) wholeFileBytes += file.size;
     }
-    const { file } = input;
-    if (!Number.isSafeInteger(file.size) || file.size !== file.data.size || file.size > limits.maxFileBytes) {
-      throw new Error(`${file.title} exceeds the ${Math.floor(limits.maxFileBytes / 1_000_000)} MB file limit or has an invalid size.`);
-    }
-    bytes += file.size;
-    if (bytes > limits.maxJobBytes) throw new Error(`The selected sources exceed the ${Math.floor(limits.maxJobBytes / 1_000_000)} MB job limit.`);
+    if (!Number.isSafeInteger(bytes) || wholeFileBytes > limits.maxJobBytes) throw new Error(`The selected sources exceed the ${Math.floor(limits.maxJobBytes / 1_000_000)} MB non-PDF job limit.`);
   }
   return bytes;
 }
@@ -140,13 +146,15 @@ export async function prepareCompleteSummary(
         throw new Error(`${title} is not a supported text document.`);
       }
       if (format === "pdf") {
-        const loading = getDocument({ data: new Uint8Array(await file.data.arrayBuffer()) });
+        const loading = await openPdfForText(file.data, signal);
         try {
           const pdf = await loading.promise;
           for (let page = 1; page <= pdf.numPages; page += 1) {
             signal?.throwIfAborted();
             try {
-              const content = await (await pdf.getPage(page)).getTextContent();
+              const pdfPage = await pdf.getPage(page);
+              const content = await pdfPage.getTextContent();
+              pdfPage.cleanup();
               parts.push({ page, section: `page ${page}`, text: content.items.map((item) => "str" in item && typeof item.str === "string" ? item.str : "").join(" ") });
             } catch (error) {
               coverage.push({ sourceId, documentTitle: title, page, section: `page ${page}`, status: "failed", chunks: 0, characters: 0, reason: error instanceof Error ? error.message : "Extraction failed" });
@@ -193,7 +201,11 @@ export async function prepareCompleteSummary(
       onProgress({ phase: "extract", completed: coverage.length, total: coverage.length + inputs.length - index - 1 });
     }
   }
-  return { chunks, coverage, sources, complete: chunks.length > 0 && coverage.every((item) => item.status === "readable"), bytes };
+  const pdfWithReadableText = new Set(coverage.filter(item => item.status === "readable" && item.section.startsWith("page ")).map(item => item.sourceId));
+  const complete = chunks.length > 0 && coverage.every(item => item.status === "readable" ||
+    (limits.allowTextlessPdfPages && item.status === "no-text" && item.section.startsWith("page ") && pdfWithReadableText.has(item.sourceId)));
+  return { chunks, coverage, sources, complete, bytes };
+
 }
 
 function asPart(text: string, citation: string, index: number): SummaryChunk {
