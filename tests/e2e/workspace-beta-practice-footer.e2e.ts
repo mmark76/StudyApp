@@ -11,8 +11,17 @@ test("Workspace BETA has one full-width versioned footer below all three panels"
   await expect(footer).toContainText("© 2026 Markellos Markides. All rights reserved.");
   await expect(footer.locator(".workspace-beta-footer-version")).toHaveText(/^v\d+\.\d+\.\d+$/u);
   await openAbout(page);
-  await expect(page.locator(".workspace-beta-info-meta")).toContainText("Your data stays under your control.");
+  await expect(page.locator(".workspace-beta-info-meta")).toContainText("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.");
   await expect(page.locator(".workspace-beta-info-version")).toHaveText(/^v\d+\.\d+\.\d+_\d{8}_\d{4}_(?:[0-9a-f]{7}|local)$/u);
+  const meta = page.locator(".workspace-beta-info-meta");
+  expect(await meta.evaluate((element) => {
+    const copyright = element.querySelector<HTMLElement>(".workspace-beta-info-copyright")!;
+    const version = element.querySelector<HTMLElement>(".workspace-beta-info-version")!;
+    const privacy = element.querySelector<HTMLElement>(".workspace-beta-info-privacy")!;
+    const size = (node: HTMLElement) => parseFloat(getComputedStyle(node).fontSize);
+    return size(privacy) < size(copyright) && size(privacy) < size(version)
+      && version.getBoundingClientRect().bottom <= privacy.getBoundingClientRect().top + 1;
+  })).toBe(true);
   const [footerBox, mainBox, gridBox] = await Promise.all([footer.boundingBox(), main.boundingBox(), grid.boundingBox()]);
   if (!footerBox || !mainBox || !gridBox) throw new Error("Workspace layout is not measurable");
   expect(Math.abs(footerBox.x - gridBox.x)).toBeLessThan(2);

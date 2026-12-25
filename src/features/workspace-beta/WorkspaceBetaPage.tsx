@@ -826,9 +826,9 @@ export function WorkspaceBetaPage() {
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/privacy"><WorkspaceMenuIcon name="shield" />{text("Privacy & Analytics", "Απόρρητο & Analytics")}</Link>
                     <Link rel="noopener noreferrer" target="_blank" to="/legal/copyright"><WorkspaceMenuIcon name="copyright" />{text("Copyright protected", "Πνευματικά δικαιώματα")}</Link>
                     <div className="workspace-beta-info-meta">
-                      <p>© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
-                      <p>{text("Your data stays under your control.", "Τα δεδομένα σου παραμένουν υπό τον έλεγχό σου.")}</p>
+                      <p className="workspace-beta-info-copyright">© 2026 Markellos Markides. {text("All rights reserved.", "Με επιφύλαξη παντός δικαιώματος.")}</p>
                       <small className="workspace-beta-info-version">{__APP_BUILD_ID__}</small>
+                      <p className="workspace-beta-info-privacy">{text("You choose where your study material is processed: on your device with local AI, or in the cloud with your explicit approval.", "Επιλέγεις πού γίνεται η επεξεργασία του υλικού μελέτης σου: στη συσκευή σου με τοπική AI ή στο cloud με τη ρητή έγκρισή σου.")}</p>
                     </div>
                   </div>
                 </WorkspaceHoverMenu>
