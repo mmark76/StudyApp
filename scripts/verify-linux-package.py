@@ -106,7 +106,14 @@ try:
                 assert request("/api/local-model/lm-studio/ask", {"model":"synthetic-lm","message":"Synthetic question"})[1]["answer"] == "Local LM Studio fixture"
                 assert request("/api/local-model/ollama/web-key/status", {})[1]["canStore"] is False
                 assert request("/api/local-model/ollama/web-key/save", {"key":"synthetic-never-saved"})[0] == 403
+                status, initial_history = request("/api/chat-history/status", {})
+                assert status == 200 and initial_history["enabled"] is True
+                assert not Path(initial_history["folder"]).exists()
+                status, disabled_history = request("/api/chat-history/configure", {"enabled":False,"confirmed":True})
+                assert status == 200 and disabled_history["enabled"] is False
                 assert request("/api/chat-history/status", {})[1]["enabled"] is False
+                assert request("/api/chat-history/append", {"id":"b"*32,"generation":disabled_history["generation"],"provider":"ollama","question":"Not saved","answer":"Not saved"})[1]["saved"] is False
+                assert not Path(initial_history["folder"]).exists()
                 status, config = request("/api/chat-history/configure", {"enabled":True,"confirmed":True,"baseFolder":tmp})
                 assert status == 200 and config["enabled"]
                 assert request("/api/chat-history/append", {"id":"a"*32,"generation":config["generation"],"provider":"ollama","question":"Fixture question","answer":"Fixture answer"})[1]["saved"] is True
