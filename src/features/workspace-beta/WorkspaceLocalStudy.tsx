@@ -152,6 +152,7 @@ export function WorkspacePdfSearch() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"text" | "semantic">("text");
   const [results, setResults] = useState<LocalPdfExcerpt[] | null>(null);
+  const [resultPage, setResultPage] = useState(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -165,6 +166,7 @@ export function WorkspacePdfSearch() {
     active.current = controller;
     setPending(true);
     setResults(null);
+    setResultPage(0);
     setError("");
     try {
       const { passages } = await prepareLocalPdfStudy(mode === "text" ? "pdf-search-text" : "pdf-search", files, query.trim(), controller.signal, cache, () => {});
@@ -189,6 +191,7 @@ export function WorkspacePdfSearch() {
           cache.current = null;
           setFiles(next);
           setResults(null);
+    setResultPage(0);
           setError(next.length > MAX_STUDY_PDFS ? text("Choose up to eight PDFs.", "Επίλεξε έως οκτώ PDF.") : "");
         }} />
       </label>
@@ -196,6 +199,7 @@ export function WorkspacePdfSearch() {
         <select value={mode} disabled={pending} onChange={(event) => {
           setMode(event.currentTarget.value === "semantic" ? "semantic" : "text");
           setResults(null);
+    setResultPage(0);
           setError("");
         }}>
           <option value="text">{text("Text (no AI model)", "Κείμενο (χωρίς μοντέλο AI)")}</option>
@@ -206,6 +210,7 @@ export function WorkspacePdfSearch() {
         <input type="search" value={query} required maxLength={500} disabled={pending} onChange={(event) => {
           setQuery(event.currentTarget.value);
           setResults(null);
+    setResultPage(0);
         }} />
       </label>
       <div className="button-row">
@@ -220,8 +225,15 @@ export function WorkspacePdfSearch() {
     {error && <p role="alert">{error}</p>}
     {pending && <p role="status">{text("Searching locally…", "Τοπική αναζήτηση…")}</p>}
     {results?.length === 0 && <p role="status">{text("No relevant passages found.", "Δεν βρέθηκαν σχετικά αποσπάσματα.")}</p>}
-    {results && results.length > 0 && <ol aria-label={text("Search results", "Αποτελέσματα αναζήτησης")}>
-      {results.map((result, index) => <li key={index}><strong>{result.title} · {text("Page", "Σελίδα")} {result.page}</strong><blockquote>{result.text}</blockquote></li>)}
-    </ol>}
+    {results && results.length > 0 && <>
+      <p>{text(`${results.length} matching passages`, `${results.length} σχετικά αποσπάσματα`)}</p>
+      <ol start={resultPage * 25 + 1} aria-label={text("Search results", "Αποτελέσματα αναζήτησης")}>
+      {results.slice(resultPage * 25, (resultPage + 1) * 25).map((result, index) => <li key={index}><strong>{result.title} · {text("Page", "Σελίδα")} {result.page}</strong><blockquote>{result.text}</blockquote></li>)}
+    </ol>
+    {results.length > 25 && <div>
+      <button type="button" className="button secondary" disabled={resultPage === 0} onClick={() => setResultPage(page => page - 1)}>{text("Previous results", "Προηγούμενα αποτελέσματα")}</button>{" "}
+      <span>{resultPage + 1}/{Math.ceil(results.length / 25)}</span>{" "}
+      <button type="button" className="button secondary" disabled={(resultPage + 1) * 25 >= results.length} onClick={() => setResultPage(page => page + 1)}>{text("Next results", "Επόμενα αποτελέσματα")}</button>
+    </div>}</>}
   </section>;
 }

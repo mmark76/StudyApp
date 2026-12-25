@@ -329,17 +329,38 @@ export function useLocalStudyTalk(enabled: boolean, chatReady: boolean, connecti
         // Source-bearing and web turns are not carried forward as ordinary chat.
         const contextEligible = !files.length && !selectedPdfs && !web;
         const previous = contextEligible ? recentTalkContext(turnsForContext()) : [];
-        const result = await streamLocalTalk(provider, {
-          model, message: question, agent: false, passages: pdf.passages, pdfOverview: pdf.overview, selectedPdfs,
-          ...(previous.length ? { conversationHistory: previous } : {}),
-          ...(webQuery ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
-        }, (delta) => {
-          if (request.current === controller && activeScope.current === scope) {
-            setProvisional((previous) => previous + delta);
-            setStage("answer");
-          }
-        }, controller.signal);
-        turn = { question, ...result, sampled: pdf.overview === "sampled",
+        const batchSize = pdf.overview ? 5 : 3;
+        const total = Math.max(1, Math.ceil(pdf.passages.length / batchSize));
+        const answers: string[] = [];
+        const sources: LocalStudySource[] = [];
+        for (let index = 0; index < total; index++) {
+          controller.signal.throwIfAborted();
+          const passages = pdf.passages.slice(index * batchSize, (index + 1) * batchSize);
+          const prefix = total > 1 ? text(`Batch ${index + 1}/${total}`, `Ομάδα ${index + 1}/${total}`) + "\n" : "";
+          if (prefix) setProvisional(current => current + (index ? "\n\n" : "") + prefix);
+          const offset = sources.length;
+          const result = await streamLocalTalk(provider, {
+            model, message: question, agent: false, passages,
+            pdfOverview: total > 1 && pdf.overview ? "sampled" : pdf.overview, selectedPdfs,
+            ...(previous.length ? { conversationHistory: previous } : {}),
+            ...(webQuery && index === 0 ? { webQuery, confirmWeb: true, ...(webProvider === "ollama" ? {} : { webProvider }) } : {}),
+          }, (delta) => {
+            if (request.current === controller && activeScope.current === scope) {
+              setProvisional((previous) => previous + delta);
+              setStage("answer");
+            }
+          }, controller.signal);
+          // Local source IDs restart at 1 for each model call. Renumber only explicit
+          // bracketed source markers; the original source order and text are preserved.
+          const reply = total > 1 ? result.answer.replace(/\[S(\d+)(?=,|\])/gu, (marker, id: string) => {
+            const source = Number(id);
+            return source >= 1 && source <= result.sources.length ? `[S${offset + source}` : marker;
+          }) : result.answer;
+          answers.push(prefix + reply);
+          sources.push(...result.sources);
+        }
+        const result = { answer: answers.join("\n\n"), sources };
+        turn = { question, ...result, sampled: false,
           webWithoutLocalMatches: Boolean(webQuery && noLocalMatches), structured: wantsStructuredStudy(question), contextEligible };
       }
       if (request.current !== controller || activeScope.current !== scope) return;

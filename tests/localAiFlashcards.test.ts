@@ -4,7 +4,7 @@ import { generateLocalCompleteFlashcards } from "../src/features/workspace-beta/
 import { savePracticeFlashcardBatch } from "../src/features/content-import/practiceContentRepository";
 import { IMPORTED_FLASHCARDS_SETTING_KEY, IMPORTED_UNITS_SETTING_KEY } from "../src/features/content-import/importedContent";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
-import { MAX_LOCAL_FLASHCARD_DRAFT, pickFlashcardExcerpts, readAiFlashcardDrafts } from "../src/features/workspace-beta/localAiFlashcards";
+import { readAiFlashcardDrafts } from "../src/features/workspace-beta/localAiFlashcards";
 
 const text = "Mitochondria produce most ATP in many eukaryotic cells.";
 const passages = [{ title: "Biology", page: 1, text }];
@@ -21,17 +21,13 @@ describe("local AI flashcards", () => {
     }
   });
 
-  it("samples up to five chunks over the selected file", () => {
-    expect(pickFlashcardExcerpts([0, 1, 2, 3, 4, 5, 6, 7, 8])).toEqual([0, 2, 4, 6, 8]);
-    expect(pickFlashcardExcerpts([])).toEqual([]);
-  });
-
-  it("rejects oversized complete input before any model request instead of truncating", async () => {
-    const source = new File(["x".repeat(320_001)], "large.txt", { type: "text/plain" });
-    const request = vi.fn(async () => "[]");
-    await expect(generateLocalCompleteFlashcards(source, request, () => undefined, new AbortController().signal))
-      .rejects.toMatchObject({ reason: "too-large" });
-    expect(request).not.toHaveBeenCalled();
+  it("processes beyond the former 320 chunk cap without truncation", async () => {
+    const source = new File(["x".repeat(320_000) + text], "large.txt", { type: "text/plain" });
+    const request = vi.fn(async batch => batch.some((part: { text: string }) => part.text === text) ? JSON.stringify([sample]) : "[]");
+    const result = await generateLocalCompleteFlashcards(source, request, () => undefined, new AbortController().signal);
+    expect(request).toHaveBeenCalledTimes(65);
+    expect(result.coverage.chunks).toBe(321);
+    expect(result.cards[0].source).toBe(321);
   });
 
   it("reports a batch with no cards, keeps all chunks, and remaps local citations", async () => {
@@ -80,10 +76,10 @@ describe("local AI flashcards", () => {
       expect(cards).toHaveLength(2);
       expect(cards).toEqual(expect.arrayContaining([expect.objectContaining({ answer: sample.answer })]));
       await expect(savePracticeFlashcardBatch("Invalid", [], db)).rejects.toThrow();
-      await expect(savePracticeFlashcardBatch("Oversized", Array.from({ length: MAX_LOCAL_FLASHCARD_DRAFT + 1 }, () => sample), db)).rejects.toThrow();
+
       expect((await db.settings.get(IMPORTED_FLASHCARDS_SETTING_KEY))?.value).toEqual(cards);
-      await savePracticeFlashcardBatch("Full reviewed set", Array.from({ length: 11 }, (_, i) => ({ ...sample, question: "Unique question " + i })), db);
-      expect((await db.settings.get(IMPORTED_FLASHCARDS_SETTING_KEY))?.value).toHaveLength(13);
+      await savePracticeFlashcardBatch("Full reviewed set", Array.from({ length: 513 }, (_, i) => ({ ...sample, question: "Unique question " + i })), db);
+      expect((await db.settings.get(IMPORTED_FLASHCARDS_SETTING_KEY))?.value).toHaveLength(515);
       expect((await db.settings.get(IMPORTED_UNITS_SETTING_KEY))?.value).toHaveLength(3);
     } finally { await db.delete(); }
   });

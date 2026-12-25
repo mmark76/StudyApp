@@ -1,7 +1,6 @@
 import type { LocalPdfExcerpt } from "../../infrastructure/local-companion/localCompanionClient";
 
 export const GENERATED_QUIZZES_SETTING = "generated-ai-quizzes";
-export const MAX_GENERATED_QUIZZES = 30;
 const MAX_QUESTIONS = 6;
 export const MAX_QUIZ_EXCERPTS = 3;
 
@@ -35,8 +34,8 @@ function phrase(value: unknown, min: number, max: number): string {
   return text;
 }
 
-function readQuestions(value: unknown): GeneratedQuizQuestion[] {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_QUESTIONS) throw new Error("Invalid question count.");
+function readQuestions(value: unknown, batch = false, allowEmpty = false): GeneratedQuizQuestion[] {
+  if (!Array.isArray(value) || (!allowEmpty && value.length < 1) || (batch && value.length > MAX_QUESTIONS)) throw new Error("Invalid question count.");
   const seen = new Set<string>();
   return value.map((entry) => {
     const row = exactObject(entry, ["question", "options", "correctIndex", "explanation", "source", "quote"]);
@@ -51,7 +50,7 @@ function readQuestions(value: unknown): GeneratedQuizQuestion[] {
     const correctIndex = row.correctIndex;
     const source = row.source;
     if (typeof correctIndex !== "number" || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3 ||
-        typeof source !== "number" || !Number.isInteger(source) || source < 1 || source > MAX_QUIZ_EXCERPTS ||
+        typeof source !== "number" || !Number.isSafeInteger(source) || source < 1 || (batch && source > MAX_QUIZ_EXCERPTS) ||
         seen.has(question.toLowerCase())) throw new Error("Invalid question, answer or source.");
     seen.add(question.toLowerCase());
     return { question, options, correctIndex, explanation, source, quote };
@@ -59,7 +58,7 @@ function readQuestions(value: unknown): GeneratedQuizQuestion[] {
 }
 
 export function parseGeneratedQuizzes(value: unknown): GeneratedQuiz[] {
-  if (!Array.isArray(value) || value.length > MAX_GENERATED_QUIZZES) throw new Error("Invalid saved quizzes.");
+  if (!Array.isArray(value)) throw new Error("Invalid saved quizzes.");
   const seen = new Set<string>();
   return value.map((entry) => {
     const row = exactObject(entry, ["id", "title", "sourceTitle", "questions"]);
@@ -71,20 +70,15 @@ export function parseGeneratedQuizzes(value: unknown): GeneratedQuiz[] {
   });
 }
 
-export function parseQuizDraft(raw: string, passages: readonly LocalPdfExcerpt[]) {
+export function parseQuizDraft(raw: string, passages: readonly LocalPdfExcerpt[], allowEmpty = false) {
   if (raw.length > 12_000) throw new Error("Quiz reply exceeded size limit.");
   const text = raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, "$1");
-  const questions = readQuestions(JSON.parse(text));
+  const questions = readQuestions(JSON.parse(text), true, allowEmpty);
   if (questions.some(({ source, quote }) => !passages[source - 1] ||
       !normalize(passages[source - 1].text).includes(quote))) throw new Error("Missing verbatim evidence.");
   return questions;
 }
 
-export function sampleQuizExcerpts<T>(chunks: readonly T[]): T[] {
-  const size = Math.min(chunks.length, MAX_QUIZ_EXCERPTS);
-  return size < 2 ? [...chunks] : Array.from({ length: size }, (_, i) =>
-    chunks[Math.round(i * (chunks.length - 1) / (size - 1))]);
-}
 
 export function quizPrompt(language: "el" | "en") {
   return [

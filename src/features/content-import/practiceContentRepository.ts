@@ -6,7 +6,6 @@ import {
 import { createId } from "../../shared/utils/id";
 import type { Flashcard, StudyUnit } from "../../shared/types/models";
 import { mergeImportedFlashcards } from "./flashcardIdentity";
-import { MAX_LOCAL_FLASHCARD_DRAFT } from "../workspace-beta/localAiFlashcards";
 import {
   IMPORTED_FLASHCARDS_SETTING_KEY,
   IMPORTED_UNITS_SETTING_KEY,
@@ -266,7 +265,7 @@ export async function savePracticeFlashcardBatch(
   reviewed: readonly Pick<Flashcard, "question" | "answer">[],
   database: StudyDatabase = studyDatabase,
 ): Promise<void> {
-  if (!reviewed.length || reviewed.length > MAX_LOCAL_FLASHCARD_DRAFT) throw new Error("Invalid card batch size");
+  if (!reviewed.length) throw new Error("Invalid card batch size");
   const id = createId("unit");
   const cards = parseImportedFlashcards(reviewed.map(({ question, answer }, index) => ({
     id: createId("card"), unitId: id, number: index + 1, question, answer, tags: [],

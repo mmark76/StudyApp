@@ -58,7 +58,7 @@ export function splitPageIntoChunks(
   return chunks;
 }
 
-export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limit = MAX_RAG_PASSAGES): PdfPassage[] {
+export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limit = MAX_RAG_PASSAGES, contextBudget = MAX_RAG_CONTEXT_CHARACTERS): PdfPassage[] {
   const queryTerms = [...new Set(tokenizeStudyText(query))];
   if (!queryTerms.length || !Number.isInteger(limit) || limit < 1) return [];
   const documentFrequency = new Map<string, number>();
@@ -78,7 +78,7 @@ export function rankPdfPassages(query: string, chunks: readonly PdfChunk[], limi
     .sort((left, right) => right.score - left.score || left.index - right.index)
     .slice(0, limit);
   const selected: PdfPassage[] = [];
-  let remaining = MAX_RAG_CONTEXT_CHARACTERS;
+  let remaining = contextBudget;
   for (const { chunk } of scored) {
     if (remaining <= 0) break;
     const text = chunk.text.slice(0, remaining).trim();
@@ -93,6 +93,7 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
   chunkSize?: number;
   overlap?: number;
   maxChunks?: number;
+  maxPages?: number;
   signal?: AbortSignal;
   cleanPage?: (text: string) => string;
 } = {}): Promise<PdfChunk[]> {
@@ -109,8 +110,8 @@ export async function extractPdfChunks(files: readonly LocalStudyFile[], options
     const loadingTask = getDocument({ data: new Uint8Array(await candidate.data.arrayBuffer()) });
     try {
       const document = await loadingTask.promise;
-      if (document.numPages > MAX_RAG_PDF_PAGES) {
-        throw new Error(`${candidate.title} has more than ${MAX_RAG_PDF_PAGES} pages. Select a smaller PDF.`);
+      if (document.numPages > (options.maxPages ?? MAX_RAG_PDF_PAGES)) {
+        throw new Error(`${candidate.title} has more than ${options.maxPages ?? MAX_RAG_PDF_PAGES} pages. Select a smaller PDF.`);
       }
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
         options.signal?.throwIfAborted();

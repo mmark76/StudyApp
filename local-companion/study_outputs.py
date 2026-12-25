@@ -47,34 +47,34 @@ def fields(obj, names):
 
 
 def rows(value, maximum, valid):
-    return isinstance(value, list) and 1 <= len(value) <= maximum and all(valid(row) for row in value)
+    return isinstance(value, list) and 1 <= len(value) and (maximum is None or len(value) <= maximum) and all(valid(row) for row in value)
 
 
 def valid_content(tool, content):
     if tool in {"summaries", "review", "progress"}:
         return plain(content, 400_000 if tool == "summaries" else 60_000)
     if tool in {"learning-goals", "key-points"}:
-        return fields(content, {"items"}) and rows(content["items"], 6, lambda item: plain(item, 20_000))
+        return fields(content, {"items"}) and rows(content["items"], None, lambda item: plain(item, 20_000))
     if tool == "important-terms":
-        return fields(content, {"terms"}) and rows(content["terms"], 6, lambda term:
+        return fields(content, {"terms"}) and rows(content["terms"], None, lambda term:
             fields(term, {"term", "definition"}) and plain(term["term"], 20_000) and plain(term["definition"], 20_000))
     if tool == "flashcards":
         def card(row):
             return (fields(row, {"question", "answer", "tags"}) and plain(row["question"], 20_000)
                     and plain(row["answer"], 20_000) and isinstance(row["tags"], list)
                     and len(row["tags"]) <= 1000 and all(plain(tag, 20_000) for tag in row["tags"]))
-        return fields(content, {"cards"}) and rows(content["cards"], 512, card)
+        return fields(content, {"cards"}) and rows(content["cards"], None, card)
     if tool == "quizzes":
         def question(row):
             return (fields(row, {"question", "options", "correctIndex", "explanation"})
                     and plain(row["question"], 240) and rows(row["options"], 4, lambda option: plain(option, 200))
                     and len(row["options"]) == 4 and type(row["correctIndex"]) is int
                     and 0 <= row["correctIndex"] <= 3 and plain(row["explanation"], 550))
-        return fields(content, {"questions"}) and rows(content["questions"], 6, question)
+        return fields(content, {"questions"}) and rows(content["questions"], None, question)
     if tool == "study-roadmaps":
         return (fields(content, {"kind", "sections"}) and content["kind"] in ("ai", "manual")
                 and fields(content["sections"], ROADMAP_KEYS)
-                and all(plain(value, 4000, optional=True) for value in content["sections"].values())
+                and all(plain(value, MAX_BYTES, optional=True) for value in content["sections"].values())
                 and any(value.strip() for value in content["sections"].values()))
     return False
 
