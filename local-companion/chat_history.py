@@ -1,4 +1,4 @@
-"""Opt-in ordinary chat archive in an explicitly chosen StudyApp data folder."""
+"""Optional ordinary chat archive in a local StudyApp data folder, enabled by default."""
 from __future__ import annotations
 
 import ctypes
@@ -120,7 +120,7 @@ class ChatHistory:
         else:
             stored = read_json(self.config_dir / "chat-history-settings.json", 16_384)
         if stored is None:
-            return {"schema": CONFIG_SCHEMA, "enabled": False, "baseFolder": str(self.default_folder()), "generation": "0"*32}
+            return {"schema": CONFIG_SCHEMA, "enabled": True, "baseFolder": str(self.default_folder()), "generation": "0"*32}
         if (not isinstance(stored, dict) or set(stored) != {"schema", "enabled", "baseFolder", "generation"}
                 or stored["schema"] != CONFIG_SCHEMA or type(stored["enabled"]) is not bool
                 or not isinstance(stored["baseFolder"], str) or not isinstance(stored["generation"], str)
@@ -247,7 +247,8 @@ class ChatHistory:
         if body.get("confirmed") is not True:
             raise HistoryError("Confirm opening the history folder.")
         with self.lock:
-            directory = self._directory(self._config())
+            config = self._config()
+            directory = self._directory(config, create=config["enabled"])
             if directory is None:
                 raise HistoryError("Enable history first to create its folder.")
             if os.name == "nt":
