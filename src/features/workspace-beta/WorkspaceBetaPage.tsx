@@ -15,6 +15,7 @@ import { LocalUpdateNotice } from "../appearance/LocalUpdateNotice";
 import { useAppearanceSettings } from "../appearance/useAppearanceSettings";
 import { WorkspacePlugins } from "./WorkspacePlugins";
 import { WorkspaceUnderConsideration } from "./WorkspaceUnderConsideration";
+import { WorkspaceSourceGuide } from "./WorkspaceSourceGuide";
 import { pluginEnabled, savePluginEnabled, type OptionalPlugin, pluginPreferenceKey } from "./pluginPreferences";
 import { useLocalProviderStatus } from "./useLocalProviderStatus";
 import { WorkspaceLocalHeaderControls } from "./WorkspaceLocalHeaderControls";
@@ -843,6 +844,7 @@ export function WorkspaceBetaPage() {
                   <h2 id="workspace-sources-title">{(localEdition ? text("Sources & Material", "Πηγές και υλικό") : text("Sources & Tools", "Πηγές και εργαλεία"))}</h2>
                 </div>
                 <div className="workspace-beta-side-header-actions">
+                  {localEdition && sourcesPanelExpanded && <WorkspaceSourceGuide />}
                   <button
                     aria-controls={sourcesPanelExpanded ? "workspace-beta-sources-content" : undefined}
                     aria-expanded={sourcesPanelExpanded}
