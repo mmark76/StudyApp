@@ -164,6 +164,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Tab");
     await expect(tools.getByRole("button", { name: "Search selected PDFs", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
+    const splitPdf = tools.getByRole("button", { name: "Split PDF Tool", exact: true });
+    await expect(splitPdf).toBeFocused();
+    const splitColors = await elementContrast(splitPdf);
+    expect(splitColors.visibleFocus).toBe(true);
+    expect(splitColors.text).toBeGreaterThanOrEqual(4.5);
+    expect(splitColors.outline).toBeGreaterThanOrEqual(3);
+    await page.keyboard.press("Tab");
     await expect(goal).toBeFocused();
     const colors = await elementContrast(goal);
     expect(colors.visibleFocus).toBe(true);
