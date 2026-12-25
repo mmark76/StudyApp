@@ -189,7 +189,10 @@ for (const provider of ["ollama", "lm-studio", "chatgpt"] as const) {
         ? body.phase === "extract" ? parts.map(p => p.citation!) : parts.flatMap(p => [...p.text.matchAll(/\[S\d+(?:, p\. \d+)?\]/g)].map(m => m[0]))
         : parts.flatMap(p => p.sourceIds!.map(id => `[S${id}]`));
       const refs = [...new Set(citations)];
-      const answer = {summary: "All sources " + refs.join(" "), mainPoints: ["Source-based concept " + refs.at(-1)]};
+      const answer = provider === "chatgpt"
+        ? body.phase === "extract" ? {summary:"All theory [0, 1]",mainPoints:["Source-based concept"]}
+          : {summary:{text:"All sources",sourceIds:refs.map((_, index)=>index+1)},mainPoints:[{text:"Source-based concept",sourceIds:[refs.length]}]}
+        : {summary: "All sources " + refs.join(" "), mainPoints: ["Source-based concept " + refs.at(-1)]};
       return route.fulfill({json: {answer: JSON.stringify(answer)}});
     });
     await page.goto("/#/workspace-beta");

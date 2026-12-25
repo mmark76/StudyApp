@@ -2,7 +2,7 @@ import { openPdfForText } from "../study-materials/pdfTextReader";
 import type { LocalStudyFile, StudyUnit } from "../../shared/types/models";
 import { validateStoredLocalStudyFile } from "../study-materials/localFilePolicy";
 import { extractOfficeTextParts } from "../workspace-beta/officeTextExtraction";
-import { parseGeneratedSummary, type SummaryDraft } from "./summaryService";
+import { parseGeneratedSummary, studyCitationMarkers, type SummaryDraft } from "./summaryService";
 
 
 export interface SummaryLimits {
@@ -240,7 +240,7 @@ export async function generateCompleteSummary(
       }
       throw error;
     }
-    const parsed = parseGeneratedSummary(answer, job.sources, new Set([chunk.citation]));
+    const parsed = parseGeneratedSummary(answer, job.sources, new Set([chunk.citation]), true);
     level.push(JSON.stringify(parsed));
     index += 1;
     onProgress({ phase: "summarize", completed: index, total: queue.length });
@@ -250,7 +250,7 @@ export async function generateCompleteSummary(
     try {
       const parts = items.map((item, index) => asPart(item, "", index));
       const answer = await request("combine", parts);
-      const groupCitations = new Set(items.flatMap(item => [...item.matchAll(/\[S\d+(?:,[^\]]*)?\]/gu)].map(match => match[0])).filter(citation => allowed.has(citation)));
+      const groupCitations = new Set(items.flatMap(studyCitationMarkers).filter(citation => allowed.has(citation)));
       return JSON.stringify(parseGeneratedSummary(answer, job.sources, groupCitations));
     } catch (error) {
       if (!(error instanceof Error) || !error.message.includes("context window was exceeded") || items.length === 1) throw error;

@@ -91,7 +91,7 @@ def validated_sampled_summary(content: str, source_ids: list[int], max_refs: int
         # Tolerate redundant exact inline markers only if the model selected those
         # same IDs structurally. Preserve their placement and reject other markers.
         expected = [f"[S{id_}]" for id_ in dict.fromkeys(ids)]
-        inline = re.findall(r"\[[^\]]+\]", text)
+        inline = re.findall(r"\[S\s*\d[^\]]*\]", text, flags=re.I)
         if any(marker not in expected for marker in inline):
             raise SampledSummaryFormatError("Ollama returned invalid inline source references.", "sampled-summary-citations")
         # Never infer citations from text, add defaults, or substitute unknown IDs.
@@ -483,7 +483,7 @@ def complete_summary(body: dict, runner: str = "ollama") -> dict:
                     raise ValueError()
                 found = set()
                 for cited_text in [value["summary"], *value["mainPoints"]]:
-                    markers = re.findall(r"\[[^\]]+\]", cited_text)
+                    markers = re.findall(r"\[S\s*\d[^\]]*\]", cited_text, flags=re.I)
                     if not cited_text.strip() or not markers or any(not re.fullmatch(r"\[S[1-9]\d*\]", marker) for marker in markers):
                         raise ValueError()
                     found.update(int(marker[2:-1]) for marker in markers)

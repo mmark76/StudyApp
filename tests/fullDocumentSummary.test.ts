@@ -56,6 +56,14 @@ describe("complete document summary", () => {
     expect(result.summary).toContain("END");
   });
 
+  it("uses only actual input-group sources for numbered synthesis, including literal brackets", async () => {
+    const job = await prepareCompleteSummary([{kind:"file",file:textFile("one","First source theory")},{kind:"file",file:textFile("two","Second source theory")}]);
+    const request = vi.fn(async (phase: "extract" | "combine") => phase === "extract"
+      ? JSON.stringify({summary:"A concept in [0, 1]",mainPoints:["An idea [12]"]})
+      : JSON.stringify({summary:{text:"Two concepts",sourceIds:[1,2]},mainPoints:[{text:"Point",sourceIds:[2]}]}));
+    await expect(generateCompleteSummary(job, request)).resolves.toEqual({summary:"Two concepts [S1] [S2]",mainPoints:["Point [S2]"]});
+  });
+
   it("reports missing readable coverage and sends no partial document", async () => {
     const job = await prepareCompleteSummary([
       { kind: "file", file: textFile("readable", "Readable content") },
