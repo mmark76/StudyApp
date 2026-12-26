@@ -932,7 +932,7 @@ export function WorkspaceBetaPage() {
             event.preventDefault();
             openInfoModal("/appearance", event.currentTarget);
           }} title={text("Settings", "Ρυθμίσεις")} to="/appearance">
-            <svg aria-hidden="true" fill="none" height="22" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="22">
+            <svg aria-hidden="true" fill="none" height="26" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="26">
               <path d="m10 3-.7 2.5-1.5.9-2.5-.7-2 3.5 1.8 1.8v2l-1.8 1.8 2 3.5 2.5-.7 1.5.9.7 2.5h4l.7-2.5 1.5-.9 2.5.7 2-3.5-1.8-1.8v-2l1.8-1.8-2-3.5-2.5.7-1.5-.9L14 3Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>

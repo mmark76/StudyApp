@@ -23,7 +23,8 @@ for (const [width, motion] of [[1440, "no-preference"], [390, "no-preference"], 
     await expect(popup).toHaveCSS("animation-name", motion === "reduce" ? "none" : "workspace-disclosure-appear");
     await expect(tools.getByRole("button", { name: "Learning Goals", exact: true })).toBeVisible();
     const gear = page.locator(".workspace-beta-footer-settings");
-    await expect(gear.locator("svg")).toHaveAttribute("width", "22");
+    await expect(gear.locator("svg")).toHaveCSS("width", "26px");
+    await expect(gear.locator("svg")).toHaveCSS("height", "26px");
     await expect(gear).toHaveCSS("width", "44px");
     await expect(gear).toHaveCSS("height", "44px");
   });

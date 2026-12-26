@@ -33,15 +33,16 @@
   gap: 0.45rem;
   font-size: var(--workspace-type-small, 0.78rem);
   line-height: 1.4;
-  color: #35654a;
+  color: #ad2831;
 }
 
 :root[data-workspace-theme="dark"] .appearance-settings .appearance-history-toggle {
-  color: #acd5bb;
+  color: #ff8a80;
 }
 
 @media (forced-colors: active) {
-  .appearance-settings .appearance-history-toggle {
+  .appearance-settings .appearance-history-toggle,
+  :root[data-workspace-theme="dark"] .appearance-settings .appearance-history-toggle {
     color: CanvasText;
   }
 }
