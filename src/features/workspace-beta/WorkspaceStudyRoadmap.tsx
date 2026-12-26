@@ -8,7 +8,7 @@ import { studyDatabase } from "../../infrastructure/database/studyDatabase";
 import { askLocalModel, generateChatGptPlanRoadmap, structuredChatGptError } from "../../infrastructure/local-companion/localCompanionClient";
 import { IncompleteStudyMaterialError, supportedStudyFiles, studyFileNames, studyFileTitle, isLocalStudyProvider, prepareFullStudyMaterial, processStudyBatches, mergeCitedRows, studyBatchCount, type StudyMaterialProgress } from "./completeStudyMaterial";
 import {
-  emptyManual, manualFromAi, parseRoadmapResponse, parseSavedRoadmaps, removeRoadmap, ROADMAP_SECTIONS,
+  emptyManual, manualFromAi, parseRoadmapBatch, parseSavedRoadmaps, removeRoadmap, ROADMAP_SECTIONS,
   roadmapPrompt, saveRoadmap, STUDY_ROADMAPS_KEY, type ManualSections, type Roadmap, type AiSections,
 } from "./studyRoadmap";
 import type { StudyProvider } from "./useLocalStudyTalk";
@@ -60,6 +60,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
   const [sourceLocations, setSourceLocations] = useState<{title: string; page: number}[]>([]);
   const [draft, setDraft] = useState<Roadmap | null>(null);
   const [skippedPages, setSkippedPages] = useState(0);
+  const [rejectedItems, setRejectedItems] = useState(0);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<StudyMaterialProgress | null>(null);
   const [writing, setWriting] = useState(false);
@@ -102,6 +103,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       const { passages, sections: count, skippedPages: skipped } = await prepareFullStudyMaterial(file, controller.signal, report);
       const batches = studyBatchCount(passages, 3);
       setSkippedPages(skipped);
+      setRejectedItems(0);
       if ((provider === "chatgpt" || directApi) && !window.confirm(text(
         `Send ${passages.length} readable excerpts covering all ${count} pages or sections of “${studyFileNames(file)}” to ${directApi ? apiName : "your connected ChatGPT account"} in ${batches} requests? ${directApi ? "Charges may apply. " : ""}${skipped ? skipped + " PDF pages had no extractable text and will not be analyzed. " : ""}The original files and images are not uploaded.`,
         `Να σταλούν ${passages.length} αναγνώσιμα αποσπάσματα από όλες τις ${count} σελίδες ή ενότητες του «${studyFileNames(file)}» στο ${directApi ? apiName : "συνδεδεμένο ChatGPT"} σε ${batches} αιτήματα; ${directApi ? "Ενδέχεται να υπάρξει χρέωση. " : ""}${skipped ? skipped + " σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν θα αναλυθούν. " : ""}Τα πρωτότυπα αρχεία και οι εικόνες δεν αποστέλλονται.`,
@@ -111,17 +113,19 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
       }
       const sections: AiSections = { contents: [], chapters: [], sections: [], concepts: [], references: [], diagrams: [], keywords: [], keyPhrases: [] };
       const seen = new Map(Object.keys(sections).map(key => [key, new Set<string>()]));
+      let rejected = 0;
       await processStudyBatches(passages, 3, controller.signal, async batch => {
         const response = provider === "chatgpt" || directApi
           ? await generateChatGptPlanRoadmap(batch, language, model, controller.signal, directApi)
           : await askLocalModel(provider === "lm-studio" ? "lm-studio" : "ollama", { model, message: roadmapPrompt(language), agent: false, passages: batch }, controller.signal);
         return response.answer;
-      }, (raw, batch) => parseRoadmapResponse(raw, batch, true), (value, offset) => {
-        for (const [key] of ROADMAP_SECTIONS) mergeCitedRows(sections[key], value[key], offset, item => item.title, seen.get(key)!);
-        for (const key of ["keywords", "keyPhrases"] as const) mergeCitedRows(sections[key], value[key], offset, item => item.text, seen.get(key)!);
+      }, parseRoadmapBatch, (value, offset) => {
+        rejected += value.rejected;
+        for (const [key] of ROADMAP_SECTIONS) mergeCitedRows(sections[key], value.sections[key], offset, item => item.title, seen.get(key)!);
+        for (const key of ["keywords", "keyPhrases"] as const) mergeCitedRows(sections[key], value.sections[key], offset, item => item.text, seen.get(key)!);
       }, report);
       if (!Object.values(sections).some(items => items.length)) throw new Error("No grounded roadmap items.");
-      if (active.current === controller) { setSourceLocations(passages.map(({ title, page }) => ({ title, page }))); setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections, fullCoverage: true }); }
+      if (active.current === controller) { setRejectedItems(rejected); setSourceLocations(passages.map(({ title, page }) => ({ title, page }))); setDraft({ kind: "ai", title: fileTitle.slice(0, 200), sections, fullCoverage: true }); }
     } catch (failure) {
       if (active.current === controller && !controller.signal.aborted) setError(failure instanceof IncompleteStudyMaterialError ? text("Some pages or sections had no readable text or failed extraction. Use OCR if needed; no partial draft was generated.", "Ορισμένες σελίδες ή ενότητες δεν είχαν αναγνώσιμο κείμενο ή δεν εξήχθησαν. Χρησιμοποίησε OCR αν χρειάζεται· δεν δημιουργήθηκε μερικό προσχέδιο.") : (provider === "chatgpt" ? structuredChatGptError(failure, text) : undefined) ?? text(
         "Could not create a roadmap supported by the excerpts. Try another readable source or create it manually.",
@@ -234,6 +238,7 @@ export function WorkspaceStudyRoadmap({ file, provider, model, connected, connec
     {draft && <section aria-label={text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}>
       <h4>{text("Review roadmap draft", "Έλεγχος προσχεδίου χάρτη")}: {draft.title}</h4>
       {skippedPages > 0 && <p role="note">{text(`${skippedPages} PDF pages had no extractable text and were not analyzed.`, `${skippedPages} σελίδες PDF δεν είχαν αναγνώσιμο κείμενο και δεν αναλύθηκαν.`)}</p>}
+      {rejectedItems > 0 && <p role="note">{text(`${rejectedItems} candidate items were omitted because their format or source evidence was invalid. All source batches were processed.`, `Παραλείφθηκαν ${rejectedItems} προτεινόμενα στοιχεία με μη έγκυρη μορφή ή τεκμηρίωση. Επεξεργάστηκαν όλες οι ομάδες πηγών.`)}</p>}
       <RoadmapContents roadmap={draft} locations={file && file.length > 1 ? sourceLocations : undefined} />
       <button type="button" className="button primary" disabled={writing || !saved?.valid}
         onClick={() => void save(draft)}>{text("Save roadmap", "Αποθήκευση χάρτη")}</button>

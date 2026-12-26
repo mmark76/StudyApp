@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
 import { exportBackup } from "../src/infrastructure/backup/backup";
-import { emptyManual, manualFromAi, parseRoadmapResponse, saveRoadmap, STUDY_ROADMAPS_KEY } from "../src/features/workspace-beta/studyRoadmap";
+import { emptyManual, manualFromAi, parseRoadmapBatch, parseRoadmapResponse, saveRoadmap, STUDY_ROADMAPS_KEY } from "../src/features/workspace-beta/studyRoadmap";
 
 const quote = "Working memory temporarily holds information while you reason.";
 const step = { title: "Working memory", objective: "Explain temporary information storage.", action: "Write down one example of a reasoning task.", source: 1, quote };
@@ -31,6 +31,18 @@ describe("Study Roadmaps", () => {
     const concept = { ...step, title: "Long-term memory", quote: other.text };
     expect(parseRoadmapResponse(JSON.stringify({ ...response, concepts: [concept] }), [...excerpts, other]).concepts[0]).toMatchObject({ source: 2 });
     expect(() => parseRoadmapResponse(JSON.stringify({ ...response, concepts: [{ text: concept.title, source: 2, quote: other.text }] }), [...excerpts, other])).toThrow();
+  });
+
+  it("keeps source-verified rows despite overlong sections or individual invalid evidence", () => {
+    const bad = { ...step, title: "Unsupported", quote: "A fabricated passage never found in our source." };
+    const valid = Array.from({ length: 4 }, (_, i) => ({ ...step, title: "Working memory " + i }));
+    const result = parseRoadmapBatch(JSON.stringify({ ...response, concepts: [bad, ...valid], diagrams: [bad] }), excerpts);
+    expect(result.sections.concepts).toEqual(valid);
+    expect(result.sections.diagrams).toEqual([]);
+    expect(result.sections.keywords).toEqual(response.keywords);
+    expect(result.rejected).toBe(2);
+    expect(() => parseRoadmapBatch(JSON.stringify({ ...response, concepts: [bad], keywords: [], keyPhrases: [] }), excerpts)).toThrow();
+    expect(() => parseRoadmapBatch(JSON.stringify({ ...response, concepts: "invalid" }), excerpts)).toThrow();
   });
 
   it("stores manual and reviewed AI roadmaps separately without overwriting", async () => {

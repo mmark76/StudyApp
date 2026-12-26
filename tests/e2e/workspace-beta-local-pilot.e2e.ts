@@ -19,6 +19,10 @@ test("the Local Talk Bar starts neutral and model controls follow explicit provi
   const provider = page.getByLabel("AI provider");
   await expect(provider).toHaveValue("");
   await expect(provider.locator("option")).toHaveCount(15);
+  expect(await provider.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))).toEqual([
+    "", "ollama", "lm-studio", "chatgpt", "openai-api", "claude-api", "gemini-api", "grok-api", "deepseek-api",
+    "qwen-api", "kimi-api", "mistral-api", "minimax-api", "glm-api", "runpod-api",
+  ]);
   await expect(page.getByRole("textbox", { name: "Talk Bar" })).toHaveAttribute("placeholder", "Ask StudyApp AI…");
   await expect(page.getByLabel("Model", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();

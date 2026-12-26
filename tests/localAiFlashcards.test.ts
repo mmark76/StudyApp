@@ -4,7 +4,7 @@ import { generateLocalCompleteFlashcards } from "../src/features/workspace-beta/
 import { savePracticeFlashcardBatch } from "../src/features/content-import/practiceContentRepository";
 import { IMPORTED_FLASHCARDS_SETTING_KEY, IMPORTED_UNITS_SETTING_KEY } from "../src/features/content-import/importedContent";
 import { StudyDatabase } from "../src/infrastructure/database/studyDatabase";
-import { readAiFlashcardDrafts } from "../src/features/workspace-beta/localAiFlashcards";
+import { readAiFlashcardDrafts, readAiFlashcardBatch } from "../src/features/workspace-beta/localAiFlashcards";
 
 const text = "Mitochondria produce most ATP in many eukaryotic cells.";
 const passages = [{ title: "Biology", page: 1, text }];
@@ -19,6 +19,22 @@ describe("local AI flashcards", () => {
       [{ ...sample, answer: "a".repeat(701) }], [{ ...sample, extra: "untrusted" }]]) {
       expect(() => readAiFlashcardDrafts(JSON.stringify(draft), passages)).toThrow();
     }
+  });
+
+  it("keeps verified cards from a mixed response, repairs only a unique exact quote, and fails wholly invalid batches", async () => {
+    const other = { title: "Biology", page: 2, text: "Ribosomes synthesize proteins according to genetic information." };
+    const valid = { question: "What do ribosomes synthesize?", answer: "Proteins.", source: 1, quote: other.text };
+    const invalid = { ...sample, question: "Unsupported?", quote: "These words were never in the study source." };
+    expect(readAiFlashcardBatch(JSON.stringify([sample, invalid, valid]), [...passages, other]))
+      .toEqual({ cards: [sample, { ...valid, source: 2 }], rejected: 1 });
+    expect(() => readAiFlashcardBatch(JSON.stringify([invalid]), passages)).toThrow();
+    expect(() => readAiFlashcardBatch(JSON.stringify([valid]), [...passages, other, other])).toThrow();
+    const source = new File([text + " ".repeat(1)], "mixed.txt", { type: "text/plain" });
+    const request = vi.fn(async () => JSON.stringify([sample, invalid]));
+    const result = await generateLocalCompleteFlashcards(source, request, () => undefined, new AbortController().signal, () => true);
+    expect(result?.cards).toEqual([sample]);
+    expect(result?.coverage.rejected).toBe(1);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("processes beyond the former 320 chunk cap without truncation", async () => {

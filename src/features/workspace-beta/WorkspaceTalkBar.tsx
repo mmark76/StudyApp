@@ -162,9 +162,9 @@ export function WorkspaceTalkBar({ onNavigate, tools, toolsStatus, talk, showAns
             }}>
               <option value="">{text("Choose AI provider", "Επίλεξε πάροχο AI")}</option>
               <option value="ollama">Ollama</option>
+              <option value="lm-studio">LM Studio</option>
               <option value="chatgpt" disabled={!talk.chatReady}>{talk.chatReady ? "ChatGPT" : text("ChatGPT · Connect first", "ChatGPT · Χρειάζεται σύνδεση")}</option>
               {talk.directApiSupported && directApiProviders.map(api => <option key={api} value={api} disabled={!talk.apiConfiguration[api] || !talk.apiModelLists[api].length}>{directApiProviderNames[api]} · BETA</option>)}
-              <option value="lm-studio">LM Studio</option>
             </select>}
             <button aria-label={provider ? text(`Send to ${providerNames[provider]}`, `Αποστολή: ${providerNames[provider]}`) : talk ? text("Send message", "Αποστολή μηνύματος") : text("Run command", "Εκτέλεση εντολής")}
               disabled={Boolean(talk && (!provider || !draft.trim() || !talk.model || talk.pending || talk.loading || talk.sourceBlocked || webQueryTooLong))} type="submit">

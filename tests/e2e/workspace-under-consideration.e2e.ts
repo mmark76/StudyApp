@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 const labels = {
-  en: ["Notation and Formula Sheet", "Video Lessons", "Worked Exercises", "Short Exercises", "My Submissions", "Practice Exams", "Related Theory Hints", "Review Mistakes"],
-  el: ["Συμβολισμοί και Τυπολόγιο", "Βιντεομαθήματα", "Λυμένες ασκήσεις", "Σύντομες ασκήσεις", "Οι υποβολές μου", "Προσομοιώσεις εξετάσεων", "Υποδείξεις σχετικής θεωρίας", "Επανάληψη λαθών"],
+  en: ["Notation and Formula Sheet", "Video Lessons", "Exercises", "Practice Exams"],
+  el: ["Συμβολισμοί και Τυπολόγιο", "Βιντεομαθήματα", "Ασκήσεις", "Προσομοιώσεις εξετάσεων"],
 };
 
 for (const [language, viewport] of [
@@ -37,6 +37,17 @@ for (const [language, viewport] of [
     await page.goto("/#/workspace-beta");
     await expect.poll(() => startupCapabilityChecks).toBe(1);
     const tools = page.locator(".studyapp-right-tools");
+    const groupLabels = language === "en"
+      ? ["Source & PDF Tools", "Study & Understanding", "Practice & Progress", "Writing"]
+      : ["Εργαλεία πηγών και PDF", "Μελέτη και κατανόηση", "Εξάσκηση και πρόοδος", "Συγγραφή"];
+    const rowLabels = language === "en"
+      ? [groupLabels[0], "Search selected PDFs", "Split PDF Tool", groupLabels[1], "Learning Goals", "Key Points", "Important Terms", "Summary of Uploaded Material", "Study Roadmaps", groupLabels[2], "Flashcards", "Review", "Quiz", "Progress", groupLabels[3], "Writer & Translator"]
+      : [groupLabels[0], "Αναζήτηση σε επιλεγμένα PDF", "Εργαλείο χωρισμού PDF", groupLabels[1], "Στόχοι μάθησης", "Βασικά σημεία", "Σημαντικοί όροι", "Περίληψη ανεβασμένου υλικού", "Χάρτες μελέτης", groupLabels[2], "Κάρτες", "Επανάληψη", "Κουίζ", "Πρόοδος", groupLabels[3], "Writer & Translator"];
+    await expect(tools.locator(".workspace-beta-grouped-tools > h4, .workspace-beta-grouped-tools > button")).toHaveText(rowLabels);
+    const groupBounds = await tools.locator(".workspace-beta-tool-group-heading").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    expect(groupBounds).toHaveLength(4);
+    expect(groupBounds.every((top, index) => index === 0 || top > groupBounds[index - 1])).toBe(true);
+
     const title = language === "en" ? "Under consideration" : "Υπό εξέταση";
     const opener = tools.getByRole("button", { name: title, exact: true });
     const candidateDialog = tools.locator("dialog.studyapp-under-consideration-dialog");
