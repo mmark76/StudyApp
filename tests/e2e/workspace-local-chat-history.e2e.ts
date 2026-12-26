@@ -107,6 +107,46 @@ test("default history saves ordinary chat, matches settings typography, and resp
   expect(fixture.ollama).toHaveLength(1);
 });
 
+for (const [theme, color] of [["light", "rgb(173, 40, 49)"], ["dark", "rgb(255, 138, 128)"]] as const) {
+  test(`Chat history toggle uses readable red without changing typography (${theme})`, async ({ page }) => {
+    await installHistoryFixture(page, true);
+    await page.addInitScript(theme => localStorage.setItem("studyapp-workspace-theme", theme), theme);
+    await page.goto("/#/workspace-beta");
+    const gear = page.getByRole("link", { name: "Settings", exact: true });
+    await expect(gear.locator("svg")).toHaveCSS("width", "26px");
+    await expect(gear.locator("svg")).toHaveCSS("height", "26px");
+    await expect(gear).toHaveCSS("width", "44px");
+    await expect(gear).toHaveCSS("height", "44px");
+    await gear.click();
+    const frame = page.frameLocator('iframe[name="studyapp-workspace-info-modal"]');
+    await expect(frame.locator("html")).toHaveAttribute("data-workspace-theme", theme);
+    const settings = frame.getByRole("region", { name: "Chat history" });
+    await expect(settings.getByRole("checkbox", { name: "Save chat history on this computer" })).toBeChecked();
+    const label = settings.locator(".appearance-history-toggle");
+    await expect(label).toHaveCSS("color", color);
+    const styles = await label.evaluate(element => {
+      const current = getComputedStyle(element);
+      const reference = getComputedStyle(element.parentElement!.querySelector("p")!);
+      let background = "rgb(255, 255, 255)";
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const value = getComputedStyle(node).backgroundColor;
+        if (value !== "rgba(0, 0, 0, 0)" && value !== "transparent") { background = value; break; }
+      }
+      const luminance = (rgb: string) => {
+        const channels = rgb.match(/[\d.]+/gu)!.slice(0, 3).map(Number)
+          .map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+        return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+      };
+      const a = luminance(current.color), b = luminance(background);
+      return { sameSize: current.fontSize === reference.fontSize, sameFamily: current.fontFamily === reference.fontFamily,
+        contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
+    });
+    expect(styles.sameSize).toBe(true);
+    expect(styles.sameFamily).toBe(true);
+    expect(styles.contrast).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 test("ordinary local conversations save only after opt-in, reopen and resume explicitly", async ({ page }) => {
   const fixture = await installHistoryFixture(page, false);
   await page.goto("/#/workspace-beta");
