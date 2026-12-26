@@ -70,6 +70,11 @@ def skipped_jobs():
     return jobs
 
 
+def reusable_jobs(jobs):
+    return {"jobs": [{**entry, "name": "pipeline / " + entry["name"]}
+                     for entry in jobs["jobs"]]}
+
+
 class AutoEligibility(unittest.TestCase):
     def test_release_bump_on_reviewed_exact_main(self):
         self.assertEqual(auto(), "publish")
@@ -135,6 +140,19 @@ class MirrorEligibility(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.classify_release_run(release_fixture(), jobs, SHA, RELEASE_ID)
 
+    def test_reusable_release_requires_all_native_jobs_and_preserves_noop(self):
+        jobs = published_jobs()
+        names = ("linux-package / Build and verify Linux portable runtime",
+                 "macos-package / Verify native macOS package (arm64)",
+                 "macos-package / Verify native macOS package (x64)")
+        jobs["jobs"].extend(job(name, "Verify native archive") for name in names)
+        self.assertEqual(gate.classify_release_run(release_fixture(), reusable_jobs(jobs), SHA, RELEASE_ID), "publish")
+        self.assertEqual(gate.classify_release_run(release_fixture(), reusable_jobs(skipped_jobs()), SHA, RELEASE_ID), "skip")
+        for bad in (reusable_jobs(published_jobs()), {"jobs": reusable_jobs(jobs)["jobs"] + [jobs["jobs"][0]]},
+                    {"jobs": reusable_jobs(jobs)["jobs"] + [reusable_jobs(jobs)["jobs"][0]]}):
+            with self.assertRaises(ValueError):
+                gate.classify_release_run(release_fixture(), bad, SHA, RELEASE_ID)
+
     def test_auto_noop_skips_without_assets(self):
         jobs = skipped_jobs()
         self.assertEqual(gate.classify_release_run(release_fixture(), jobs, SHA, RELEASE_ID), "skip")
@@ -197,6 +215,14 @@ class PagesEligibility(unittest.TestCase):
         jobs["jobs"][0]["conclusion"] = "skipped"
         jobs["jobs"][0]["steps"] = []
         self.assertEqual(gate.classify_mirror_run(run, jobs, SHA, RELEASE_ID), "skip")
+
+    def test_reusable_mirror_name_and_duplicate_rejection(self):
+        run, jobs = self.fixture()
+        self.assertEqual(gate.classify_mirror_run(run, reusable_jobs(jobs), SHA, RELEASE_ID), "publish")
+        run, skipped = self.fixture(conclusion="skipped")
+        self.assertEqual(gate.classify_mirror_run(run, reusable_jobs(skipped), SHA, RELEASE_ID), "skip")
+        with self.assertRaises(ValueError):
+            gate.classify_mirror_run(run, {"jobs": jobs["jobs"] + reusable_jobs(jobs)["jobs"]}, SHA, RELEASE_ID)
 
     def test_new_runtime_mirror_step_names_refresh_pages(self):
         run, jobs = self.fixture()
