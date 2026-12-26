@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { scheduleReview } from "../src/features/review/spacedRepetition";
 import { studyDatabase } from "../src/infrastructure/database/studyDatabase";
 import { archiveToDisk, createArchive, parseArchive, restoreArchive, verifyArchive } from "../src/features/archive/archiveService";
 
@@ -67,6 +68,20 @@ describe("selective archive safety",()=>{
     await expect(archiveToDisk({files:["target"],progress:false,settings:false},true,()=>true)).resolves.toBe("deleted");
     expect(await studyDatabase.studyFiles.get("target")).toBeUndefined();
     expect((await studyDatabase.studyFiles.get("kept"))?.id).toBe("kept");
+  });
+  it("preserves FSRS memory through selective archive restore without touching legacy data",async()=>{
+    const now=new Date("2026-01-01T10:00:00.000Z");
+    const rated=scheduleReview("fsrs-card",2,undefined,now);
+    const legacy={...rated,cardId:"legacy-card"};delete legacy.fsrs;
+    await studyDatabase.cardProgress.bulkPut([rated,legacy]);
+    const archive=await createArchive({files:[],progress:true,settings:false});
+    expect(parseArchive(JSON.parse(JSON.stringify(archive))).progress?.cards).toEqual([rated,legacy]);
+    const corrupted=structuredClone(archive);
+    corrupted.progress!.cards[0].fsrs!.difficulty=11;
+    await expect(verifyArchive(corrupted)).rejects.toThrow("Invalid archived FSRS memory state");
+    await studyDatabase.cardProgress.clear();
+    await restoreArchive(archive);
+    expect(await studyDatabase.cardProgress.toArray()).toEqual([rated,legacy]);
   });
   it("rejects malformed progress and unrecognized settings before restore",async()=>{
     const base={format:"studyapp-selective-archive",version:1,createdAt:new Date().toISOString(),files:[]};

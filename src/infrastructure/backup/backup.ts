@@ -1,3 +1,4 @@
+import { isFsrsMemory } from "../../shared/utils/fsrsMemory";
 import { GENERATED_QUIZZES_SETTING, parseGeneratedQuizzes } from "../../features/quiz/generatedQuiz";
 import {
   APPEARANCE_SETTINGS_KEY,
@@ -64,6 +65,7 @@ const CARD_PROGRESS_KEYS = [
   "nextReviewAt",
   "lastReviewedAt",
   "lapses",
+  "fsrs",
 ] as const;
 const STUDY_SESSION_KEYS = [
   "id",
@@ -165,6 +167,10 @@ function readCardProgress(value: unknown): CardProgress {
     throw new BackupValidationError("A progress record has an unsupported rating.");
   }
 
+  if ("fsrs" in value && !isFsrsMemory(value.fsrs)) {
+    throw new BackupValidationError("A progress record has invalid FSRS memory state.");
+  }
+
   return {
     cardId: readId(value.cardId, "Progress card ID"),
     score: value.score,
@@ -177,6 +183,7 @@ function readCardProgress(value: unknown): CardProgress {
     nextReviewAt: readIsoDate(value.nextReviewAt, "Next review date"),
     lastReviewedAt: readIsoDate(value.lastReviewedAt, "Last reviewed date"),
     lapses: readNonNegativeInteger(value.lapses, "Progress lapses"),
+    ...(isFsrsMemory(value.fsrs) ? { fsrs: { ...value.fsrs } } : {}),
   };
 }
 

@@ -24,6 +24,15 @@ export interface Flashcard {
   tags: string[];
 }
 
+/** Local FSRS-6 state (ts-fsrs 5.x). Existing records may omit this. */
+export interface FsrsMemory {
+  version: 1;
+  stability: number;
+  difficulty: number;
+  state: 1 | 2 | 3;
+  learningSteps: number;
+}
+
 export interface CardProgress {
   cardId: string;
   score: Rating;
@@ -32,6 +41,7 @@ export interface CardProgress {
   nextReviewAt: string;
   lastReviewedAt: string;
   lapses: number;
+  fsrs?: FsrsMemory;
 }
 
 export interface StudySession {

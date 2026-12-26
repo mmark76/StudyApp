@@ -135,3 +135,37 @@ test("Ollama Review stays local with tools disabled", async ({ page }) => {
 
 // The production companion disk API is mocked in browser-only tests.
 test.beforeEach(({ page }) => mockStudyOutputFolders(page));
+
+test("the existing Review migrates a due legacy card to persisted local FSRS on rating", async ({ page }) => {
+  const aiCalls: string[] = [];
+  page.on("request", (request) => {
+    if (/\/(?:ask|summarize-parts|explain-review-card)(?:\?|$)/.test(request.url())) aiCalls.push(request.url());
+  });
+  await seed(page);
+  const review = await openReview(page);
+  const before = await persistedReview(page);
+  expect(before.progress[0]).not.toHaveProperty("fsrs");
+  await review.getByRole("button", { name: "Show answer" }).click();
+  await review.getByRole("button", { name: /Known/ }).click();
+  // The E2E build injects one failed final-card transaction. A failed
+  // write must not migrate the legacy memory or create a review session.
+  await expect(review.getByText("Review progress could not be saved.")).toBeVisible();
+  expect(await persistedReview(page)).toEqual(before);
+  await review.getByRole("button", { name: "Retry saving" }).click();
+  await expect(review.getByRole("heading", { name: "Review complete" })).toBeVisible();
+  const after = await persistedReview(page);
+  expect(after.progress).toHaveLength(1);
+  expect(after.progress[0]).toMatchObject({
+    cardId: card.id, score: 2, repetitions: 2, lapses: 0,
+    fsrs: { version: 1, stability: expect.any(Number), difficulty: expect.any(Number), state: 2, learningSteps: 0 },
+  });
+  const result = after.progress[0] as {nextReviewAt: string; lastReviewedAt: string};
+  expect(Date.parse(result.nextReviewAt)).toBeGreaterThan(Date.parse(result.lastReviewedAt));
+  expect(after.sessions).toHaveLength(1);
+  expect(aiCalls).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Review", exact: true })).toBeVisible();
+  expect(await persistedReview(page)).toEqual(after);
+  const reopened = await openReview(page);
+  await expect(reopened.getByRole("heading", { name: "There are no cards due for review" })).toBeVisible();
+});
