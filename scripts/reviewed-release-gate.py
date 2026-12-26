@@ -61,15 +61,30 @@ def auto_decision(source_sha, workflow_sha, current_sha, trigger_sha, trigger_id
     return "publish"
 
 
+def normalized_jobs(jobs):
+    """Recognize only the single pinned reusable caller prefix or legacy jobs."""
+    require(isinstance(jobs, dict) and isinstance(jobs.get("jobs"), list)
+            and jobs["jobs"], "Invalid workflow jobs")
+    by_name = {}
+    reusable = None
+    for job in jobs["jobs"]:
+        require(isinstance(job, dict) and isinstance(job.get("name"), str),
+                "Invalid workflow job")
+        raw = job["name"]
+        prefixed = raw.startswith("pipeline / ")
+        if reusable is None:
+            reusable = prefixed
+        require(prefixed == reusable, "Mixed legacy and reusable job names")
+        name = raw[len("pipeline / "):] if prefixed else raw
+        require(name and name not in by_name, "Invalid or duplicate workflow job")
+        by_name[name] = job
+    return by_name, reusable
+
+
 def classify_release_run(run, jobs, sha, run_id):
     own_run(run, sha, run_id, ".github/workflows/release.yml", {"workflow_dispatch", "workflow_run"})
     require(run.get("name") == "Publish reviewed StudyApp release", "Unexpected private release workflow name")
-    require(isinstance(jobs, dict) and isinstance(jobs.get("jobs"), list), "Invalid private-release jobs")
-    by_name = {}
-    for job in jobs["jobs"]:
-        require(isinstance(job, dict) and isinstance(job.get("name"), str)
-                and job["name"] not in by_name, "Invalid or duplicate release job")
-        by_name[job["name"]] = job
+    by_name, reusable = normalized_jobs(jobs)
 
     def successful(name):
         job = by_name.get(name, {})
@@ -104,7 +119,7 @@ def classify_release_run(run, jobs, sha, run_id):
     portable_jobs = ("linux-package / Build and verify Linux portable runtime",
                      "macos-package / Verify native macOS package (arm64)",
                      "macos-package / Verify native macOS package (x64)")
-    if any(name.startswith(("linux-package /", "macos-package /")) for name in by_name):
+    if reusable or any(name.startswith(("linux-package /", "macos-package /")) for name in by_name):
         require(all(successful(name) for name in portable_jobs), "Incomplete verified portable release jobs")
     return "publish"
 
@@ -114,10 +129,9 @@ def classify_mirror_run(run, jobs, sha, run_id):
     own_run(run, sha, run_id, ".github/workflows/publish-public-downloads.yml",
             {"workflow_dispatch", "workflow_run"})
     require(run.get("name") == "Publish public StudyApp downloads", "Unexpected public mirror workflow name")
-    require(isinstance(jobs, dict) and isinstance(jobs.get("jobs"), list), "Invalid public mirror jobs")
-    matching = [job for job in jobs["jobs"] if isinstance(job, dict) and job.get("name") == "publish"]
-    require(len(matching) == 1, "Missing or duplicate public mirror publish job")
-    job = matching[0]
+    by_name, _ = normalized_jobs(jobs)
+    require(set(by_name) == {"publish"}, "Missing, duplicate or unexpected public mirror publish job")
+    job = by_name["publish"]
     require(job.get("status") == "completed", "Public mirror job did not complete")
     if run["event"] == "workflow_run" and job.get("conclusion") == "skipped":
         return "skip"
