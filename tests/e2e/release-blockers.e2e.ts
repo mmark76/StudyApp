@@ -1609,7 +1609,7 @@ test("review completion appears only after transactional retry", async ({
 
   state = await readStudyState(page);
   expect(state.progress.find((item) => item.cardId === "e2e-card-2"))
-    .toMatchObject({ repetitions: 2 });
+    .toMatchObject({ repetitions: 2, fsrs: { version: 1, stability: expect.any(Number), difficulty: expect.any(Number), state: 2, learningSteps: 0 } });
   expect(state.sessions).toHaveLength(1);
   expect(state.sessions[0]).toMatchObject({
     mode: "review",

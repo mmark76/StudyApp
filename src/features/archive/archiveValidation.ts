@@ -1,3 +1,4 @@
+import { isFsrsMemory } from "../../shared/utils/fsrsMemory";
 import { parseBackup } from "../../infrastructure/backup/backup";
 import type { CardProgress, StudyOperation, StudySession } from "../../shared/types/models";
 
@@ -34,7 +35,8 @@ export function validateArchiveCollections(a: {
   if (!a.progress) return;
   const {cards, sessions, operations} = a.progress;
   if (cards.length > 100000 || sessions.length > 100000 || operations.length > 100000) throw new Error("Too many archived progress records");
-  distinct(cards.map(c => { const v = record(c); only(v, ["cardId","score","repetitions","intervalDays","nextReviewAt","lastReviewedAt","lapses"]);
+  distinct(cards.map(c => { const v = record(c); only(v, ["cardId","score","repetitions","intervalDays","nextReviewAt","lastReviewedAt","lapses"], ["fsrs"]);
+    if ("fsrs" in v && !isFsrsMemory(v.fsrs)) throw new Error("Invalid archived FSRS memory state");
     id(v.cardId); if (![0,1,2].includes(v.score as number)) throw new Error("Invalid rating");
     count(v.repetitions); count(v.intervalDays); count(v.lapses); date(v.nextReviewAt); date(v.lastReviewedAt); return v.cardId as string; }));
   distinct(sessions.map(s => { const v = record(s); only(v, ["id","mode","startedAt","reviewedCards","correctAnswers"], ["completedAt"]);

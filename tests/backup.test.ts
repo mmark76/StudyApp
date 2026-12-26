@@ -149,6 +149,16 @@ describe("backup validation", () => {
     });
   });
 
+  it("round-trips optional FSRS memory and continues accepting legacy records", () => {
+    const legacy = makeValidBackup();
+    expect(parseBackup(legacy).cardProgress[0].fsrs).toBeUndefined();
+    const card = { ...legacy.cardProgress[0], fsrs: { version: 1, stability: 8.5, difficulty: 4.1, state: 2, learningSteps: 0 } };
+    expect(parseBackupJson(JSON.stringify({ ...legacy, cardProgress: [card] })).cardProgress[0]).toEqual(card);
+    for (const fsrs of [null, { ...card.fsrs, version: 2 }, { ...card.fsrs, stability: -1 }, { ...card.fsrs, difficulty: 11 }, { ...card.fsrs, state: 0 }, { ...card.fsrs, learningSteps: 3 }, { ...card.fsrs, extra: true }]) {
+      expect(() => parseBackup({ ...legacy, cardProgress: [{ ...card, fsrs }] })).toThrow("invalid FSRS memory state");
+    }
+  });
+
   it("rejects invalid JSON", () => {
     expect(() => parseBackupJson("{not-json")).toThrow("not valid JSON");
   });

@@ -21,7 +21,7 @@ export const legalPages = {
   license: {
     title: copy("License", "Άδεια"),
     summary: copy("The project is publicly visible but is not open source.", "Το έργο είναι δημόσια ορατό αλλά δεν είναι ανοικτού κώδικα."),
-    lastUpdated: copy("30 July 2026", "30 Ιουλίου 2026"),
+    lastUpdated: copy("26 December 2026", "26 Δεκεμβρίου 2026"),
     sections: [
       {
         heading: copy("All Rights Reserved", "Με επιφύλαξη παντός δικαιώματος"),
@@ -32,7 +32,10 @@ export const legalPages = {
       },
       {
         heading: copy("Third-party material", "Υλικό τρίτων"),
-        paragraphs: [copy("Third-party software and material remain subject to their own licences.", "Το λογισμικό και το υλικό τρίτων διέπονται από τις δικές τους άδειες.")],
+        paragraphs: [
+          copy("Third-party software and material remain subject to their own licences.", "Το λογισμικό και το υλικό τρίτων διέπονται από τις δικές τους άδειες."),
+          copy("The on-device review scheduler uses ts-fsrs, licensed under MIT. The full notice is included with the application at licenses/ts-fsrs-MIT.txt.", "Ο τοπικός προγραμματιστής επαναλήψεων χρησιμοποιεί τη βιβλιοθήκη ts-fsrs με άδεια MIT. Το πλήρες κείμενο περιλαμβάνεται στην εφαρμογή στο licenses/ts-fsrs-MIT.txt."),
+        ],
       },
     ],
   },
